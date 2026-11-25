@@ -112,6 +112,7 @@ private Q_SLOTS:
     void testOpeningItemsFollowsTheSetting();
     void testFolderSizesFollowTheSetting();
     void testAFolderCanBeMonitoredForChanges();
+    void testTheLinuxEquivalentsOfWindowsSettings();
     void testDotFilesCanBeLeftShown();
     void testTheHeaderCanToggleFoldersAboveFiles();
     void testExcludedWatcherKeywordsSilenceChanges();
@@ -1774,6 +1775,57 @@ void DolphinCommanderFeaturesTest::testAFolderCanBeMonitoredForChanges()
     QTRY_VERIFY_WITH_TIMEOUT(window.property("monitoredChanges").toInt() > 0, 8000);
     monitor->setChecked(false);
     QCOMPARE(window.property("monitoredChanges").toInt(), 0);
+}
+
+void DolphinCommanderFeaturesTest::testTheLinuxEquivalentsOfWindowsSettings()
+{
+    QTimer closer;
+    closer.setInterval(200);
+    connect(&closer, &QTimer::timeout, this, [&]() {
+        if (QWidget *modal = QApplication::activeModalWidget()) {
+            modal->close();
+        }
+    });
+    closer.start();
+    DolphinMainWindow window;
+    closer.stop();
+    const QString data = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
+    const QString bin = QFileInfo(data).dir().filePath(QStringLiteral("bin/"));
+    const auto cleanUp = qScopeGuard([]() {
+        for (const char *key : {"AddToEnvironmentPath", "CreatePSAlias", "RegistryAddOpenInOC", "UseSystemAccentColor"}) {
+            CommanderSettings::remove(QString::fromLatin1(key));
+        }
+    });
+
+    // Command line names are links in ~/.local/bin.
+    CommanderSettings::setValue(QStringLiteral("AddToEnvironmentPath"), true);
+    CommanderSettings::setValue(QStringLiteral("CreatePSAlias"), true);
+    QVERIFY(QFileInfo(bin + QStringLiteral("dolphincommander")).isSymLink());
+    QVERIFY(QFileInfo(bin + QStringLiteral("oc")).isSymLink());
+    CommanderSettings::setValue(QStringLiteral("AddToEnvironmentPath"), false);
+    CommanderSettings::setValue(QStringLiteral("CreatePSAlias"), false);
+    QVERIFY(!QFileInfo(bin + QStringLiteral("dolphincommander")).isSymLink());
+    QVERIFY(!QFileInfo(bin + QStringLiteral("oc")).isSymLink());
+
+    // "Open in dolphinCommander" is a service menu entry for folders.
+    const QString entry = data + QStringLiteral("/kio/servicemenus/dolphincommander-open.desktop");
+    CommanderSettings::setValue(QStringLiteral("RegistryAddOpenInOC"), true);
+    QVERIFY(QFile::exists(entry));
+    QFile desktop(entry);
+    QVERIFY(desktop.open(QIODevice::ReadOnly));
+    QVERIFY(desktop.readAll().contains("inode/directory"));
+    desktop.close();
+    CommanderSettings::setValue(QStringLiteral("RegistryAddOpenInOC"), false);
+    QVERIFY(!QFile::exists(entry));
+
+    // The system accent color is the highlight of the desktop.
+    QMetaObject::invokeMethod(&window, "applyColorTheme", Qt::DirectConnection, Q_ARG(QString, QStringLiteral("system")));
+    const QColor desktopHighlight = QApplication::palette().color(QPalette::Highlight);
+    QMetaObject::invokeMethod(&window, "applyColorTheme", Qt::DirectConnection, Q_ARG(QString, QStringLiteral("dark")));
+    QVERIFY(QApplication::palette().color(QPalette::Highlight) != desktopHighlight);
+    CommanderSettings::setValue(QStringLiteral("UseSystemAccentColor"), true);
+    QCOMPARE(QApplication::palette().color(QPalette::Highlight), desktopHighlight);
+    QMetaObject::invokeMethod(&window, "applyColorTheme", Qt::DirectConnection, Q_ARG(QString, QStringLiteral("system")));
 }
 
 void DolphinCommanderFeaturesTest::testDotFilesCanBeLeftShown()

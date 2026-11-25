@@ -2098,6 +2098,9 @@ void DolphinMainWindow::applyCommanderSetting(const QString &key)
             if (QAction *action = actionCollection()->action(QStringLiteral("make_default_file_manager"))) {
                 action->trigger();
             }
+        } else if (button == QLatin1String("DownloadIconPacks")) {
+            // The desktop's own page for getting icon themes.
+            QProcess::startDetached(QStringLiteral("kcmshell6"), {QStringLiteral("icons")});
         } else if (button == QLatin1String("OpenSettingsFolder")) {
             QDesktopServices::openUrl(QUrl::fromLocalFile(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)));
         } else if (button == QLatin1String("CreateDefaultSidebarFolders")) {
@@ -2156,8 +2159,32 @@ void DolphinMainWindow::applyCommanderSetting(const QString &key)
         CommanderSettings::setValue(QStringLiteral("KeepRunningWhenClosed"), on);
     } else if (key == QLatin1String("LogDetailedMessages")) {
         QLoggingCategory::setFilterRules(on ? QStringLiteral("*.debug=true\n*.info=true") : QStringLiteral("*.debug=false"));
-    } else if (key == QLatin1String("ColorTheme") || key == QLatin1String("FontFamily") || key == QLatin1String("FontPointSize")
-               || key == QLatin1String("FontStretch") || key == QLatin1String("AccentColor")) {
+    } else if (key == QLatin1String("AddToEnvironmentPath") || key == QLatin1String("CreatePSAlias")) {
+        // On Linux the command line names are links in ~/.local/bin: "dolphincommander" for the path, "oc" for the alias.
+        const QString link = QFileInfo(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)).dir().filePath(QStringLiteral("bin/"))
+            + (key == QLatin1String("CreatePSAlias") ? QStringLiteral("oc") : QStringLiteral("dolphincommander"));
+        QFile::remove(link);
+        if (on) {
+            QDir().mkpath(QFileInfo(link).absolutePath());
+            QFile::link(QCoreApplication::applicationFilePath(), link);
+        }
+    } else if (key == QLatin1String("RegistryAddOpenInOC")) {
+        // "Open in OneCommander" in the context menu of folders: a service menu entry.
+        const QString file =
+            QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/kio/servicemenus/dolphincommander-open.desktop");
+        if (on) {
+            QDir().mkpath(QFileInfo(file).absolutePath());
+            QFile desktop(file);
+            if (desktop.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+                desktop.write(
+                    "[Desktop Entry]\nType=Service\nMimeType=inode/directory;\nActions=openInCommander;\nX-KDE-Priority=TopLevel\n\n"
+                    "[Desktop Action openInCommander]\nName=Open in dolphinCommander\nIcon=system-file-manager\nExec=dolphincommander %u\n");
+            }
+        } else {
+            QFile::remove(file);
+        }
+    } else if (key == QLatin1String("ColorTheme") || key == QLatin1String("UseSystemAccentColor") || key == QLatin1String("FontFamily")
+               || key == QLatin1String("FontPointSize") || key == QLatin1String("FontStretch") || key == QLatin1String("AccentColor")) {
         reloadTheme();
     } else if (key == QLatin1String("OptUseThinScrollbar")) {
         setAction(QStringLiteral("thin_scrollbars"), on);
@@ -3170,6 +3197,9 @@ void DolphinMainWindow::applyColorTheme(const QString &theme)
         const QColor accent(CommanderSettings::stringValue(QStringLiteral("AccentColor")).trimmed());
         if (accent.isValid()) {
             highlight = accent;
+        } else if (CommanderSettings::boolValue(QStringLiteral("UseSystemAccentColor"), false)) {
+            // "Use system accent color": the desktop's own highlight.
+            highlight = systemPalette.color(QPalette::Highlight);
         }
         if (theme == QLatin1String("custom")) {
             // window, base, text, highlight: the colors the user chose

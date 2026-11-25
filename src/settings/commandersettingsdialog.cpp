@@ -531,7 +531,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
         text(view, icons, QStringLiteral("FileIconsPack"), i18nc("@label", "File icons pack"), QString(), not_yet);
         text(view, icons, QStringLiteral("FolderIconsPack"), i18nc("@label", "Folder icons pack"), QString(), not_yet);
         text(view, icons, QStringLiteral("FolderIconOverride"), i18nc("@label", "Override all folder icons with:"), QString(), live);
-        button(view, icons, QStringLiteral("DownloadIconPacks"), i18nc("@action:button", "Download icon packs"), win);
+        button(view, icons, QStringLiteral("DownloadIconPacks"), i18nc("@action:button", "Download icon packs"), live);
 
         // ---- Columns ----
         const QString widths = i18nc("@title:group", "Pane sizes");
@@ -729,7 +729,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              QString(),
              live,
              i18nc("@info", "(HEX value in #RRGGBB format)"));
-        flag(theme, themeHeader, QStringLiteral("UseSystemAccentColor"), i18nc("@option:check", "Use system accent color"), false, win);
+        flag(theme, themeHeader, QStringLiteral("UseSystemAccentColor"), i18nc("@option:check", "Use system accent color"), false, live);
         flag(theme, themeHeader, QStringLiteral("OptUseThinScrollbar"), i18nc("@option:check", "Use thin scrollbar"), false, live);
         const QString ui = i18nc("@title:group", "UI properties");
         text(theme, ui, QStringLiteral("FontFamily"), i18nc("@label", "Font"), QString(), live, i18nc("@info", "Leave empty for the font of the desktop."));
@@ -959,9 +959,14 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              i18nc("@option:check", "Use external updater program instead of PowerShell script"),
              false,
              win);
-        flag(other, misc, QStringLiteral("AddToEnvironmentPath"), i18nc("@option:check", "Add to user PATH variable"), false, win);
-        flag(other, misc, QStringLiteral("CreatePSAlias"), i18nc("@option:check", "Create PowerShell alias 'oc'"), false, win);
-        flag(other, misc, QStringLiteral("RegistryAddOpenInOC"), i18nc("@option:check", "Add \"Open in OneCommander\" context menu"), false, win);
+        flag(other, misc, QStringLiteral("AddToEnvironmentPath"), i18nc("@option:check", "Add to user PATH variable (a link in ~/.local/bin)"), false, live);
+        flag(other, misc, QStringLiteral("CreatePSAlias"), i18nc("@option:check", "Create the command 'oc' (a link in ~/.local/bin)"), false, live);
+        flag(other,
+             misc,
+             QStringLiteral("RegistryAddOpenInOC"),
+             i18nc("@option:check", "Add \"Open in dolphinCommander\" to the context menu of folders"),
+             false,
+             live);
         text(other, misc, QStringLiteral("EmailNamingFormat"), i18nc("@label", "Email naming format (drag from Outlook)"), QString(), win);
         text(other, misc, QStringLiteral("OneDriveFolderPath"), i18nc("@label", "Path to OneDrive folder"), QString(), win);
         return rows;
