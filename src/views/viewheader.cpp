@@ -51,6 +51,9 @@ ViewHeader::ViewHeader(DolphinView *view, DolphinUrlNavigator *navigator, QWidge
 
     m_counts = new QLabel(this);
     m_counts->setEnabled(false);
+    QFont countsFont = m_counts->font();
+    countsFont.setPointSizeF(countsFont.pointSizeF() * 0.9);
+    m_counts->setFont(countsFont);
     layout->addWidget(m_counts);
 
     auto *row = new QHBoxLayout;
