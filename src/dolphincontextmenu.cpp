@@ -68,7 +68,7 @@ DolphinContextMenu::~DolphinContextMenu()
 
 void DolphinContextMenu::addAllActions()
 {
-    static_cast<KHamburgerMenu *>(m_mainWindow->actionCollection()->action(QStringLiteral("hamburger_menu")))->addToMenu(this);
+    // OneCommander's menu has no "Menu" entry on top: the pane's menu button has the menus.
 
     // get the context information
     const auto scheme = m_baseUrl.scheme();
@@ -325,6 +325,8 @@ void DolphinContextMenu::addItemContextMenu()
 
     insertDefaultItemActions(selectedItemsProps);
 
+    addCommanderItemActions(selectedItemsProps);
+
     addAdditionalActions(selectedItemsProps);
 
     // insert 'Copy To' and 'Move To' sub menus
@@ -335,13 +337,16 @@ void DolphinContextMenu::addItemContextMenu()
         m_copyToMenu.addActionsTo(this);
     }
 
-    if (m_mainWindow->isSplitViewEnabledInCurrentTab()) {
-        if (ContextMenuSettings::showCopyToOtherSplitView()) {
-            addAction(m_mainWindow->actionCollection()->action(QStringLiteral("copy_to_inactive_split_view")));
-        }
-
-        if (ContextMenuSettings::showMoveToOtherSplitView()) {
-            addAction(m_mainWindow->actionCollection()->action(QStringLiteral("move_to_inactive_split_view")));
+    // OneCommander always has the opposite pane, so its copy and move entries are always there.
+    if (m_mainWindow->isSplitViewEnabledInCurrentTab() || ContextMenuSettings::showCopyToOtherSplitView()) {
+        addAction(m_mainWindow->actionCollection()->action(QStringLiteral("copy_to_inactive_split_view")));
+    }
+    if (m_mainWindow->isSplitViewEnabledInCurrentTab() || ContextMenuSettings::showMoveToOtherSplitView()) {
+        addAction(m_mainWindow->actionCollection()->action(QStringLiteral("move_to_inactive_split_view")));
+    }
+    for (const char *name : {"copy_to_recent", "move_to_recent"}) {
+        if (QAction *recent = m_mainWindow->actionCollection()->action(QString::fromLatin1(name))) {
+            addAction(recent);
         }
     }
 
@@ -349,6 +354,28 @@ void DolphinContextMenu::addItemContextMenu()
     addSeparator();
     QAction *propertiesAction = m_mainWindow->actionCollection()->action(QStringLiteral("properties"));
     addAction(propertiesAction);
+}
+
+void DolphinContextMenu::addCommanderItemActions(const KFileItemListProperties &properties)
+{
+    const KActionCollection *collection = m_mainWindow->actionCollection();
+    addSeparator();
+    // "Tag (Color)", and the batch rename for several items.
+    const auto addNamed = [this, collection](const char *name) {
+        if (QAction *action = collection->action(QString::fromLatin1(name))) {
+            addAction(action);
+        }
+    };
+    addNamed("color_label");
+    if (m_selectedItems.count() > 1) {
+        addNamed("batch_rename");
+    }
+    if (m_selectedItems.count() == 1 && m_fileInfo.isLink()) {
+        addNamed("open_link_target");
+    }
+    if (properties.isLocal() && !m_fileInfo.isDir()) {
+        addNamed("regenerate_thumbnails");
+    }
 }
 
 void DolphinContextMenu::addViewportContextMenu()
@@ -374,6 +401,15 @@ void DolphinContextMenu::addViewportContextMenu()
     // Insert 'Add to Places' entry if it's not already in the places panel
     if (ContextMenuSettings::showAddToPlaces() && !placeExists(m_mainWindow->activeViewContainer()->url())) {
         addAction(m_mainWindow->actionCollection()->action(QStringLiteral("add_to_places")));
+    }
+    addSeparator();
+
+    // OneCommander's "Copy as path", "Open in command shell" and "Refresh everything".
+    if (QAction *copyPath = m_mainWindow->actionCollection()->action(QStringLiteral("copy_selected_path"))) {
+        addAction(copyPath);
+    }
+    if (QAction *refresh = m_mainWindow->actionCollection()->action(KStandardAction::name(KStandardAction::Redisplay))) {
+        addAction(refresh);
     }
     addSeparator();
 

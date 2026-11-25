@@ -70,6 +70,8 @@ private:
     void addTrashItemContextMenu();
     void addItemContextMenu();
     void addViewportContextMenu();
+    /** The entries OneCommander's menu has for items: tag, shortcuts, thumbnails. */
+    void addCommanderItemActions(const KFileItemListProperties &properties);
 
     void insertDefaultItemActions(const KFileItemListProperties &);
 

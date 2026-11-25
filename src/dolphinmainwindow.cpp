@@ -409,8 +409,11 @@ DolphinMainWindow::DolphinMainWindow()
 
     QAction *showMenuBarAction = actionCollection()->action(KStandardAction::name(KStandardAction::ShowMenubar));
     showMenuBarAction->setChecked(!menuBar()->isHidden()); // workaround for bug #171080
-    QTimer::singleShot(0, this, [this, showMenuBarAction]() {
-        menuBar()->setVisible(showMenuBarAction->isChecked());
+    // OneCommander has no menu bar: it is hidden at every start, whatever an earlier run left in the configuration.
+    // Ctrl+M still shows it until the window closes.
+    showMenuBarAction->setChecked(false);
+    QTimer::singleShot(0, this, [this]() {
+        menuBar()->setVisible(false);
     });
 
     // Each pane has a menu button, as in OneCommander, which has no menu bar: it shows every menu of the menu bar.
@@ -430,19 +433,6 @@ DolphinMainWindow::DolphinMainWindow()
             }
         }
     });
-
-    // OneCommander has no menu bar: hide it once. It stays hidden unless the user shows it again with Ctrl+M.
-    {
-        KConfigGroup commander(KSharedConfig::openConfig(), QStringLiteral("Commander"));
-        if (!commander.readEntry("MenuBarHiddenOnce", false)) {
-            commander.writeEntry("MenuBarHiddenOnce", true);
-            commander.sync();
-            showMenuBarAction->setChecked(false);
-            QTimer::singleShot(0, this, [this]() {
-                menuBar()->setVisible(false);
-            });
-        }
-    }
 
     auto hamburgerMenu = static_cast<KHamburgerMenu *>(actionCollection()->action(KStandardAction::name(KStandardAction::HamburgerMenu)));
     hamburgerMenu->setMenuBar(menuBar());
@@ -3969,26 +3959,26 @@ void DolphinMainWindow::setupActions()
                         + cutCopyPastePara);
 
     QAction *copyToOtherViewAction = actionCollection()->addAction(QStringLiteral("copy_to_inactive_split_view"));
-    copyToOtherViewAction->setText(i18nc("@action:inmenu", "Copy to Other View"));
-    m_actionTextHelper->registerTextWhenNothingIsSelected(copyToOtherViewAction, i18nc("@action:inmenu", "Copy to Other View…"));
+    copyToOtherViewAction->setText(i18nc("@action:inmenu", "Copy to the Opposite Pane"));
+    m_actionTextHelper->registerTextWhenNothingIsSelected(copyToOtherViewAction, i18nc("@action:inmenu", "Copy to the Opposite Pane…"));
     copyToOtherViewAction->setWhatsThis(xi18nc("@info:whatsthis Copy",
                                                "This copies the selected items from "
                                                "the view in focus to the other view. "
                                                "(Only available while in Split View mode.)"));
     copyToOtherViewAction->setIcon(QIcon::fromTheme(QStringLiteral("edit-copy")));
-    copyToOtherViewAction->setIconText(i18nc("@action:inmenu Edit", "Copy to Other View"));
+    copyToOtherViewAction->setIconText(i18nc("@action:inmenu Edit", "Copy to the Opposite Pane"));
     actionCollection()->setDefaultShortcuts(copyToOtherViewAction, {QKeySequence(Qt::Key_F5), QKeySequence(Qt::ALT | Qt::Key_C)});
     connect(copyToOtherViewAction, &QAction::triggered, this, &DolphinMainWindow::copyToInactiveSplitView);
 
     QAction *moveToOtherViewAction = actionCollection()->addAction(QStringLiteral("move_to_inactive_split_view"));
-    moveToOtherViewAction->setText(i18nc("@action:inmenu", "Move to Other View"));
-    m_actionTextHelper->registerTextWhenNothingIsSelected(moveToOtherViewAction, i18nc("@action:inmenu", "Move to Other View…"));
+    moveToOtherViewAction->setText(i18nc("@action:inmenu", "Move to the Opposite Pane"));
+    m_actionTextHelper->registerTextWhenNothingIsSelected(moveToOtherViewAction, i18nc("@action:inmenu", "Move to the Opposite Pane…"));
     moveToOtherViewAction->setWhatsThis(xi18nc("@info:whatsthis Move",
                                                "This moves the selected items from "
                                                "the view in focus to the other view. "
                                                "(Only available while in Split View mode.)"));
     moveToOtherViewAction->setIcon(QIcon::fromTheme(QStringLiteral("edit-cut")));
-    moveToOtherViewAction->setIconText(i18nc("@action:inmenu Edit", "Move to Other View"));
+    moveToOtherViewAction->setIconText(i18nc("@action:inmenu Edit", "Move to the Opposite Pane"));
     actionCollection()->setDefaultShortcuts(moveToOtherViewAction, {QKeySequence(Qt::Key_F6), QKeySequence(Qt::ALT | Qt::Key_M)});
     connect(moveToOtherViewAction, &QAction::triggered, this, &DolphinMainWindow::moveToInactiveSplitView);
 
@@ -4512,7 +4502,7 @@ void DolphinMainWindow::setupActions()
     });
 
     QAction *copySelectedPath = actionCollection()->addAction(QStringLiteral("copy_selected_path"));
-    copySelectedPath->setText(i18nc("@action:inmenu", "Copy Path of the Selected File"));
+    copySelectedPath->setText(i18nc("@action:inmenu", "Copy as Path"));
     copySelectedPath->setIcon(QIcon::fromTheme(QStringLiteral("edit-copy-path")));
     actionCollection()->setDefaultShortcut(copySelectedPath, Qt::CTRL | Qt::SHIFT | Qt::Key_C);
     connect(copySelectedPath, &QAction::triggered, this, [this]() {

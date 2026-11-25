@@ -11,6 +11,7 @@
 #include "commandertools.h"
 #include "dolphin_contentdisplaysettings.h"
 #include "dolphin_generalsettings.h"
+#include "dolphincontextmenu.h"
 #include "dolphinmainwindow.h"
 #include "dolphinnavigatorswidgetaction.h"
 #include "dolphintabbar.h"
@@ -45,6 +46,7 @@
 #include <KActionCollection>
 #include <KActionMenu>
 #include <KCoreDirLister>
+#include <KFileItemActions>
 #include <KFileMetaData/UserMetaData>
 #include <KZip>
 
@@ -113,6 +115,7 @@ private Q_SLOTS:
     void testFolderSizesFollowTheSetting();
     void testAFolderCanBeMonitoredForChanges();
     void testTheLinuxEquivalentsOfWindowsSettings();
+    void testTheRightClickMenusHaveOneCommandersEntries();
     void testDotFilesCanBeLeftShown();
     void testTheHeaderCanToggleFoldersAboveFiles();
     void testExcludedWatcherKeywordsSilenceChanges();
@@ -1826,6 +1829,60 @@ void DolphinCommanderFeaturesTest::testTheLinuxEquivalentsOfWindowsSettings()
     CommanderSettings::setValue(QStringLiteral("UseSystemAccentColor"), true);
     QCOMPARE(QApplication::palette().color(QPalette::Highlight), desktopHighlight);
     QMetaObject::invokeMethod(&window, "applyColorTheme", Qt::DirectConnection, Q_ARG(QString, QStringLiteral("system")));
+}
+
+void DolphinCommanderFeaturesTest::testTheRightClickMenusHaveOneCommandersEntries()
+{
+    QTimer closer;
+    closer.setInterval(200);
+    connect(&closer, &QTimer::timeout, this, [&]() {
+        if (QWidget *modal = QApplication::activeModalWidget()) {
+            modal->close();
+        }
+    });
+    closer.start();
+    DolphinMainWindow window;
+    closer.stop();
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    // OneCommander has no menu bar, so the window starts without one.
+    QTRY_VERIFY_WITH_TIMEOUT(window.menuBar()->isHidden(), 3000);
+    window.openDirectories(QList<QUrl>{m_testDir->url()}, false);
+    QTRY_VERIFY_WITH_TIMEOUT(window.activeViewContainer(), 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(window.activeViewContainer()->view()->itemsCount() >= 3, 5000);
+
+    KActionCollection *actions = window.actionCollection();
+    const auto has = [](QMenu &menu, QAction *action) {
+        return action && menu.actions().contains(action);
+    };
+    KFileItemActions fileItemActions;
+    const KFileItem file(QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/file1.txt")));
+    {
+        DolphinContextMenu menu(&window, file, KFileItemList{file}, m_testDir->url(), &fileItemActions);
+        QVERIFY(has(menu, actions->action(QStringLiteral("color_label")))); // Tag (Color)
+        QVERIFY(has(menu, actions->action(QStringLiteral("copy_to_inactive_split_view")))); // Copy to the opposite pane
+        QVERIFY(has(menu, actions->action(QStringLiteral("move_to_inactive_split_view"))));
+        QVERIFY(has(menu, actions->action(QStringLiteral("copy_to_recent")))); // Copy/Move to recent destination
+        QVERIFY(has(menu, actions->action(QStringLiteral("move_to_recent"))));
+        QVERIFY(has(menu, actions->action(QStringLiteral("regenerate_thumbnails"))));
+        const QString shots = qEnvironmentVariable("COMMANDER_SHOTS");
+        if (!shots.isEmpty()) {
+            menu.show();
+            QVERIFY(menu.grab().save(shots + QStringLiteral("/context-item.png")));
+            menu.hide();
+        }
+    }
+    {
+        DolphinContextMenu menu(&window, KFileItem(), KFileItemList(), m_testDir->url(), &fileItemActions);
+        QVERIFY(has(menu, actions->action(QStringLiteral("copy_selected_path")))); // Copy as path
+        QVERIFY(has(menu, actions->action(KStandardAction::name(KStandardAction::Redisplay)))); // Refresh
+        const QString shots = qEnvironmentVariable("COMMANDER_SHOTS");
+        if (!shots.isEmpty()) {
+            menu.show();
+            QVERIFY(menu.grab().save(shots + QStringLiteral("/context-folder.png")));
+            menu.hide();
+        }
+    }
 }
 
 void DolphinCommanderFeaturesTest::testDotFilesCanBeLeftShown()
