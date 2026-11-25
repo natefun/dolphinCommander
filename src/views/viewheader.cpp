@@ -85,7 +85,7 @@ ViewHeader::ViewHeader(DolphinView *view, DolphinUrlNavigator *navigator, QWidge
     connect(m_up, &QToolButton::clicked, m_navigator, &KUrlNavigator::goUp);
     connect(m_navigator, &KUrlNavigator::historyChanged, this, &ViewHeader::updateNavigation);
     connect(CommanderSettings::notifier(), &CommanderSettings::Notifier::changed, this, [this](const QString &key) {
-        if (key == QLatin1String("ShowFilesViewToolbar")) {
+        if (key == QLatin1String("ShowFilesViewToolbar") || key == QLatin1String("ShowKeepFoldersOnTopToggle")) {
             updateModes();
         }
     });
@@ -111,6 +111,12 @@ ViewHeader::ViewHeader(DolphinView *view, DolphinUrlNavigator *navigator, QWidge
         row->addWidget(button);
         m_modeButtons << button;
     }
+    m_foldersFirst = createButton(this, QStringLiteral("folder"), i18nc("@info:tooltip", "List folders above files"));
+    m_foldersFirst->setCheckable(true);
+    connect(m_foldersFirst, &QToolButton::clicked, this, [this](bool on) {
+        m_view->setSortFoldersFirst(on);
+    });
+    row->addWidget(m_foldersFirst);
     row->addSpacing(8);
     row->addStretch();
 
@@ -164,6 +170,7 @@ void ViewHeader::connectView()
     connect(m_view, &DolphinView::modeChanged, this, &ViewHeader::updateModes);
     connect(m_view, &DolphinView::sortRoleChanged, this, &ViewHeader::updateSorting);
     connect(m_view, &DolphinView::sortOrderChanged, this, &ViewHeader::updateSorting);
+    connect(m_view, &DolphinView::sortFoldersFirstChanged, this, &ViewHeader::updateModes);
 
     updateTitle();
     updateCounts();
@@ -213,6 +220,9 @@ void ViewHeader::updateModes()
     for (QToolButton *button : std::as_const(m_modeButtons)) {
         button->setChecked(button->property("viewMode").toInt() == int(m_view->viewMode()));
     }
+    // OneCommander's "Show toggle for listing folders above files".
+    m_foldersFirst->setVisible(buttonsShown && CommanderSettings::boolValue(QStringLiteral("ShowKeepFoldersOnTopToggle"), false));
+    m_foldersFirst->setChecked(m_view->sortFoldersFirst());
     // The details view has a header of its own, with the sorting over each column.
     for (QToolButton *button : std::as_const(m_sortButtons)) {
         button->setVisible(m_view->viewMode() != DolphinView::DetailsView);

@@ -112,6 +112,7 @@ private Q_SLOTS:
     void testOpeningItemsFollowsTheSetting();
     void testFolderSizesFollowTheSetting();
     void testDotFilesCanBeLeftShown();
+    void testTheHeaderCanToggleFoldersAboveFiles();
     void testExcludedWatcherKeywordsSilenceChanges();
     void testTheColumnsKeepTheWidthsOfTheSettings();
     void testAFolderCanInheritItsParentsViewAndShowTheCreationDate();
@@ -1787,6 +1788,28 @@ void DolphinCommanderFeaturesTest::testExcludedWatcherKeywordsSilenceChanges()
     }
     QTRY_COMPARE_WITH_TIMEOUT(sizeOf(noticed), noticedBefore + 100, 8000);
     QCOMPARE(sizeOf(skipped), skippedBefore); // its change was not reported
+}
+
+void DolphinCommanderFeaturesTest::testTheHeaderCanToggleFoldersAboveFiles()
+{
+    const auto cleanUp = qScopeGuard([]() {
+        CommanderSettings::remove(QStringLiteral("ShowKeepFoldersOnTopToggle"));
+    });
+    auto *header = m_container->findChild<ViewHeader *>();
+    QVERIFY(header);
+    QToolButton *toggle = nullptr;
+    for (QToolButton *button : header->findChildren<QToolButton *>()) {
+        if (button->toolTip() == QLatin1String("List folders above files")) {
+            toggle = button;
+        }
+    }
+    QVERIFY(toggle);
+    QVERIFY(toggle->isHidden());
+    CommanderSettings::setValue(QStringLiteral("ShowKeepFoldersOnTopToggle"), true);
+    QVERIFY(!toggle->isHidden());
+    const bool before = m_container->view()->sortFoldersFirst();
+    toggle->click();
+    QCOMPARE(m_container->view()->sortFoldersFirst(), !before);
 }
 
 void DolphinCommanderFeaturesTest::testTheColumnsKeepTheWidthsOfTheSettings()

@@ -59,6 +59,8 @@ private:
     QToolButton *m_forward = nullptr;
     QToolButton *m_up = nullptr;
     QList<QToolButton *> m_modeButtons;
+    /** OneCommander's toggle for listing folders above files, shown when the settings ask for it. */
+    QToolButton *m_foldersFirst = nullptr;
     QHash<QByteArray, QToolButton *> m_sortButtons;
 };
 

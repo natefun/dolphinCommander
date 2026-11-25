@@ -314,12 +314,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              {{QStringLiteral("ascending"), i18nc("@item:inlistbox", "Ascending")}, {QStringLiteral("descending"), i18nc("@item:inlistbox", "Descending")}},
              live);
         flag(view, sorting, QStringLiteral("SortKeepFoldersOnTop"), i18nc("@option:check", "Keep folders above files"), true, live);
-        flag(view,
-             sorting,
-             QStringLiteral("ShowKeepFoldersOnTopToggle"),
-             i18nc("@option:check", "Show toggle for listing folders above files"),
-             false,
-             not_yet);
+        flag(view, sorting, QStringLiteral("ShowKeepFoldersOnTopToggle"), i18nc("@option:check", "Show toggle for listing folders above files"), false, live);
         flag(view,
              sorting,
              QStringLiteral("FoldersSortedByName"),
