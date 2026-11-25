@@ -461,8 +461,10 @@ void DolphinStatusBar::paintEvent(QPaintEvent *paintEvent)
             }
             path.addRect(clipRect);
             p.setClipPath(path);
-            opt.palette.setColor(QPalette::Base, palette().window().color());
-            p.setBrush(palette().window().color());
+            // With OneCommander's colors the label shows in the color of the list it sits on.
+            const QColor pill = qApp->property("commanderPaneColors").toBool() ? palette().base().color() : palette().window().color();
+            opt.palette.setColor(QPalette::Base, pill);
+            p.setBrush(pill);
             p.setPen(Qt::transparent);
             p.drawRoundedRect(opt.rect, 5, 5); // Radius is from Breeze style.
             style()->drawPrimitive(QStyle::PE_Frame, &opt, &p, this);
