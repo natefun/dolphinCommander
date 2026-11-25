@@ -396,7 +396,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              QStringLiteral("ExcludedWatcherKeywords"),
              i18nc("@label", "Excluded watcher keywords"),
              QString(),
-             not_yet,
+             live,
              i18nc("@info", "Changes in files with full paths containing these strings won't be reported."));
 
         const QString itemProps = i18nc("@title:group", "Item properties");

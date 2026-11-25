@@ -112,6 +112,7 @@ private Q_SLOTS:
     void testOpeningItemsFollowsTheSetting();
     void testFolderSizesFollowTheSetting();
     void testDotFilesCanBeLeftShown();
+    void testExcludedWatcherKeywordsSilenceChanges();
     void testTheColumnsKeepTheWidthsOfTheSettings();
     void testAFolderCanInheritItsParentsViewAndShowTheCreationDate();
     void testTheHeaderHasAMenuButton();
@@ -1759,6 +1760,33 @@ void DolphinCommanderFeaturesTest::testDotFilesCanBeLeftShown()
     QTRY_VERIFY_WITH_TIMEOUT(model->index(dot) >= 0, 5000);
     CommanderSettings::setValue(QStringLiteral("TreatDotFilesAsHidden"), true);
     QTRY_VERIFY_WITH_TIMEOUT(model->index(dot) < 0, 5000);
+}
+
+void DolphinCommanderFeaturesTest::testExcludedWatcherKeywordsSilenceChanges()
+{
+    const auto cleanUp = qScopeGuard([]() {
+        CommanderSettings::remove(QStringLiteral("ExcludedWatcherKeywords"));
+    });
+    m_testDir->createFile("skipme.log");
+    m_testDir->createFile("noticed.log");
+    KFileItemModel *model = static_cast<KFileItemModel *>(m_container->view()->findChild<KItemListContainer *>()->controller()->model());
+    m_container->view()->reload();
+    const QUrl skipped = QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/skipme.log"));
+    const QUrl noticed = QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/noticed.log"));
+    QTRY_VERIFY_WITH_TIMEOUT(model->index(skipped) >= 0 && model->index(noticed) >= 0, 5000);
+    const auto sizeOf = [&](const QUrl &url) {
+        return model->data(model->index(url)).value("size").toULongLong();
+    };
+    const qulonglong skippedBefore = sizeOf(skipped);
+    const qulonglong noticedBefore = sizeOf(noticed);
+    CommanderSettings::setValue(QStringLiteral("ExcludedWatcherKeywords"), QStringLiteral("skipme"));
+    for (const QUrl &url : {skipped, noticed}) {
+        QFile file(url.toLocalFile());
+        QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Append));
+        file.write(QByteArray(100, 'x'));
+    }
+    QTRY_COMPARE_WITH_TIMEOUT(sizeOf(noticed), noticedBefore + 100, 8000);
+    QCOMPARE(sizeOf(skipped), skippedBefore); // its change was not reported
 }
 
 void DolphinCommanderFeaturesTest::testTheColumnsKeepTheWidthsOfTheSettings()
