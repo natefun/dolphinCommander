@@ -47,6 +47,7 @@ class DolphinDockWidget;
 class DolphinNavigatorsWidgetAction;
 class DolphinTabWidget;
 class SidesSplitter;
+class KDirWatch;
 class KFileItem;
 class KFileItemList;
 class KJob;
@@ -937,6 +938,8 @@ private:
     SelectionMode::ActionTextHelper *m_actionTextHelper;
     DisabledActionNotifier *m_disabledActionNotifier;
 
+    /** Watches the folder while "Monitor Folder for Changes" is on. */
+    KDirWatch *m_folderMonitor = nullptr;
     KIO::OpenUrlJob *m_lastHandleUrlOpenJob;
 
     TerminalPanel *m_terminalPanel;

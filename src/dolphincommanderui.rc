@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <!DOCTYPE gui SYSTEM "kpartgui.dtd">
-<gui name="dolphin" version="70">
+<gui name="dolphin" version="71">
     <MenuBar>
         <Menu name="file">
             <Action name="new_menu" />
@@ -137,6 +137,7 @@
             <Separator/>
             <Action name="browse_phone" />
             <Action name="scan_network" />
+            <Action name="monitor_folder" />
         </Menu>
         <Menu name="tools">
             <Action name="open_preferred_search_tool" />

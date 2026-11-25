@@ -63,6 +63,7 @@
 #include <KConfig>
 #include <KConfigGui>
 #include <KDialogJobUiDelegate>
+#include <KDirWatch>
 #include <KDualAction>
 #include <KFileItemListProperties>
 #include <KFileMetaData/UserMetaData>
@@ -4846,6 +4847,33 @@ void DolphinMainWindow::setupActions()
     scanNetwork->setIcon(QIcon::fromTheme(QStringLiteral("network-workgroup")));
     connect(scanNetwork, &QAction::triggered, this, [this]() {
         changeUrl(QUrl(QStringLiteral("remote:/")));
+    });
+
+    // OneCommander's "Start/Stop monitoring a drive for changes": the folder and what is below it are watched, and every change is told.
+    QAction *monitor = actionCollection()->addAction(QStringLiteral("monitor_folder"));
+    monitor->setText(i18nc("@action:inmenu", "Monitor Folder for Changes"));
+    monitor->setToolTip(i18nc("@info:tooltip", "Tell about every change in this folder and below it, until switched off."));
+    monitor->setIcon(QIcon::fromTheme(QStringLiteral("view-refresh")));
+    monitor->setCheckable(true);
+    connect(monitor, &QAction::toggled, this, [this](bool on) {
+        delete m_folderMonitor;
+        m_folderMonitor = nullptr;
+        setProperty("monitoredChanges", 0);
+        if (!on || !m_activeViewContainer || !m_activeViewContainer->url().isLocalFile()) {
+            return;
+        }
+        m_folderMonitor = new KDirWatch(this);
+        const QString path = m_activeViewContainer->url().toLocalFile();
+        m_folderMonitor->addDir(path, KDirWatch::WatchSubDirs | KDirWatch::WatchFiles);
+        const auto told = [this, path](const QString &changed) {
+            setProperty("monitoredChanges", property("monitoredChanges").toInt() + 1);
+            if (m_activeViewContainer) {
+                m_activeViewContainer->showMessage(i18nc("@info", "Changed: %1", QDir(path).relativeFilePath(changed)), KMessageWidget::Information);
+            }
+        };
+        connect(m_folderMonitor, &KDirWatch::created, this, told);
+        connect(m_folderMonitor, &KDirWatch::deleted, this, told);
+        connect(m_folderMonitor, &KDirWatch::dirty, this, told);
     });
 
     // OneCommander's "Show drives in sidebar" / "Hide drives from sidebar".

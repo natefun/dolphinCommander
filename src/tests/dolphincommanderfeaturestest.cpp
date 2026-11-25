@@ -111,6 +111,7 @@ private Q_SLOTS:
     void testALongNameIsCutShortAndKeepsItsExtension();
     void testOpeningItemsFollowsTheSetting();
     void testFolderSizesFollowTheSetting();
+    void testAFolderCanBeMonitoredForChanges();
     void testDotFilesCanBeLeftShown();
     void testTheHeaderCanToggleFoldersAboveFiles();
     void testExcludedWatcherKeywordsSilenceChanges();
@@ -1048,6 +1049,7 @@ void DolphinCommanderFeaturesTest::testTheMainWindowHasTheOneCommanderActions()
                                "open_link_target",
                                "browse_phone",
                                "scan_network",
+                               "monitor_folder",
                                "copy_to_recent",
                                "move_to_recent",
                                "show_drives_card",
@@ -1744,6 +1746,34 @@ void DolphinCommanderFeaturesTest::testTheDetailsPaneDescribesTheSelectedFile()
     QCOMPARE(ItemDetailsPane::ageText(now.addDays(-7), now), QStringLiteral("7 d"));
     QCOMPARE(ItemDetailsPane::ageText(now.addDays(-270), now), QStringLiteral("9 M"));
     QCOMPARE(ItemDetailsPane::ageText(now.addDays(-800), now), QStringLiteral("2 y"));
+}
+
+void DolphinCommanderFeaturesTest::testAFolderCanBeMonitoredForChanges()
+{
+    QTimer closer;
+    closer.setInterval(200);
+    connect(&closer, &QTimer::timeout, this, [&]() {
+        if (QWidget *modal = QApplication::activeModalWidget()) {
+            modal->close();
+        }
+    });
+    closer.start();
+    DolphinMainWindow window;
+    closer.stop();
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    window.openDirectories(QList<QUrl>{m_testDir->url()}, false);
+    QTRY_VERIFY_WITH_TIMEOUT(window.activeViewContainer(), 5000);
+    QAction *monitor = window.actionCollection()->action(QStringLiteral("monitor_folder"));
+    QVERIFY(monitor);
+    monitor->setChecked(true);
+    QFile file(m_testDir->path() + QStringLiteral("/monitored.txt"));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write("x");
+    file.close();
+    QTRY_VERIFY_WITH_TIMEOUT(window.property("monitoredChanges").toInt() > 0, 8000);
+    monitor->setChecked(false);
+    QCOMPARE(window.property("monitoredChanges").toInt(), 0);
 }
 
 void DolphinCommanderFeaturesTest::testDotFilesCanBeLeftShown()
