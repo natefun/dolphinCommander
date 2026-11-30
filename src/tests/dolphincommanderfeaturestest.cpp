@@ -9,6 +9,7 @@
 
 #include "commandersettings.h"
 #include "commandertools.h"
+#include "dolphin_columnsmodesettings.h"
 #include "dolphin_contentdisplaysettings.h"
 #include "dolphin_generalsettings.h"
 #include "dolphinmainwindow.h"
@@ -22,6 +23,7 @@
 #include "kitemviews/kfileitemmodel.h"
 #include "kitemviews/kitemlistcontainer.h"
 #include "kitemviews/kitemlistcontroller.h"
+#include "kitemviews/kitemlistselectionmanager.h"
 #include "kitemviews/kitemlistview.h"
 #include "kitemviews/kitemlistwidget.h"
 #include "kitemviews/private/kfileitemmodelfilter.h"
@@ -31,6 +33,7 @@
 #include "panels/places/foldercard.h"
 #include "panels/places/placespanel.h"
 #include "settings/commandersettingsdialog.h"
+#include "statusbar/dolphinstatusbar.h"
 #include "testdir.h"
 #include "views/columnsstrip.h"
 #include "views/dolphincolumnsview.h"
@@ -169,6 +172,7 @@ private Q_SLOTS:
     void testNewFilesComeFromTemplates();
     void testThePreviewScalesSmoothlyOrPixelated();
     void testThePreviewGuessesHowToShowAPicture();
+    void testTheSmallStatusBarKeepsClearOfThePreview();
     void testFilesDroppedOnAFavoriteAreMovedIntoIt();
     void testTheFavoritesPanelKeepsAHistoryAndAliases();
     void testAFolderOfPicturesIsShownWithThumbnails();
@@ -1171,6 +1175,52 @@ void DolphinCommanderFeaturesTest::testNewFilesComeFromTemplates()
 
     QFile::remove(saved);
     QFile::remove(second);
+}
+
+void DolphinCommanderFeaturesTest::testTheSmallStatusBarKeepsClearOfThePreview()
+{
+    // Dolphin keeps the small status bar left of the scroll bar of the last column. The preview of
+    // the selected file is to the right of the columns, so the bar has to keep clear of it as well.
+    const bool showedPreview = ColumnsModeSettings::self()->showPreview();
+    const auto statusBarMode = GeneralSettings::showStatusBar();
+    ColumnsModeSettings::self()->setShowPreview(true);
+    GeneralSettings::setShowStatusBar(GeneralSettings::EnumShowStatusBar::Small);
+
+    TestDir dir;
+    dir.createFile(QStringLiteral("notes.txt"), "Some notes");
+    DolphinViewContainer container(dir.url(), nullptr);
+    container.resize(900, 500);
+    container.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&container));
+    container.setViewMode(DolphinView::ColumnsView);
+    QTRY_COMPARE(container.view()->itemsCount(), 1);
+
+    auto *preview = container.findChild<FilePreviewWidget *>();
+    QVERIFY(preview);
+    // As a click on the file does.
+    // The view keeps a list of its own that the columns replace; the column is the one shown.
+    KItemListContainer *column = nullptr;
+    for (KItemListContainer *list : container.view()->findChildren<KItemListContainer *>()) {
+        if (list->isVisible()) {
+            column = list;
+        }
+    }
+    QVERIFY(column);
+    KItemListSelectionManager *selection = column->controller()->selectionManager();
+    selection->setCurrentItem(0);
+    selection->clearSelection();
+    selection->setSelected(0, 1, KItemListSelectionManager::Select);
+    QTRY_VERIFY(preview->isVisible());
+
+    auto *statusBar = container.findChild<DolphinStatusBar *>();
+    QVERIFY(statusBar);
+    QTRY_VERIFY(statusBar->isVisible());
+    const int previewLeft = preview->mapTo(&container, QPoint(0, 0)).x();
+    QTRY_VERIFY2(statusBar->geometry().right() < previewLeft,
+                 qPrintable(QStringLiteral("status bar ends at %1, preview starts at %2").arg(statusBar->geometry().right()).arg(previewLeft)));
+
+    ColumnsModeSettings::self()->setShowPreview(showedPreview);
+    GeneralSettings::setShowStatusBar(statusBarMode);
 }
 
 void DolphinCommanderFeaturesTest::testThePreviewScalesSmoothlyOrPixelated()
