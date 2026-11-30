@@ -12,8 +12,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: dolphin-plugins\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2026-11-14 01:07+0000\n"
-"PO-Revision-Date: 2026-11-15 18:54+0300\n"
+"POT-Creation-Date: 2026-11-28 01:12+0000\n"
+"PO-Revision-Date: 2026-11-23 18:11+0300\n"
 "Last-Translator: Emir SARI <emir_sari@icloud.com>\n"
 "Language-Team: Turkish <kde-l10n-tr@kde.org>\n"
 "Language: tr\n"
@@ -117,7 +117,7 @@ msgstr ""
 "<numberedlist><numbereditem>Değiştirmek istediğiniz dosyaya veya klasöre "
 "gidin.</numbereditem><numbereditem>“%1” eylemini ya <interface>Menü Düğmesi|"
 "Daha Fazla|Görünüm</interface> ya da <interface>Menü Çubuğu|Görünüm</"
-"interface> içinden etkinleştirin.<nl/>Öntanımlı kısayol: <shortcut>%2</"
+"interface> içinden etkinleştirin.<nl/>Varsayılan kısayol: <shortcut>%2</"
 "shortcut></numbereditem><numbereditem>Yetkilendirme sonrası dosyalarınızı/"
 "klasörlerinizi yönetici olarak düzenleyebilirsiniz.</numbereditem></"
 "numberedlist></para>"
@@ -632,7 +632,7 @@ msgctxt "@action:intoolbar"
 msgid "Filter"
 msgstr "Süzgeç"
 
-#: dolphinmainwindow.cpp:1975 search/bar.cpp:216
+#: dolphinmainwindow.cpp:1975 search/bar.cpp:218
 #, kde-format
 msgid "Search…"
 msgstr "Ara…"
@@ -1124,7 +1124,7 @@ msgstr ""
 "değiştirir.</para><para>Panel, fare imlecinin üzerinde gezdiği veya seçilen "
 "ögeler hakkında derinlemesine bilgi sağlar. Diğer durumlarda, o anda "
 "görüntülenen klasör hakkında sizi bilgilendirir.<nl/>Tek ögeler için "
-"içeriklerinin bir önizlemesi sağlanır.</para>"
+"içeriklerinin bir ön izlemesi sağlanır.</para>"
 
 #: dolphinmainwindow.cpp:2430
 #, kde-kuit-format
@@ -1138,8 +1138,8 @@ msgid ""
 msgstr ""
 "<para>Bu panel, farenizin üzerinde gezdiği veya seçilen ögeler hakkında "
 "derinlemesine bilgi sağlar. Diğer durumlarda, o anda görüntülenen klasör "
-"hakkında sizi bilgilendirir.<nl/>Tek ögeler için içeriklerinin bir "
-"önizlemesi sağlanır.</para><para>Burada hangi ve ayrıntıların nasıl "
+"hakkında sizi bilgilendirir.<nl/>Tek ögeler için içeriklerinin bir ön "
+"izlemesi sağlanır.</para><para>Burada hangi ve ayrıntıların nasıl "
 "verileceğini sağ tıklayarak yapılandırabilirsiniz.</para>"
 
 #: dolphinmainwindow.cpp:2439
@@ -2099,105 +2099,105 @@ msgctxt "@info:tooltip of a 'locked' symbol in url navigator"
 msgid "This folder is not writable for you."
 msgstr "Bu klasöre yazamazsınız."
 
-#: dolphinviewcontainer.cpp:107
+#: dolphinviewcontainer.cpp:111
 #, kde-format
 msgid "Running Dolphin as root can be dangerous. Please be careful."
 msgstr ""
 "Dolphin’i root olarak çalıştırmak tehlikeli olabilir. Lütfen dikkatli olun."
 
-#: dolphinviewcontainer.cpp:236
+#: dolphinviewcontainer.cpp:241
 #, kde-format
 msgctxt "@info:progress"
 msgid "Loading folder…"
 msgstr "Klasör yükleniyor…"
 
-#: dolphinviewcontainer.cpp:239
+#: dolphinviewcontainer.cpp:244
 #, kde-format
 msgctxt "@info:progress"
 msgid "Sorting…"
 msgstr "Sıralama…"
 
-#: dolphinviewcontainer.cpp:805
+#: dolphinviewcontainer.cpp:810
 #, kde-format
 msgctxt "@info"
 msgid "Searching…"
 msgstr "Aranıyor…"
 
-#: dolphinviewcontainer.cpp:825
+#: dolphinviewcontainer.cpp:830
 #, kde-format
 msgctxt "@info:status"
 msgid "No items found."
 msgstr "Öge bulunamadı."
 
-#: dolphinviewcontainer.cpp:859
+#: dolphinviewcontainer.cpp:864
 #, kde-format
 msgctxt "@action"
 msgid "Open as File"
 msgstr "Dosya Olarak Aç"
 
-#: dolphinviewcontainer.cpp:876
+#: dolphinviewcontainer.cpp:881
 #, kde-kuit-format
 msgctxt "@info"
 msgid "Trying to open a file as a folder: <filename>%1</filename>"
 msgstr "Dosya, klasör olarak açılmaya çalışılıyor: <filename>%1</filename>"
 
-#: dolphinviewcontainer.cpp:1118
+#: dolphinviewcontainer.cpp:1123
 #, kde-format
 msgctxt "@info:status"
 msgid "Dolphin does not support web pages, the web browser has been launched"
 msgstr "Dolphin web sayfalarını desteklemiyor, web tarayıcısı başlatılıyor"
 
-#: dolphinviewcontainer.cpp:1121
+#: dolphinviewcontainer.cpp:1126
 #, kde-format
 msgctxt "@info:status"
 msgid ""
 "Protocol not supported by Dolphin, default application has been launched"
 msgstr ""
-"Protokol Dolphin tarafından desteklenmiyor, öntanımlı uygulama başlatıldı"
+"Protokol Dolphin tarafından desteklenmiyor, varsayılan uygulama başlatıldı"
 
-#: dolphinviewcontainer.cpp:1128
+#: dolphinviewcontainer.cpp:1133
 #, kde-format
 msgctxt "@info:status"
 msgid "Invalid protocol '%1'"
 msgstr "Geçersiz protokol “%1”"
 
-#: dolphinviewcontainer.cpp:1130
+#: dolphinviewcontainer.cpp:1135
 #, kde-format
 msgctxt "@info:status"
 msgid "Invalid protocol"
 msgstr "Geçersiz protokol"
 
-#: dolphinviewcontainer.cpp:1237
+#: dolphinviewcontainer.cpp:1242
 #, kde-format
 msgctxt "@info"
 msgid "Authorization required to enter this folder."
 msgstr "Bu klasöre girebilmek için yetkilendirme gerekiyor."
 
-#: dolphinviewcontainer.cpp:1242
+#: dolphinviewcontainer.cpp:1247
 #, kde-format
 msgctxt "@action"
 msgid "Create missing folder"
 msgstr "Eksik Klasörü Oluştur"
 
-#: dolphinviewcontainer.cpp:1259
+#: dolphinviewcontainer.cpp:1264
 #, kde-format
 msgctxt "@info:tooltip"
 msgid "Create the folder at this path and open it"
 msgstr "Klasörü bu yolda oluştur ve onu aç"
 
-#: dolphinviewcontainer.cpp:1262
+#: dolphinviewcontainer.cpp:1267
 #, kde-format
 msgctxt "@info:tooltip"
 msgid "You do not have permission to create the folder"
 msgstr "Klasörü oluşturmak için gerekli izniniz yok"
 
-#: dolphinviewcontainer.cpp:1286
+#: dolphinviewcontainer.cpp:1291
 #, kde-format
 msgctxt "@action:button"
 msgid "Open with %1"
 msgstr "%1 ile Aç"
 
-#: dolphinviewcontainer.cpp:1332 dolphinviewcontainer.cpp:1335
+#: dolphinviewcontainer.cpp:1337 dolphinviewcontainer.cpp:1340
 #, kde-kuit-format
 msgid ""
 "Current location changed, <filename>%1</filename> is no longer accessible."
@@ -2210,41 +2210,41 @@ msgctxt "@info:tooltip"
 msgid "Keep Filter When Changing Folders"
 msgstr "Klasörleri değiştirirken süzgeci koru"
 
-#: filterbar/filterbar.cpp:43
+#: filterbar/filterbar.cpp:44
 #, kde-format
 msgid "Filter…"
 msgstr "Süz…"
 
-#: filterbar/filterbar.cpp:51
+#: filterbar/filterbar.cpp:52
 #, kde-format
 msgid "Invalid expression"
 msgstr "Geçersiz ifade"
 
-#: filterbar/filterbar.cpp:60
+#: filterbar/filterbar.cpp:61
 #, kde-format
 msgctxt "@info:tooltip"
 msgid "Match case"
 msgstr "BÜYÜK/küçük harf eşleştir"
 
-#: filterbar/filterbar.cpp:66
+#: filterbar/filterbar.cpp:67
 #, kde-format
 msgctxt "@item:inlistbox"
 msgid "Plain Text"
 msgstr "Düz metin"
 
-#: filterbar/filterbar.cpp:67
+#: filterbar/filterbar.cpp:68
 #, kde-format
 msgctxt "@item:inlistbox"
 msgid "Glob Pattern"
 msgstr "Global dizgi"
 
-#: filterbar/filterbar.cpp:68
+#: filterbar/filterbar.cpp:69
 #, kde-format
 msgctxt "@item:inlistbox"
 msgid "Regular Expression"
 msgstr "Düzenli ifade"
 
-#: filterbar/filterbar.cpp:78
+#: filterbar/filterbar.cpp:80
 #, kde-format
 msgctxt "@info:tooltip"
 msgid "Hide Filter Bar"
@@ -2314,7 +2314,7 @@ msgstr "Camgöbeği"
 #, kde-format
 msgctxt "@label: as in default folder icon"
 msgid "Default"
-msgstr "Öntanımlı"
+msgstr "Varsayılan"
 
 #: itemactions/setfoldericonitemaction.cpp:208
 #, kde-format
@@ -2501,13 +2501,13 @@ msgid_plural "%1 selected items in location %2"
 msgstr[0] "%2 konumunda %1 seçili öge"
 msgstr[1] "%2 konumunda %1 seçili öge"
 
-#: kitemviews/accessibility/kitemlistviewaccessible.cpp:519
+#: kitemviews/accessibility/kitemlistviewaccessible.cpp:521
 #, kde-format
 msgctxt "accessibility announcement"
 msgid "Selection mode enabled"
 msgstr "Seçim kipi etkin"
 
-#: kitemviews/accessibility/kitemlistviewaccessible.cpp:520
+#: kitemviews/accessibility/kitemlistviewaccessible.cpp:522
 #, kde-format
 msgctxt "accessibility announcement"
 msgid "Selection mode disabled"
@@ -3376,7 +3376,7 @@ msgstr "Dolphin’i yönetici görevleri için ayarla."
 #, kde-format
 msgctxt "@info:shell"
 msgid "Start Dolphin Daemon (only required for DBus Interface)."
-msgstr "Dolphin Ardalan Sürecini Başlat (Yalnızca DBus arayüzü için gerekli)."
+msgstr "Dolphin Art Alan Sürecini Başlat (Yalnızca DBus arayüzü için gerekli)."
 
 #: main.cpp:190
 #, kde-format
@@ -3460,7 +3460,7 @@ msgstr "Özellikler"
 #: panels/information/dolphin_informationpanelsettings.kcfg:10
 #, kde-format
 msgid "Previews shown"
-msgstr "Önizlemeleri göster"
+msgstr "Ön izlemeleri göster"
 
 #. i18n: ectx: label, entry (previewsAutoPlay), group (InformationPanel)
 #: panels/information/dolphin_informationpanelsettings.kcfg:14
@@ -3484,7 +3484,7 @@ msgstr "Tarih görüntüleme biçimi"
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Preview"
-msgstr "Önizle"
+msgstr "Ön İzle"
 
 #: panels/information/informationpanel.cpp:160
 #, kde-format
@@ -3516,7 +3516,7 @@ msgctxt "@label::textbox"
 msgid "Select which data should be shown:"
 msgstr "Hangi verilerin gösterileceğini seç:"
 
-#: panels/information/informationpanelcontent.cpp:316
+#: panels/information/informationpanelcontent.cpp:323
 #, kde-format
 msgctxt "@label"
 msgid "%1 item selected"
@@ -3554,37 +3554,37 @@ msgstr ""
 msgid "Install Konsole"
 msgstr "Konsole’u Kur"
 
-#: search/bar.cpp:63
+#: search/bar.cpp:64
 #, kde-format
 msgctxt "action:button"
 msgid "Save this search to quickly access it again in the future"
 msgstr "İleride yeniden tez erişmek için bu aramayı kaydet"
 
-#: search/bar.cpp:70
+#: search/bar.cpp:71
 #, kde-format
 msgctxt "@action:button for changing search options"
 msgid "Filter"
 msgstr "Süzgeç"
 
-#: search/bar.cpp:88
+#: search/bar.cpp:90
 #, kde-format
 msgctxt "@info:tooltip"
 msgid "Quit searching"
 msgstr "Aramayı durdur"
 
-#: search/bar.cpp:102
+#: search/bar.cpp:104
 #, kde-format
 msgctxt "action:button search from here"
 msgid "Here"
 msgstr "Burada"
 
-#: search/bar.cpp:117
+#: search/bar.cpp:119
 #, kde-format
 msgctxt "action:button search everywhere"
 msgid "Everywhere"
 msgstr "Her Yerde"
 
-#: search/bar.cpp:152
+#: search/bar.cpp:154
 #, kde-kuit-format
 msgctxt "@info:whatsthis search bar"
 msgid ""
@@ -3607,13 +3607,13 @@ msgstr ""
 "<emphasis>Yerler</emphasis> paneline kaydetmek için “Kaydet” düğmesine basın."
 "</item></list></para>"
 
-#: search/bar.cpp:215
+#: search/bar.cpp:217
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "Search in file contents…"
 msgstr "Dosya içeriğinde ara…"
 
-#: search/bar.cpp:229
+#: search/bar.cpp:231
 #, kde-kuit-format
 msgctxt "@info:tooltip"
 msgid "Limit the search to <filename>%1</filename> and its subfolders."
@@ -3625,7 +3625,7 @@ msgstr ""
 #. i18n: The "Everywhere" button makes Dolphin search all files in "/" recursively. "From the root up" is meant to
 #. communicate this colloquially while containing the technical term "root". It is fine to drop the technicalities here
 #. and only to communicate that everything in the file system is supposed to be searched here.
-#: search/bar.cpp:238
+#: search/bar.cpp:240
 #, kde-format
 msgctxt "@info:tooltip"
 msgid "Search all directories from the root up."
@@ -3634,7 +3634,7 @@ msgstr "Kökten yukarı tüm dizinleri arayın."
 #. i18n: Tooltip for "Everywhere" button as opposed to searching for files in specific folders. The search tool uses
 #. file indexing and will therefore only be able to search through directories which have been put into a data base.
 #. Please make sure your translation of the path to the Search settings page is identical to translation there.
-#: search/bar.cpp:242
+#: search/bar.cpp:244
 #, kde-kuit-format
 msgctxt "@info:tooltip"
 msgid ""
@@ -4383,7 +4383,7 @@ msgstr "Simge boyutu"
 #: settings/dolphin_iconsmodesettings.kcfg:23
 #, kde-format
 msgid "Preview size"
-msgstr "Önizleme boyutu"
+msgstr "Ön izleme boyutu"
 
 #. i18n: ectx: label, entry (MinColumnWidth), group (ColumnsMode)
 #: settings/dolphin_columnsmodesettings.kcfg:27
@@ -4637,7 +4637,7 @@ msgstr "Klasörün yakınlaştırma düzeyini belirtir."
 #, kde-format
 msgctxt "@label"
 msgid "Previews shown"
-msgstr "Önizlemeleri göster"
+msgstr "Ön izlemeleri göster"
 
 #. i18n: ectx: whatsthis, entry (PreviewsShown), group (Dolphin)
 #: settings/dolphin_directoryviewpropertysettings.kcfg:38
@@ -4647,7 +4647,7 @@ msgid ""
 "When this option is enabled, a preview of the file content is shown as an "
 "icon."
 msgstr ""
-"Bu seçenek etkinleştirildiğinde dosyanın içeriğinin bir önizlemesi simge "
+"Bu seçenek etkinleştirildiğinde dosyanın içeriğinin bir ön izlemesi simge "
 "olarak gösterilir."
 
 #. i18n: ectx: label, entry (GroupedSorting), group (Dolphin)
@@ -4981,7 +4981,7 @@ msgstr "Panellerin yerleşimini kilitle"
 #: settings/dolphin_generalsettings.kcfg:161
 #, kde-format
 msgid "Enlarge Small Previews"
-msgstr "Küçük Önizlemeleri Büyüt"
+msgstr "Küçük Ön İzlemeleri Büyüt"
 
 #. i18n: ectx: label, entry (SortingChoice), group (General)
 #: settings/dolphin_generalsettings.kcfg:170
@@ -5225,7 +5225,7 @@ msgstr "Geçerli Konumu Kullan"
 #, kde-format
 msgctxt "@action:button"
 msgid "Use Default Location"
-msgstr "Öntanımlı Konumu Kullan"
+msgstr "Varsayılan Konumu Kullan"
 
 #: settings/interface/folderstabssettingspage.cpp:96
 #, kde-format
@@ -5375,7 +5375,7 @@ msgstr "Klasörler ve Sekmeler"
 #, kde-format
 msgctxt "@title:tab Previews settings"
 msgid "Previews"
-msgstr "Önizlemeler"
+msgstr "Ön İzlemeler"
 
 #: settings/interface/interfacesettingspage.cpp:44
 #: settings/kcm/kcmdolphingeneral.cpp:49
@@ -5400,7 +5400,7 @@ msgstr "Durum ve Konum Çubukları"
 #, kde-format
 msgctxt "@option:check"
 msgid "Show previews"
-msgstr "Önizlemeleri göster"
+msgstr "Ön izlemeleri göster"
 
 #: settings/interface/panelsettingspage.cpp:46
 #, kde-format
@@ -5484,7 +5484,7 @@ msgstr ""
 #, kde-format
 msgctxt "@title:group"
 msgid "Show previews in the view for:"
-msgstr "Görünümde önizlemeleri göster:"
+msgstr "Görünümde ön izlemeleri göster:"
 
 #. i18n: This label forms a full sentence together with the spinbox content.
 #. Depending on the option chosen in the spinbox, it reads "Show previews for [files below n MiB]"
@@ -5494,7 +5494,7 @@ msgstr "Görünümde önizlemeleri göster:"
 #, kde-format
 msgctxt "@label:spinbox"
 msgid "Show previews for"
-msgstr "Önizlemeleri göster:"
+msgstr "Ön izlemeleri göster:"
 
 #: settings/interface/previewssettingspage.cpp:68
 #: settings/interface/previewssettingspage.cpp:81
@@ -5528,7 +5528,7 @@ msgstr "hiçbir dosya"
 #, kde-format
 msgctxt "@option:check"
 msgid "Show previews for folders"
-msgstr "Klasörlerde önizlemeleri göster"
+msgstr "Klasörlerde ön izlemeleri göster"
 
 #: settings/interface/previewssettingspage.cpp:100
 #, kde-kuit-format
@@ -5539,7 +5539,7 @@ msgid ""
 "navigating remote folders in Dolphin is slow or when accessing storage over "
 "metered connections.</para>"
 msgstr ""
-"<para>Uzak klasörler için <emphasis>önizlemeler</emphasis> oluşturmak, ağ "
+"<para>Uzak klasörler için <emphasis>ön izlemeler</emphasis> oluşturmak, ağ "
 "özkaynaklarını çok yoğun bir biçimde kullanır.</para><para>Ölçülü "
 "bağlantılarda bu tür depolara erişiyorsanız veya Dolphin ile uzak klasörlere "
 "göz atıyorsanız bu ayarı devre dışı bırakın.</para>"
@@ -5865,7 +5865,7 @@ msgstr ""
 #, kde-format
 msgctxt "option:check"
 msgid "Also hide backup files while hiding hidden files"
-msgstr "Ayrıca gizli dosyaları gizlerken yedek dosyalarını gizler"
+msgstr "Gizli dosyaları gizlerken onların yedek kopyalarını da gizle"
 
 #: settings/viewmodes/generalviewsettingspage.cpp:95
 #, kde-format
@@ -5891,7 +5891,7 @@ msgstr "Görünüm arka planına çift tıklandığında tetiklenecek eylem"
 #, kde-format
 msgctxt "@item:inlistbox"
 msgid "Nothing"
-msgstr "Hiçbir şey"
+msgstr "Hiçbir Şey"
 
 #: settings/viewmodes/generalviewsettingspage.cpp:133
 #, kde-format
@@ -5907,7 +5907,7 @@ msgstr "Özel Komut"
 #, kde-format
 msgctxt "@info"
 msgid "Double-click triggers"
-msgstr "Çift tıklama tetikleri"
+msgstr "Çift tık eylemi:"
 
 #: settings/viewmodes/generalviewsettingspage.cpp:165
 #, kde-format
@@ -5959,13 +5959,13 @@ msgstr "Sütunlar"
 #, kde-format
 msgctxt "@label:listbox"
 msgid "Default icon size:"
-msgstr "Öntanımlı simge boyutu:"
+msgstr "Varsayılan simge boyutu:"
 
 #: settings/viewmodes/viewsettingstab.cpp:62
 #, kde-format
 msgctxt "@label:listbox"
 msgid "Preview icon size:"
-msgstr "Önizleme simgesi boyutu:"
+msgstr "Ön izleme simgesi boyutu:"
 
 #: settings/viewmodes/viewsettingstab.cpp:68
 #, kde-format
@@ -6153,7 +6153,7 @@ msgid "Column width:"
 msgstr "Sütun genişliği:"
 
 #: settings/viewmodes/viewsettingstab.cpp:302
-#: statusbar/dolphinstatusbar.cpp:415
+#: statusbar/dolphinstatusbar.cpp:408
 #, kde-format
 msgctxt "@info:tooltip"
 msgid "Size: 1 pixel"
@@ -6219,7 +6219,7 @@ msgstr "Gizli dosyaları en son göster"
 #, kde-format
 msgctxt "@option:check"
 msgid "Show preview"
-msgstr "Önizleme göster"
+msgstr "Ön izlemeleri göster"
 
 #: settings/viewpropertiesdialog.cpp:86
 #, kde-format
@@ -6289,7 +6289,7 @@ msgstr "Şuna uygula:"
 #, kde-format
 msgctxt "@option:check"
 msgid "Use as default view settings"
-msgstr "Öntanımlı görünüm ayarları olarak kullan"
+msgstr "Varsayılan görünüm ayarları olarak kullan"
 
 #: settings/viewpropertiesdialog.cpp:335
 #, kde-format
@@ -6383,35 +6383,35 @@ msgctxt "@action:button"
 msgid "Install Filelight…"
 msgstr "Filelight’ı Kur…"
 
-#: statusbar/dolphinstatusbar.cpp:68
+#: statusbar/dolphinstatusbar.cpp:70
 #, kde-format
 msgctxt "Used as a noun, i.e. 'Here is the zoom level:'"
 msgid "Zoom:"
 msgstr "Yakınlaştırma:"
 
-#: statusbar/dolphinstatusbar.cpp:72
+#: statusbar/dolphinstatusbar.cpp:74
 #, kde-format
 msgid "Zoom"
 msgstr "Yakınlaştırma"
 
-#: statusbar/dolphinstatusbar.cpp:73
+#: statusbar/dolphinstatusbar.cpp:75
 #, kde-format
 msgctxt "Description for zoom-slider (accessibility)"
 msgid "Sets the size of the file icons."
 msgstr "Dosya simgelerin boyutlarını ayarlar."
 
-#: statusbar/dolphinstatusbar.cpp:94
+#: statusbar/dolphinstatusbar.cpp:96
 #, kde-format
 msgid "Stop"
 msgstr "Durdur"
 
-#: statusbar/dolphinstatusbar.cpp:96
+#: statusbar/dolphinstatusbar.cpp:98
 #, kde-format
 msgctxt "@tooltip"
 msgid "Stop loading"
 msgstr "Yüklemeyi durdur"
 
-#: statusbar/dolphinstatusbar.cpp:155
+#: statusbar/dolphinstatusbar.cpp:157
 #, kde-kuit-format
 msgctxt "@info:whatsthis Statusbar"
 msgid ""
@@ -6423,7 +6423,7 @@ msgid ""
 "item><item><emphasis>Space information</emphasis> about the current storage "
 "device.</item></list></para>"
 msgstr ""
-"<para>Bu, <emphasis>Durum Çubuğudur</emphasis>. Öntanımlı olarak (soldan "
+"<para>Bu, <emphasis>Durum Çubuğudur</emphasis>. Varsayılan olarak (soldan "
 "sağa) üç öge içerir: <list> <item>Seçili ögelerin boyutunu görüntüleyen "
 "<emphasis>metin alanı</emphasis>. Yalnızca bir öge seçilirse ad ve tür de "
 "gösterilir. </item> <item>Görünümdeki simgelerin boyutunu ayarlamanıza "
@@ -6431,7 +6431,7 @@ msgstr ""
 "<item>Geçerli depolama aygıtı hakkında <emphasis>alan bilgisi</emphasis>. </"
 "item></list></para>"
 
-#: statusbar/dolphinstatusbar.cpp:347
+#: statusbar/dolphinstatusbar.cpp:340
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Show Zoom Slider"
@@ -6493,12 +6493,12 @@ msgctxt "description of kuserfeedback data source provided by dolphin"
 msgid "A subset of Dolphin settings."
 msgstr "Dolphin ayarlarının bir alt kümesi."
 
-#: views/dolphincolumnpane.cpp:72 views/dolphinview.cpp:3009
+#: views/dolphincolumnpane.cpp:72 views/dolphinview.cpp:3017
 #, kde-format
 msgid "Loading…"
 msgstr "Yükleniyor…"
 
-#: views/dolphincolumnpane.cpp:243 views/dolphinview.cpp:3101
+#: views/dolphincolumnpane.cpp:260 views/dolphinview.cpp:3109
 #, kde-format
 msgid "Loading canceled"
 msgstr "Yükleme iptal edildi"
@@ -6511,7 +6511,7 @@ msgstr "Uzak Karakter Kodlamasını Seç"
 #: views/dolphinremoteencoding.cpp:89
 #, kde-format
 msgid "Default"
-msgstr "Öntanımlı"
+msgstr "Varsayılan"
 
 #: views/dolphinremoteencoding.cpp:98
 #, kde-format
@@ -6701,72 +6701,72 @@ msgctxt "@info:status"
 msgid "The location '%1' is invalid."
 msgstr "“%1” konumu geçersiz."
 
-#: views/dolphinview.cpp:3046
+#: views/dolphinview.cpp:3054
 #, kde-format
 msgid "No items matching the filter"
 msgstr "Süzgeçle eşleşen öge yok"
 
-#: views/dolphinview.cpp:3048
+#: views/dolphinview.cpp:3056
 #, kde-format
 msgid "No items matching the search"
 msgstr "Aramayla eşleşen öge yok"
 
-#: views/dolphinview.cpp:3050
+#: views/dolphinview.cpp:3058
 #, kde-format
 msgid "Trash is empty"
 msgstr "Çöp kutusu boş"
 
-#: views/dolphinview.cpp:3053
+#: views/dolphinview.cpp:3061
 #, kde-format
 msgid "No tags"
 msgstr "Künye yok"
 
-#: views/dolphinview.cpp:3056
+#: views/dolphinview.cpp:3064
 #, kde-format
 msgid "No files tagged with \"%1\""
 msgstr "“%1” ile künyelenmiş hiçbir dosya yok"
 
-#: views/dolphinview.cpp:3059
+#: views/dolphinview.cpp:3067
 #, kde-format
 msgid "No recently used items"
 msgstr "Yakın zamanda kullanılan öge yok"
 
-#: views/dolphinview.cpp:3061
+#: views/dolphinview.cpp:3069
 #, kde-format
 msgid "No shared folders found"
 msgstr "Paylaşılan klasör bulunamadı"
 
-#: views/dolphinview.cpp:3063
+#: views/dolphinview.cpp:3071
 #, kde-format
 msgid "No relevant network resources found"
 msgstr "İlgili ağ kaynağı bulunamadı"
 
-#: views/dolphinview.cpp:3065
+#: views/dolphinview.cpp:3073
 #, kde-format
 msgid "No MTP-compatible devices found"
 msgstr "MTP uyumlu aygıt bulunamadı"
 
-#: views/dolphinview.cpp:3067
+#: views/dolphinview.cpp:3075
 #, kde-format
 msgid "No Apple devices found"
 msgstr "Bulunan Apple aygıtı yok"
 
-#: views/dolphinview.cpp:3070
+#: views/dolphinview.cpp:3078
 #, kde-format
 msgid "No KDE Connect devices found"
 msgstr "Bulunan KDE Connect aygıtı yok"
 
-#: views/dolphinview.cpp:3072
+#: views/dolphinview.cpp:3080
 #, kde-format
 msgid "No storage found on this device"
 msgstr "Bu aygıtta bulunan depolama yok"
 
-#: views/dolphinview.cpp:3075
+#: views/dolphinview.cpp:3083
 #, kde-format
 msgid "No Bluetooth devices found"
 msgstr "Bulunan Bluetooth aygıtı yok"
 
-#: views/dolphinview.cpp:3077
+#: views/dolphinview.cpp:3085
 #, kde-format
 msgid "Folder is empty"
 msgstr "Klasör boş"
@@ -6903,7 +6903,7 @@ msgstr ""
 "<para>Bu, klasör ve dosya simgelerine odaklanan bir görünüm kipine geçer. Bu "
 "kip, klasörleri dosyalardan ayırt etmeyi ve farklı <emphasis>dosya "
 "türlerine</emphasis> sahip ögeleri tespit etmeyi kolaylaştırır.</"
-"para><para>Bu kip, <interface>Önizleme</interface> seçeneği etkin olduğunda "
+"para><para>Bu kip, <interface>Ön İzleme</interface> seçeneği etkin olduğunda "
 "resimlere göz atmak için kullanışlıdır.</para>"
 
 #: views/dolphinviewactionhandler.cpp:220
@@ -6980,13 +6980,13 @@ msgstr "Yakınlaştırma Düzeyini Sıfırla"
 #: views/dolphinviewactionhandler.cpp:262
 #, kde-format
 msgid "Zoom To Default"
-msgstr "Öntanımlıya Yakınlaştır"
+msgstr "Varsayılana Yakınlaştır"
 
 #: views/dolphinviewactionhandler.cpp:263
 #, kde-format
 msgctxt "@info:whatsthis zoom reset"
 msgid "This resets the icon size to default."
-msgstr "Bu, simge boyutunu öntanımlı değere sıfırlar."
+msgstr "Bu, simge boyutunu varsayılan değere sıfırlar."
 
 #: views/dolphinviewactionhandler.cpp:269
 #, kde-format
@@ -6998,13 +6998,13 @@ msgstr "Bu, simge boyutunu küçültür."
 #, kde-format
 msgctxt "@action:intoolbar"
 msgid "Show Previews"
-msgstr "Önizlemeleri Göster"
+msgstr "Ön İzlemeleri Göster"
 
 #: views/dolphinviewactionhandler.cpp:276
 #, kde-format
 msgctxt "@info"
 msgid "Show preview of files and folders"
-msgstr "Dosyaların ve klasörlerin önizlemelerini göster"
+msgstr "Dosyaların ve klasörlerin ön izlemelerini göster"
 
 #: views/dolphinviewactionhandler.cpp:278
 #, kde-kuit-format
@@ -7135,13 +7135,13 @@ msgstr ""
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Restore to Defaults"
-msgstr "Öntanımlılara Sıfırla"
+msgstr "Varsayılanlara Sıfırla"
 
 #: views/dolphinviewactionhandler.cpp:414
 #, kde-format
 msgctxt "info:tooltip"
 msgid "Restore View Settings to Default Values"
-msgstr "Görünüm ayarlarını öntanımlı değerlere sıfırla"
+msgstr "Görünüm ayarlarını varsayılan değerlere sıfırla"
 
 #: views/dolphinviewactionhandler.cpp:419
 #, kde-format

@@ -592,6 +592,7 @@ QRectF KStandardItemListWidget::selectionRectCore() const
 {
     // Allow dragging from selection area in details view.
     if (m_layout == DetailsLayout && highlightEntireRow() && !isSelected()) {
+        const_cast<KStandardItemListWidget *>(this)->triggerCacheRefreshing();
         QRectF result = m_iconRect | m_textRect;
         return result;
     }
@@ -774,7 +775,7 @@ QColor KStandardItemListWidget::textColor(const QWidget &widget) const
     return styleOption().palette.color(group, role);
 }
 
-void KStandardItemListWidget::setOverlays(QHash<Qt::Corner, QString> &overlays)
+void KStandardItemListWidget::setOverlays(const QHash<Qt::Corner, QString> &overlays)
 {
     if (overlays == m_overlays) {
         return;
