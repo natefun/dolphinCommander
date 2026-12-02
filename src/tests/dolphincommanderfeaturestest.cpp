@@ -140,6 +140,7 @@ private Q_SLOTS:
     void testTheColumnTitlesTakeThePlaceOfThePathBar();
     void testMenuPaddingLiveSortAndHistorySettings();
     void testTheColumnPaneExpandsAndAligns();
+    void testTheColumnsLayoutExpandsAndAligns();
     void testTheMillerColumnsFollowASwappedView();
     void testTypingFiltersAndEscapeClosesTheFilter_data();
     void testTypingFiltersAndEscapeClosesTheFilter();
@@ -1156,6 +1157,69 @@ void DolphinCommanderFeaturesTest::testTheColumnPaneExpandsAndAligns()
     strip.setUrl(QUrl::fromLocalFile(m_testDir->path()));
     strip.setUrl(subdir);
     QVERIFY(strip.sizes().at(columns + columns - 1) >= 150); // at once
+}
+
+void DolphinCommanderFeaturesTest::testTheColumnsLayoutExpandsAndAligns()
+{
+    const auto cleanUp = qScopeGuard([]() {
+        for (const char *key : {"ColumnAutoExpandColumnsLayout", "ColumnAdvancedDelay", "ColumnAdvancedExpandTriggerWidth", "ColumnAlignColumnsLayout"}) {
+            CommanderSettings::remove(QString::fromLatin1(key));
+        }
+    });
+    QTimer closer;
+    closer.setInterval(200);
+    connect(&closer, &QTimer::timeout, this, [&]() {
+        if (QWidget *modal = QApplication::activeModalWidget()) {
+            modal->close();
+        }
+    });
+    closer.start();
+    DolphinMainWindow window;
+    closer.stop();
+    window.resize(1400, 900);
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    window.openDirectories({m_testDir->url()}, false);
+    QTRY_VERIFY(window.activeViewContainer());
+    QMetaObject::invokeMethod(&window, "setCommanderLayout", Qt::DirectConnection, Q_ARG(CommanderLayout, CommanderLayout::Columns));
+    DolphinViewContainer *container = window.activeViewContainer();
+    QTRY_VERIFY(qobject_cast<DolphinColumnsView *>(container->view()));
+    auto *columnsView = qobject_cast<DolphinColumnsView *>(container->view());
+    QTRY_VERIFY(columnsView->findChildren<DolphinColumnPane *>().size() >= 2);
+
+    // "Column Pane alignment in Columns Layout": the room the few columns leave goes before them when right aligned.
+    auto *splitter = columnsView->findChild<QSplitter *>();
+    QVERIFY(splitter);
+    QCOMPARE(splitter->contentsMargins().left(), 0);
+    CommanderSettings::setValue(QStringLiteral("ColumnAlignColumnsLayout"), QStringLiteral("right"));
+    window.resize(1401, 900);
+    QTRY_VERIFY(splitter->contentsMargins().left() > 0);
+    CommanderSettings::setValue(QStringLiteral("ColumnAlignColumnsLayout"), QStringLiteral("left"));
+    window.resize(1400, 900);
+    QTRY_COMPARE(splitter->contentsMargins().left(), 0);
+
+    // "Expand Column when cursor enters it (Columns layout)": a column narrower than the trigger width widens, and
+    // goes back when the cursor leaves the columns.
+    CommanderSettings::setValue(QStringLiteral("ColumnAutoExpandColumnsLayout"), true);
+    CommanderSettings::setValue(QStringLiteral("ColumnAdvancedDelay"), 0);
+    CommanderSettings::setValue(QStringLiteral("ColumnAdvancedExpandTriggerWidth"), 400);
+    DolphinColumnPane *first = nullptr;
+    for (DolphinColumnPane *pane : columnsView->findChildren<DolphinColumnPane *>()) {
+        if (pane->isVisibleTo(columnsView) && !pane->isDetailed() && (!first || pane->x() < first->x())) {
+            first = pane;
+        }
+    }
+    QVERIFY(first);
+    const int widthBefore = first->width();
+    QVERIFY(widthBefore < 400);
+    QEnterEvent enter(QPointF(5, 5), QPointF(5, 5), QPointF(5, 5));
+    QCoreApplication::sendEvent(first->container()->viewport(), &enter);
+    QTRY_VERIFY(columnsView->expandedColumn() >= 0);
+    QTRY_VERIFY(first->width() > widthBefore);
+    QEvent leave(QEvent::Leave);
+    QCoreApplication::sendEvent(columnsView, &leave);
+    QTRY_COMPARE(columnsView->expandedColumn(), -1);
+    QTRY_COMPARE(first->width(), widthBefore);
 }
 
 void DolphinCommanderFeaturesTest::testTheHeaderSwitchesToColumnsAndBack()
@@ -2766,6 +2830,11 @@ void DolphinCommanderFeaturesTest::testTheColumnsKeepTheWidthsOfTheSettings()
 
 void DolphinCommanderFeaturesTest::testLockedColumnDividersCannotBeDragged()
 {
+    // About the dividers: the widths go to their places at once.
+    CommanderSettings::setValue(QStringLiteral("ColumnAdvancedDuration"), 0);
+    const auto noAnimation = qScopeGuard([]() {
+        CommanderSettings::remove(QStringLiteral("ColumnAdvancedDuration"));
+    });
     ColumnsStrip strip;
     strip.resize(900, 300);
     strip.show();

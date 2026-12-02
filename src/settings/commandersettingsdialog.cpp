@@ -598,7 +598,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
                                       {QStringLiteral("right"), i18nc("@item:inlistbox", "Right")},
                                       {QStringLiteral("center"), i18nc("@item:inlistbox", "Center")}};
         pick(columns, alignment, QStringLiteral("ColumnAlignStandardLayout"), i18nc("@label", "Column Pane alignment in Standard Layout"), aligns, live);
-        pick(columns, alignment, QStringLiteral("ColumnAlignColumnsLayout"), i18nc("@label", "Column Pane alignment in Columns Layout"), aligns, not_yet);
+        pick(columns, alignment, QStringLiteral("ColumnAlignColumnsLayout"), i18nc("@label", "Column Pane alignment in Columns Layout"), aligns, live);
         const QString expand = i18nc("@title:group", "Expanding");
         flag(columns,
              expand,
@@ -611,7 +611,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              QStringLiteral("ColumnAutoExpandColumnsLayout"),
              i18nc("@option:check", "Expand Column when cursor enters it (Columns layout)"),
              false,
-             not_yet);
+             live);
         number(columns,
                expand,
                QStringLiteral("ColumnAdvancedExpandTriggerWidth"),

@@ -90,6 +90,8 @@ public:
     void setLastColumnHeader(QWidget *header, const std::function<void()> &giveBack);
     /** Gives the header back (see setLastColumnHeader()) and forgets it. */
     void releaseLastColumnHeader();
+    /** The column widened because the cursor rests on it (Columns layout), or -1. */
+    int expandedColumn() const;
 
 public Q_SLOTS:
     void paste() override;
@@ -98,6 +100,7 @@ protected:
     void applyModeToView() override;
     bool eventFilter(QObject *watched, QEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
+    void leaveEvent(QEvent *event) override;
     void showEvent(QShowEvent *event) override;
 
     KItemListSelectionManager *activeSelectionManager() const override;
@@ -219,6 +222,11 @@ private:
     std::function<void()> m_giveHeaderBack;
     /** Puts the header in the last column, or gives it back while there is none. */
     void placeLastColumnHeader();
+    /** The part of @p room (the width the columns leave) that goes before them, for the alignment of the setting. */
+    int alignedRoomBefore(int room);
+    int m_hoverPane = -1;
+    int m_pendingHoverPane = -1;
+    class QTimer *m_hoverPaneTimer = nullptr;
 
     bool m_columnsInitialized = false;
     bool m_blockNavigation = false;

@@ -19,6 +19,7 @@
 #include <KNotificationJobUiDelegate>
 
 #include <QApplication>
+#include <QEasingCurve>
 #include <QElapsedTimer>
 #include <QEnterEvent>
 #include <QLabel>
@@ -29,7 +30,6 @@
 #include <QSplitterHandle>
 #include <QTimer>
 #include <QVBoxLayout>
-#include <QVariantAnimation>
 
 #include <functional>
 
@@ -193,6 +193,10 @@ ColumnsStrip::ColumnsStrip(QWidget *parent)
 
     // Remember what the user dragged, but only for the columns that are shown.
     connect(this, &QSplitter::splitterMoved, this, [this]() {
+        // A divider the user drags wins over widths that are still on their way.
+        if (m_sizeTimer) {
+            m_sizeTimer->stop();
+        }
         const QList<int> widths = sizes();
         const int offset = m_columns.size();
         for (int i = m_firstVisibleColumn; i < m_columns.size() && offset + i < widths.size(); ++i) {
@@ -255,15 +259,16 @@ void ColumnsStrip::setFirstColumn(QWidget *body, const QString &title, const std
 void ColumnsStrip::applySizes(const QList<int> &target)
 {
     // OneCommander's "Expand duration": the widths go to their new values over that time; a strip that is not shown,
-    // or a column count that changed (unless new columns are to be animated too), goes there at once.
+    // or a change of the widgets themselves, goes there at once. A timer of its own steps the widths, so they arrive
+    // whatever Qt's animation timer is doing.
     const int duration = qBound(0, CommanderSettings::intValue(QStringLiteral("ColumnAdvancedDuration"), 200), 3000);
     const QList<int> start = sizes();
     const bool sameCount = start.size() == target.size();
     const bool newColumnsAnimate = !CommanderSettings::boolValue(QStringLiteral("CreateNewColumnsWithoutAnimating"), false);
     // A layout that comes while the widths move goes on from where they are to the new widths.
-    const bool running = m_sizeAnimation && m_sizeAnimation->state() == QAbstractAnimation::Running;
-    if (m_sizeAnimation) {
-        m_sizeAnimation->stop();
+    const bool running = m_sizeTimer && m_sizeTimer->isActive();
+    if (m_sizeTimer) {
+        m_sizeTimer->stop();
     }
     const int added = m_addedColumns;
     m_addedColumns = 0;
@@ -274,14 +279,6 @@ void ColumnsStrip::applySizes(const QList<int> &target)
         setSizes(target);
         return;
     }
-    if (!m_sizeAnimation) {
-        m_sizeAnimation = new QVariantAnimation(this);
-        m_sizeAnimation->setStartValue(0.0);
-        m_sizeAnimation->setEndValue(1.0);
-    }
-    m_sizeAnimation->disconnect(this);
-    m_sizeAnimation->setDuration(duration);
-    m_sizeAnimation->setEasingCurve(QEasingCurve::OutCubic);
     // New columns grow from nothing at the end (the splitter already counts them); the filler gives them the room.
     QList<int> from = start;
     if (columnsCome) {
@@ -294,18 +291,29 @@ void ColumnsStrip::applySizes(const QList<int> &target)
             }
         }
     }
-    connect(m_sizeAnimation, &QVariantAnimation::valueChanged, this, [this, from, target](const QVariant &value) {
-        const double t = value.toDouble();
+    if (!m_sizeTimer) {
+        m_sizeTimer = new QTimer(this);
+        m_sizeTimer->setInterval(15);
+    }
+    m_sizeTimer->disconnect(this);
+    m_sizeClock.start();
+    const QEasingCurve easing(QEasingCurve::OutCubic);
+    connect(m_sizeTimer, &QTimer::timeout, this, [this, from, target, duration, easing]() {
+        const double t = qMin(1.0, double(m_sizeClock.elapsed()) / duration);
+        const double eased = easing.valueForProgress(t);
         QList<int> step;
         step.reserve(target.size());
         for (int i = 0; i < target.size(); ++i) {
-            step.append(int(from.at(i) + (target.at(i) - from.at(i)) * t));
+            step.append(int(from.at(i) + (target.at(i) - from.at(i)) * eased));
         }
-        setSizes(step);
+        setSizes(t >= 1.0 ? target : step);
+        if (t >= 1.0) {
+            m_sizeTimer->stop();
+        }
     });
     // From the first frame on, not from the sizes the splitter gave the new widgets.
     setSizes(from);
-    m_sizeAnimation->start();
+    m_sizeTimer->start();
 }
 
 bool ColumnsStrip::isExpandingOnHover()

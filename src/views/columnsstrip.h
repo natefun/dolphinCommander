@@ -11,6 +11,7 @@
 #include <QList>
 #include <QPointer>
 #include <QSplitter>
+#include <QTimer>
 #include <QUrl>
 
 #include <functional>
@@ -117,8 +118,9 @@ private:
     int m_leadingSpace = 0;
     int m_hoverColumn = -1;
     int m_pendingHoverColumn = -1;
-    class QTimer *m_hoverTimer = nullptr;
-    class QVariantAnimation *m_sizeAnimation = nullptr;
+    QTimer *m_hoverTimer = nullptr;
+    QTimer *m_sizeTimer = nullptr;
+    QElapsedTimer m_sizeClock;
     bool m_animateNextLayout = false;
     /** How many columns came with the last change of folder, to grow them in. */
     int m_addedColumns = 0;

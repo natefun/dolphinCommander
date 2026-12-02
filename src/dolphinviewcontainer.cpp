@@ -56,6 +56,7 @@
 #include <QApplication>
 #include <QDesktopServices>
 #include <QDropEvent>
+#include <QFileInfo>
 #include <QGridLayout>
 #include <QGuiApplication>
 #include <QLabel>
@@ -1778,6 +1779,15 @@ void DolphinViewContainer::slotCurrentDirectoryRemoved()
     const QString location(url().toDisplayString(QUrl::PreferLocalFile));
     if (url().isLocalFile()) {
         const QString dirPath = url().toLocalFile();
+        // The listing can report a folder removed that is still there: a listing of its parent that is read again,
+        // or a change in it seen by two listings at once, makes the directory lister say so. A folder that is still
+        // on disk is read again instead of left.
+        if (QFileInfo(dirPath).isDir()) {
+            QTimer::singleShot(0, this, [this]() {
+                m_view->reload();
+            });
+            return;
+        }
         const QString newPath = getNearestExistingAncestorOfPath(dirPath);
         const QUrl newUrl = QUrl::fromLocalFile(newPath);
         // #473377: Delay changing the url to avoid modifying KCoreDirLister before KCoreDirListerCache::deleteDir() returns.
