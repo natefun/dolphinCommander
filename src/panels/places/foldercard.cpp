@@ -4,15 +4,17 @@
 
 #include "foldercard.h"
 
+#include <KIO/Global>
 #include <KLocalizedString>
 
+#include <QContextMenuEvent>
 #include <QIcon>
 #include <QMouseEvent>
 #include <QPainter>
 
 namespace
 {
-constexpr int LineHeight = 24;
+constexpr int LineHeight = 20; // OneCommander's compact lines
 constexpr int TitleHeight = 28;
 constexpr int Margin = 8;
 }
@@ -46,6 +48,41 @@ void FolderCard::setTitleClickable(bool clickable)
     m_titleClickable = clickable;
 }
 
+void FolderCard::setMenuShown(bool shown)
+{
+    m_menuShown = shown;
+    update();
+}
+
+void FolderCard::setNames(const QStringList &names)
+{
+    m_names = names;
+    update();
+}
+
+QRect FolderCard::plusRect() const
+{
+    return QRect(width() - Margin * 2 - 22, Margin, 22, TitleHeight);
+}
+
+QRect FolderCard::menuRect() const
+{
+    const QRect plus = plusRect();
+    return m_plusShown ? plus.translated(-plus.width() - 4, 0) : plus;
+}
+
+QString FolderCard::nameAt(int index) const
+{
+    if (index < m_names.size() && !m_names.at(index).isEmpty()) {
+        return m_names.at(index);
+    }
+    const QUrl &url = m_urls.at(index);
+    if (url.scheme() == QLatin1String("trash")) {
+        return i18nc("@item the trash folder", "Trash");
+    }
+    return url.isLocalFile() ? (url.path() == QLatin1String("/") ? QStringLiteral("/") : url.fileName()) : url.toDisplayString(QUrl::PreferLocalFile);
+}
+
 void FolderCard::setMaxEntries(int count)
 {
     m_maxEntries = count;
@@ -69,7 +106,7 @@ QList<QUrl> FolderCard::urls() const
 
 QSize FolderCard::sizeHint() const
 {
-    return QSize(200, 2 * Margin + TitleHeight + LineHeight * int(m_urls.size()));
+    return QSize(232, 2 * Margin + TitleHeight + LineHeight * int(m_urls.size()));
 }
 
 QRect FolderCard::lineRect(int index) const
@@ -97,7 +134,11 @@ void FolderCard::paintEvent(QPaintEvent *)
     painter.setPen(colors.color(QPalette::WindowText));
     painter.drawText(QRect(Margin * 2, Margin, width() - Margin * 4, TitleHeight), Qt::AlignVCenter | Qt::AlignLeft, m_title);
     if (m_plusShown) {
-        painter.drawText(QRect(width() - Margin * 2 - 20, Margin, 20, TitleHeight), Qt::AlignCenter, QStringLiteral("+"));
+        painter.drawText(plusRect(), Qt::AlignCenter, QStringLiteral("+"));
+    }
+    if (m_menuShown) {
+        painter.setFont(font());
+        painter.drawText(menuRect(), Qt::AlignCenter, QStringLiteral("\u22EF")); // OneCommander's "…" button
     }
 
     painter.setFont(font());
@@ -105,9 +146,10 @@ void FolderCard::paintEvent(QPaintEvent *)
     for (int i = 0; i < m_urls.size(); ++i) {
         const QRect line = lineRect(i);
         const QUrl &url = m_urls.at(i);
-        const QString name =
-            url.isLocalFile() ? (url.path() == QLatin1String("/") ? QStringLiteral("/") : url.fileName()) : url.toDisplayString(QUrl::PreferLocalFile);
-        folder.paint(&painter, QRect(line.left(), line.top() + 4, 16, 16));
+        const QString name = nameAt(i);
+        // Folders have OneCommander's plain folder icon; the trash and the like keep their own.
+        const QIcon icon = url.isLocalFile() ? folder : QIcon::fromTheme(KIO::iconNameForUrl(url), folder);
+        icon.paint(&painter, QRect(line.left(), line.top() + (line.height() - 16) / 2, 16, 16));
         painter.setPen(colors.color(QPalette::WindowText));
         painter.drawText(QRect(line.left() + 22, line.top(), line.width() - 22, line.height()),
                          Qt::AlignVCenter | Qt::AlignLeft,
@@ -118,8 +160,12 @@ void FolderCard::paintEvent(QPaintEvent *)
 void FolderCard::mousePressEvent(QMouseEvent *event)
 {
     if (event->button() == Qt::LeftButton) {
-        if (m_plusShown && QRect(width() - Margin * 2 - 24, Margin, 24, TitleHeight).contains(event->position().toPoint())) {
+        if (m_plusShown && plusRect().contains(event->position().toPoint())) {
             Q_EMIT plusClicked();
+            return;
+        }
+        if (m_menuShown && menuRect().contains(event->position().toPoint())) {
+            Q_EMIT menuRequested(mapToGlobal(menuRect().bottomLeft()));
             return;
         }
         if (m_titleClickable && QRect(0, 0, width(), Margin + TitleHeight).contains(event->position().toPoint())) {
@@ -134,4 +180,19 @@ void FolderCard::mousePressEvent(QMouseEvent *event)
         }
     }
     QWidget::mousePressEvent(event);
+}
+
+void FolderCard::contextMenuEvent(QContextMenuEvent *event)
+{
+    for (int i = 0; i < m_urls.size(); ++i) {
+        if (lineRect(i).contains(event->pos())) {
+            Q_EMIT urlContextMenuRequested(m_urls.at(i), event->globalPos());
+            return;
+        }
+    }
+    if (m_menuShown) {
+        Q_EMIT menuRequested(event->globalPos());
+        return;
+    }
+    QWidget::contextMenuEvent(event);
 }

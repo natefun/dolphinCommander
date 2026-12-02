@@ -203,7 +203,7 @@ DolphinViewContainer::DolphinViewContainer(const QUrl &url, QWidget *parent)
     m_topLayout->addWidget(m_filterBar, positionFor.filterBar, 0);
     m_detailsPane = new ItemDetailsPane(this);
     m_topLayout->addWidget(m_detailsPane, positionFor.detailsPane, 0);
-    setDetailsPaneShown(KConfigGroup(KSharedConfig::openConfig(), QStringLiteral("Commander")).readEntry("ShowDetailsPane", true));
+    setDetailsPaneShown(KConfigGroup(KSharedConfig::openConfig(), QStringLiteral("Commander")).readEntry("ShowDetailsPane", false));
     if (GeneralSettings::showStatusBar() == GeneralSettings::EnumShowStatusBar::FullWidth) {
         m_topLayout->addWidget(m_statusBar, positionFor.statusBar, 0);
     }

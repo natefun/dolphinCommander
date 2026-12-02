@@ -116,6 +116,17 @@ bool KItemListWidget::isToDoName(const QString &name)
 
 static bool s_ageStripes = false;
 static bool s_badges = false;
+static bool s_checkboxes = false;
+
+void KItemListWidget::setCheckboxesShown(bool shown)
+{
+    s_checkboxes = shown;
+}
+
+bool KItemListWidget::checkboxesShown()
+{
+    return s_checkboxes;
+}
 
 void KItemListWidget::setBadgesShown(bool shown)
 {
@@ -486,7 +497,7 @@ bool KItemListWidget::contains(const QPointF &point) const
         return false;
     }
 
-    return selectionRectFull().contains(point) || expansionToggleRect().contains(point);
+    return selectionRectFull().contains(point) || expansionToggleRect().contains(point) || checkboxRect().contains(point);
 }
 
 QRectF KItemListWidget::textFocusRect() const
@@ -495,6 +506,11 @@ QRectF KItemListWidget::textFocusRect() const
 }
 
 QRectF KItemListWidget::selectionToggleRect() const
+{
+    return QRectF();
+}
+
+QRectF KItemListWidget::checkboxRect() const
 {
     return QRectF();
 }

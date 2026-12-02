@@ -19,6 +19,7 @@
 
 class KXmlGuiWindow;
 class QPushButton;
+class QToolButton;
 
 /**
  * @brief QWidgetAction that allows to use DolphinUrlNavigators in a toolbar.
@@ -132,6 +133,7 @@ private:
      *                     this parameter influences the positioning of dialog windows
      *                     pertaining to this trash button.
      */
+    QToolButton *newPathMenuButton(DolphinUrlNavigator *urlNavigator, QWidget *parent) const;
     QPushButton *newEmptyTrashButton(const DolphinUrlNavigator *urlNavigator, QWidget *parent) const;
 
     /**

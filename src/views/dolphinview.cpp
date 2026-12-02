@@ -303,6 +303,12 @@ DolphinView::~DolphinView()
         m_statJobForStatusBarText->kill(KJob::Quietly);
     }
     disconnect(m_container->controller(), &KItemListController::modelChanged, this, &DolphinView::slotModelChanged);
+    // The style of the selection mode is a member, which goes before the children: with a style sheet
+    // (OneCommander's look) they style themselves with it, and would use it after it is gone.
+    if (m_proxyStyle) {
+        setStyle(nullptr);
+        m_view->setStyle(nullptr);
+    }
 }
 
 QUrl DolphinView::url() const

@@ -16,6 +16,8 @@
 #include <functional>
 
 class DolphinUrlNavigator;
+class QAction;
+class QBoxLayout;
 class QLabel;
 class QToolButton;
 
@@ -36,6 +38,8 @@ public:
 
     /** Called with the menu button when it is clicked. The main window shows its menus there, as OneCommander has no menu bar. */
     static void setMenuHandler(std::function<void(QWidget *button)> handler);
+    /** Gives the header the actions by name of the window @p from is in, for the buttons next to the folder name. */
+    static void setActionProvider(std::function<QAction *(QWidget *from, const QString &name)> provider);
 
 Q_SIGNALS:
     /** Emitted when a button of a view mode is clicked. The container sets the mode, as it may have to replace the view for it. */
@@ -45,6 +49,8 @@ private:
     void connectView();
     void updateTitle();
     void updateCounts();
+    /** OneCommander's buttons right of the folder name: sorting, file views, new items, the clipboard and the scripts. */
+    void addTitleButtons(QBoxLayout *row);
     void updateNavigation();
     void updateModes();
     void updateSorting();
@@ -55,6 +61,8 @@ private:
     DolphinUrlNavigator *m_navigator;
     QLabel *m_title = nullptr;
     QLabel *m_counts = nullptr;
+    /** The size of what is selected and of everything shown, under the buttons. */
+    QLabel *m_sizes = nullptr;
     QToolButton *m_back = nullptr;
     QToolButton *m_forward = nullptr;
     QToolButton *m_up = nullptr;

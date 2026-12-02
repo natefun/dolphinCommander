@@ -196,6 +196,25 @@ void FavoritesPanel::renameGroup(const QString &oldName, const QString &newName)
     }
 }
 
+void FavoritesPanel::moveGroup(const QString &group, int position)
+{
+    QTreeWidgetItem *item = groupItem(group, false);
+    if (!item) {
+        return;
+    }
+    const int count = int(groups().size());
+    position = qBound(0, position, count - 1);
+    const int from = indexOfTopLevelItem(item);
+    if (from == position) {
+        return;
+    }
+    const bool expanded = item->isExpanded();
+    takeTopLevelItem(from);
+    insertTopLevelItem(position, item);
+    item->setExpanded(expanded);
+    save();
+}
+
 QTreeWidgetItem *FavoritesPanel::historyItem()
 {
     for (int i = 0; i < topLevelItemCount(); ++i) {
@@ -240,6 +259,7 @@ void FavoritesPanel::setAlias(const QUrl &url, const QString &alias)
         }
         ++it;
     }
+    Q_EMIT changed();
 }
 
 void FavoritesPanel::addHistory(const QUrl &url)

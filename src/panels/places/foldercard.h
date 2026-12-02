@@ -29,6 +29,10 @@ public:
     void setMaxEntries(int count);
     /** Makes a click on the title emit @c titleClicked, as the Network card opens the network. */
     void setTitleClickable(bool clickable);
+    /** Shows OneCommander's "…" button in the title, left of the "+"; a click emits @c menuRequested. */
+    void setMenuShown(bool shown);
+    /** The names shown for the folders, in their order; a folder without one shows its own name. */
+    void setNames(const QStringList &names);
 
     /** The folders shown: the first entries of @p urls, as many as the card allows. */
     void setUrls(const QList<QUrl> &urls);
@@ -40,13 +44,23 @@ Q_SIGNALS:
     void urlActivated(const QUrl &url);
     void plusClicked();
     void titleClicked();
+    /** The "…" button was clicked; @p globalPos is under it, where its menu opens. */
+    void menuRequested(const QPoint &globalPos);
+    /** A folder of the card was clicked with the right mouse button. */
+    void urlContextMenuRequested(const QUrl &url, const QPoint &globalPos);
 
 protected:
     void paintEvent(QPaintEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;
+    void contextMenuEvent(QContextMenuEvent *event) override;
 
 private:
     QRect lineRect(int index) const;
+    QRect plusRect() const;
+    QRect menuRect() const;
+    QString nameAt(int index) const;
+    bool m_menuShown = false;
+    QStringList m_names;
 
     QList<QUrl> m_urls;
     QString m_title;

@@ -118,11 +118,19 @@ public:
     QRectF selectionRectCore() const override;
     QRectF expansionToggleRect() const override;
     QRectF selectionToggleRect() const override;
+    QRectF checkboxRect() const override;
     QPixmap createDragPixmap(const QStyleOptionGraphicsItem *option, QWidget *widget = nullptr) override;
     /** @see KItemListWidget::startActivateSoonAnimation() */
     void startActivateSoonAnimation(int timeUntilActivation) override;
 
     static KItemListWidgetInformant *createInformant();
+
+    /** OneCommander's short age of a date: 5' (minutes), 3h, 12d, 2M (months) or 1y. */
+    static QString ageText(qint64 secondsAgo);
+    /** The pastel color of OneCommander's age badge: red for now, green for a week, cyan, then lavender from a year. */
+    static QColor ageColor(qint64 secondsAgo);
+    /** The room a date text keeps in front of it for the age badge, which is painted there. */
+    static QString ageBadgeRoom();
 
 protected:
     /**

@@ -712,6 +712,8 @@ private Q_SLOTS:
     void fillScriptsMenu(QMenu *menu);
     /** Copies what is missing or older on the other side from the active side (one way, no deletions). */
     void syncToOtherSide();
+    /** OneCommander's menu of a folder in a card of the sidebar; @p group is the favorites group it is in, if any. */
+    void showSidebarFolderMenu(const QUrl &url, const QPoint &globalPos, const QString &group);
     /** Gives the selected local files the color label (a tag named like the color), or none when empty. */
     void setColorLabel(const QString &color);
     /** Asks for a wildcard pattern and (de)selects the matching items of the active view. */

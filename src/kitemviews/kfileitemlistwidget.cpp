@@ -56,8 +56,8 @@ QString KFileItemListWidgetInformant::roleText(const QByteArray &role, const Sma
     // use a hash + switch for a linear runtime.
 
     // OneCommander's "Date format", "Time format" and "Size format": only what was chosen in the settings window changes the text.
-    const QString dateChoice = CommanderSettings::stringValue(QStringLiteral("DateFormat"), QStringLiteral("system"));
-    const QString timeChoice = CommanderSettings::stringValue(QStringLiteral("TimeFormat"), QStringLiteral("system"));
+    const QString dateChoice = CommanderSettings::stringValue(QStringLiteral("DateFormat"), QStringLiteral("iso"));
+    const QString timeChoice = CommanderSettings::stringValue(QStringLiteral("TimeFormat"), QStringLiteral("24h"));
     const bool oldMegabyte = CommanderSettings::boolValue(QStringLiteral("UseOldDefinitionOfMegabyte"), false);
     const bool sizeInMegabytes = CommanderSettings::stringValue(QStringLiteral("SizeFormat")) == QLatin1String("mb");
     auto formatSize = [formatter, oldMegabyte, sizeInMegabytes, local](KIO::filesize_t size) -> QString {
@@ -110,7 +110,12 @@ QString KFileItemListWidgetInformant::roleText(const QByteArray &role, const Sma
         if (ok && time != -1) {
             const QDateTime dateTime = QDateTime::fromSecsSinceEpoch(time);
             text = formatDate(dateTime);
+            if (forUsageAs == KStandardItemListWidgetInformant::ForUsageAs::DisplayedText && KItemListWidget::badgesShown()) {
+                text.prepend(KStandardItemListWidget::ageBadgeRoom()); // The age badge is painted there.
+            }
         }
+    } else if (role == "extension" && values.value("isDir").toBool()) {
+        text = QStringLiteral("[DIR]"); // As OneCommander marks folders in that column.
     } else if (role == "deletiontime" || role == "imageDateTime") {
         const QDateTime dateTime = roleValue.toDateTime();
         if (dateTime.isValid()) {
@@ -144,10 +149,8 @@ QString KFileItemListWidgetInformant::roleText(const QByteArray &role, const Sma
 
 QFont KFileItemListWidgetInformant::customizedFontForLinks(const QFont &baseFont) const
 {
-    // The customized font should be italic if the file is a symbolic link.
-    QFont font(baseFont);
-    font.setItalic(true);
-    return font;
+    // OneCommander shows links in the plain font; the arrow on the icon tells them apart.
+    return baseFont;
 }
 
 KFileItemListWidget::KFileItemListWidget(KItemListWidgetInformant *informant, QGraphicsItem *parent)
@@ -174,10 +177,8 @@ bool KFileItemListWidget::isHidden() const
 
 QFont KFileItemListWidget::customizedFont(const QFont &baseFont) const
 {
-    // The customized font should be italic if the file is a symbolic link.
-    QFont font(baseFont);
-    font.setItalic(data().value("isLink").toBool());
-    return font;
+    // OneCommander shows links in the plain font; the arrow on the icon tells them apart.
+    return baseFont;
 }
 
 int KFileItemListWidget::selectionLength(const QString &text) const

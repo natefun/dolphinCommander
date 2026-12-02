@@ -57,6 +57,7 @@
 #include <QClipboard>
 #include <QColorDialog>
 #include <QComboBox>
+#include <QContextMenuEvent>
 #include <QDir>
 #include <QFile>
 #include <QGraphicsView>
@@ -119,6 +120,7 @@ private Q_SLOTS:
     void testTheLinuxEquivalentsOfWindowsSettings();
     void testTheRightClickMenusHaveOneCommandersEntries();
     void testCreateLinkMakesALinkNextToTheItem();
+    void testTheSidebarAndHeaderAreOneCommanders();
     void testDotFilesCanBeLeftShown();
     void testTheHeaderCanToggleFoldersAboveFiles();
     void testExcludedWatcherKeywordsSilenceChanges();
@@ -589,16 +591,38 @@ void DolphinCommanderFeaturesTest::testDatesAndSizesFollowTheirFormats()
     values.insert("modificationtime", qint64(when.toSecsSinceEpoch()));
     values.insert("size", qulonglong(5 * 1000 * 1000));
 
-    // Nothing changes until a format is chosen.
-    const QString original = informant.roleText("modificationtime", values);
-    CommanderSettings::setValue(QStringLiteral("DateFormat"), QStringLiteral("iso"));
-    CommanderSettings::setValue(QStringLiteral("TimeFormat"), QStringLiteral("24h"));
+    const bool badges = KItemListWidget::badgesShown();
+    const auto restoreBadges = qScopeGuard([badges]() {
+        KItemListWidget::setBadgesShown(badges);
+    });
+    KItemListWidget::setBadgesShown(false);
+
+    // OneCommander's date and time, until other formats are chosen.
     QCOMPARE(informant.roleText("modificationtime", values), QStringLiteral("2026-11-24 15:07"));
     CommanderSettings::setValue(QStringLiteral("TimeFormat"), QStringLiteral("12h"));
     QVERIFY(informant.roleText("modificationtime", values).startsWith(QStringLiteral("2026-11-24 3:07")));
+    CommanderSettings::setValue(QStringLiteral("DateFormat"), QStringLiteral("system"));
+    CommanderSettings::setValue(QStringLiteral("TimeFormat"), QStringLiteral("system"));
+    QVERIFY(!informant.roleText("modificationtime", values).startsWith(QStringLiteral("2026-11-24")));
     CommanderSettings::remove(QStringLiteral("DateFormat"));
     CommanderSettings::remove(QStringLiteral("TimeFormat"));
-    QCOMPARE(informant.roleText("modificationtime", values), original);
+
+    // With the badges on, the date keeps room in front of it for the age badge.
+    KItemListWidget::setBadgesShown(true);
+    QCOMPARE(informant.roleText("modificationtime", values), KStandardItemListWidget::ageBadgeRoom() + QStringLiteral("2026-11-24 15:07"));
+    KItemListWidget::setBadgesShown(false);
+    // OneCommander's short ages.
+    QCOMPARE(KStandardItemListWidget::ageText(5 * 60), QStringLiteral("5'"));
+    QCOMPARE(KStandardItemListWidget::ageText(3 * 3600), QStringLiteral("3h"));
+    QCOMPARE(KStandardItemListWidget::ageText(43 * 86400), QStringLiteral("43d"));
+    QCOMPARE(KStandardItemListWidget::ageText(76 * 86400), QStringLiteral("2M"));
+    QCOMPARE(KStandardItemListWidget::ageText(800 * 86400), QStringLiteral("2y"));
+    QCOMPARE(KStandardItemListWidget::ageColor(0), QColor::fromHsvF(0, 0.36, 0.965));
+    QCOMPARE(KStandardItemListWidget::ageColor(400 * 86400), QColor(228, 217, 249));
+    // A folder is [DIR] in the extension column.
+    SmallHash folder;
+    folder.insert("isDir", true);
+    QCOMPARE(informant.roleText("extension", folder), QStringLiteral("[DIR]"));
 
     // Sizes in megabytes only, with the decimal or the old definition of a megabyte.
     CommanderSettings::setValue(QStringLiteral("SizeFormat"), QStringLiteral("mb"));
@@ -1732,6 +1756,9 @@ void DolphinCommanderFeaturesTest::testTheDetailsPaneDescribesTheSelectedFile()
 {
     ItemDetailsPane *pane = m_container->detailsPane();
     QVERIFY(pane);
+    // OneCommander starts without it; Alt+P shows it.
+    QVERIFY(!m_container->isDetailsPaneShown());
+    m_container->setDetailsPaneShown(true);
     QVERIFY(m_container->isDetailsPaneShown());
 
     // With nothing selected it counts the items of the folder.
@@ -1957,6 +1984,96 @@ void DolphinCommanderFeaturesTest::testCreateLinkMakesALinkNextToTheItem()
     const QFileInfo link(dir.path() + QStringLiteral("/thing.txt - Link"));
     QVERIFY(link.isSymLink());
     QCOMPARE(link.symLinkTarget(), QFileInfo(dir.path() + QStringLiteral("/thing.txt")).absoluteFilePath());
+}
+
+void DolphinCommanderFeaturesTest::testTheSidebarAndHeaderAreOneCommanders()
+{
+    QTimer closer;
+    closer.setInterval(200);
+    connect(&closer, &QTimer::timeout, this, [&]() {
+        if (QWidget *modal = QApplication::activeModalWidget()) {
+            modal->close();
+        }
+    });
+    closer.start();
+    DolphinMainWindow window;
+    closer.stop();
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    window.openDirectories({m_testDir->url()}, false);
+    QTRY_VERIFY(window.activeViewContainer());
+    QTRY_VERIFY_WITH_TIMEOUT(window.activeViewContainer()->view()->itemsCount() >= 3, 5000);
+
+    // KDE's list of places is hidden, as OneCommander has none, and comes back from the View menu.
+    auto *places = window.findChild<PlacesPanel *>();
+    QVERIFY(places);
+    QAction *placesList = window.actionCollection()->action(QStringLiteral("show_places_list"));
+    QVERIFY(placesList);
+    placesList->setChecked(false);
+    QVERIFY(places->isHidden());
+    placesList->setChecked(true);
+    QVERIFY(!places->isHidden());
+    placesList->setChecked(false);
+
+    // The cards have OneCommander's names, and there is the program's name above them and a "New group" button.
+    QVERIFY(window.findChild<QWidget *>(QStringLiteral("commanderAppStrip")));
+    QVERIFY(window.findChild<FolderCard *>(QStringLiteral("commanderHistoryCard")));
+    QVERIFY(window.findChild<QPushButton *>(QStringLiteral("commanderNewGroupButton")));
+    auto *drives = window.findChild<DrivesCard *>();
+    QVERIFY(drives);
+    QVERIFY(drives->names().contains(QStringLiteral("Root")));
+
+    // A group can be moved among the others.
+    auto *favorites = window.findChild<FavoritesPanel *>(QStringLiteral("favoritesPanel"));
+    QVERIFY(favorites);
+    favorites->addGroup(QStringLiteral("Zeta test group"));
+    favorites->addGroup(QStringLiteral("Alpha test group"));
+    favorites->moveGroup(QStringLiteral("Alpha test group"), 0);
+    QCOMPARE(favorites->groups().first(), QStringLiteral("Alpha test group"));
+    favorites->moveGroup(QStringLiteral("Alpha test group"), 1000);
+    QCOMPARE(favorites->groups().last(), QStringLiteral("Alpha test group"));
+    favorites->removeGroup(QStringLiteral("Zeta test group"));
+    favorites->removeGroup(QStringLiteral("Alpha test group"));
+
+    // A card shows the trash as "Trash", and an alias in place of a folder's name.
+    FolderCard card;
+    card.setUrls({QUrl(QStringLiteral("trash:/")), QUrl::fromLocalFile(QStringLiteral("/tmp"))});
+    card.setNames({QString(), QStringLiteral("Scratch")});
+    card.setMenuShown(true);
+    card.resize(232, card.sizeHint().height());
+    QSignalSpy menuSpy(&card, &FolderCard::menuRequested);
+    QContextMenuEvent outside(QContextMenuEvent::Mouse, QPoint(10, 10), card.mapToGlobal(QPoint(10, 10)));
+    QApplication::sendEvent(&card, &outside);
+    QCOMPARE(menuSpy.count(), 1);
+
+    // The buttons next to the folder name, and the size of what is shown.
+    QWidget *pane = window.activeViewContainer();
+    for (const char *name : {"headerSort", "headerFileViews", "headerNew", "headerClipboard", "headerScripts"}) {
+        auto *button = pane->findChild<QToolButton *>(QString::fromLatin1(name));
+        QVERIFY2(button && button->menu(), name);
+        Q_EMIT button->menu()->aboutToShow();
+        QVERIFY2(!button->menu()->actions().isEmpty() || QByteArray(name) == "headerScripts", name);
+    }
+    auto *sizes = pane->findChild<QLabel *>(QStringLiteral("selectionSize"));
+    QVERIFY(sizes);
+    QVERIFY(!sizes->text().isEmpty());
+
+    // OneCommander's checkboxes at the end of the rows are on, and can be turned off.
+    QAction *checkboxes = window.actionCollection()->action(QStringLiteral("row_checkboxes"));
+    QVERIFY(checkboxes);
+    const bool checkboxesWereOn = checkboxes->isChecked();
+    checkboxes->setChecked(true);
+    QVERIFY(KItemListWidget::checkboxesShown());
+    checkboxes->setChecked(false);
+    QVERIFY(!KItemListWidget::checkboxesShown());
+    checkboxes->setChecked(checkboxesWereOn);
+
+    // The "≡" at the left of the path bar lists the parent folders.
+    auto *pathMenu = window.findChild<QToolButton *>(QStringLiteral("pathMenuButton"));
+    QVERIFY(pathMenu && pathMenu->menu());
+    Q_EMIT pathMenu->menu()->aboutToShow();
+    QVERIFY(pathMenu->menu()->findChild<QLineEdit *>(QStringLiteral("pathMenuEdit")));
+    QVERIFY(pathMenu->menu()->actions().size() > 3);
 }
 
 void DolphinCommanderFeaturesTest::testDotFilesCanBeLeftShown()

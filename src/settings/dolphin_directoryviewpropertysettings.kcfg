@@ -36,7 +36,8 @@
         <entry name="PreviewsShown" type="Bool" >
             <label context="@label">Previews shown</label>
             <whatsthis context="@info:whatsthis">When this option is enabled, a preview of the file content is shown as an icon.</whatsthis>
-            <default>true</default>
+            <!-- OneCommander's lists show the file type icons; the thumbnails have a view of their own. -->
+            <default>false</default>
         </entry>
 
         <entry name="GroupedSorting" type="Bool" >

@@ -120,6 +120,33 @@ First side-by-side look. Things the real window has that dolphincommander does n
 
 Whole-screen captures show other windows; only the OneCommander window was captured, with `import -window <id>`.
 
+## Second side-by-side look (2026-12-01)
+
+OneCommander was run in a rootful Xwayland of its own (`Xwayland :7 -geometry 1600x1000 -decorate`) with WPF's hardware
+acceleration off (`HKCU\Software\Microsoft\Avalon.Graphics\DisableHWAcceleration=1`, else every window paints white).
+There XTest clicks and keys reach it, so its menus could be opened and captured; dolphinCommander was run in the same server,
+at the same size, on the same folder, for the comparison.
+
+Done from it:
+
+- Right-click menus in OneCommander's order and captions: the row of tag colors (with gray), Rename, New folder from
+  selection, Create file template, Open in…, Compress (zip), Regenerate thumbnail; Open; Cut, Copy, Copy and Move to the
+  opposite pane, Copy as path; Create shortcut or link, Delete, Rename; Properties. Empty space: New… (Folder, File, Note),
+  Open in command shell, Copy as path, Paste, Properties.
+- Defaults as OneCommander starts: OneCommander's dark colors, 16-pixel file type icons without thumbnails, no folder tree
+  in the list, no details pane and no status bar, columns Name, extension ([DIR] for folders), age and date, size, and no
+  size for folders. The age is OneCommander's badge (0', 3h, 12d, 2M, 1y, in its pastel colors) in front of a
+  yyyy-MM-dd HH:mm date. Links are in the plain font.
+- Left column: the program's name at the top, Drives (with the drives that are not mounted, mounted by a click),
+  Network, a group named after the user with the usual folders, a "New group" button and History, each card with
+  OneCommander's "…" menu; KDE's list of places is hidden (View: Places List in the Sidebar shows it again).
+- Menus in OneCommander's lighter grey with a heavy black frame and compact rows; the path in the path bar is large.
+- Next to the folder name: sort, file views, "+", clipboard and scripts buttons, and the size of the selection and of all.
+
+Seen but not matched yet: the path bar's "≡" button with the green dot (the menu button is in the row of view buttons),
+backslash separators in the path, the checkbox column at the right edge, the link icon column, the "Mount folder as new
+drive letter" entry (Windows' subst; Add to Places stands in for it).
+
 ## OneCommander's own menu captions (read from the strings in its installed program)
 
 Its English captions are in its resources, so the menu wording does not have to be guessed. Context menu entries it has, and what dolphincommander does with each:

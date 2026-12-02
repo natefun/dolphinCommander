@@ -1652,7 +1652,9 @@ void DolphinColumnsViewTest::testAFolderOpensUnderADrag()
     const int alphaIndex = indexOfName(rootPane, QStringLiteral("alpha"));
     QVERIFY(alphaIndex >= 0);
     KItemListView *itemView = rootPane->itemListView();
-    const QPointF alphaCenter = itemView->itemRect(alphaIndex).center();
+    // Over the name: a row is hovered on its icon and name, and with small icons the middle of a wide row is past the name.
+    const QRectF alphaRect = itemView->itemRect(alphaIndex);
+    const QPointF alphaCenter(alphaRect.left() + alphaRect.height() + 8, alphaRect.center().y());
 
     // The folder opens only while the mouse is still over the column.
     auto *graphicsView = rootPane->findChild<QGraphicsView *>();

@@ -9,18 +9,23 @@
 #include "dolphinurlnavigator.h"
 #include "views/dolphinview.h"
 
+#include <KActionMenu>
 #include <KFileItem>
+#include <KIO/Global>
 #include <KLocalizedString>
+#include <KStandardAction>
 
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QLabel>
+#include <QMenu>
 #include <QToolButton>
 #include <QVBoxLayout>
 
 namespace
 {
 std::function<void(QWidget *)> s_menuHandler;
+std::function<QAction *(QWidget *, const QString &)> s_actionProvider;
 
 QToolButton *createButton(QWidget *parent, const QString &iconName, const QString &toolTip)
 {
@@ -42,19 +47,31 @@ ViewHeader::ViewHeader(DolphinView *view, DolphinUrlNavigator *navigator, QWidge
     layout->setContentsMargins(4, 2, 4, 2);
     layout->setSpacing(0);
 
+    auto *titleRow = new QHBoxLayout;
+    titleRow->setSpacing(0);
+    layout->addLayout(titleRow);
     m_title = new QLabel(this);
     QFont titleFont = m_title->font();
     titleFont.setPointSizeF(titleFont.pointSizeF() * 1.6);
     m_title->setFont(titleFont);
     m_title->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-    layout->addWidget(m_title);
+    titleRow->addWidget(m_title, 1);
+    addTitleButtons(titleRow);
 
+    auto *countsRow = new QHBoxLayout;
+    countsRow->setSpacing(0);
+    layout->addLayout(countsRow);
     m_counts = new QLabel(this);
     m_counts->setEnabled(false);
     QFont countsFont = m_counts->font();
     countsFont.setPointSizeF(countsFont.pointSizeF() * 0.9);
     m_counts->setFont(countsFont);
-    layout->addWidget(m_counts);
+    countsRow->addWidget(m_counts, 1);
+    m_sizes = new QLabel(this);
+    m_sizes->setObjectName(QStringLiteral("selectionSize"));
+    m_sizes->setEnabled(false);
+    m_sizes->setFont(countsFont);
+    countsRow->addWidget(m_sizes);
 
     auto *row = new QHBoxLayout;
     row->setSpacing(0);
@@ -200,6 +217,77 @@ void ViewHeader::updateCounts()
         text += i18nc("@info", "  ·  %1 selected", selected);
     }
     m_counts->setText(text);
+
+    // OneCommander's size under the buttons: of the selection and of all files shown, or only of all.
+    KIO::filesize_t total = 0;
+    for (const KFileItem &item : m_view->items()) {
+        if (!item.isDir()) {
+            total += item.size();
+        }
+    }
+    KIO::filesize_t selectedSize = 0;
+    for (const KFileItem &item : m_view->selectedItems()) {
+        if (!item.isDir()) {
+            selectedSize += item.size();
+        }
+    }
+    m_sizes->setText(selected > 0 ? QStringLiteral("%1 / %2").arg(KIO::convertSize(selectedSize), KIO::convertSize(total)) : KIO::convertSize(total));
+}
+
+void ViewHeader::addTitleButtons(QBoxLayout *row)
+{
+    if (!s_actionProvider) {
+        return;
+    }
+    const auto addMenuButton = [this, row](const QString &objectName, const QString &icon, const QString &toolTip, std::function<void(QMenu *)> fill) {
+        auto *button = createButton(this, icon, toolTip);
+        button->setObjectName(objectName);
+        button->setPopupMode(QToolButton::InstantPopup);
+        auto *menu = new QMenu(button);
+        connect(menu, &QMenu::aboutToShow, menu, [menu, fill]() {
+            menu->clear();
+            fill(menu);
+        });
+        button->setMenu(menu);
+        row->addWidget(button);
+    };
+    const auto addNamed = [this](QMenu *menu, const QString &name) {
+        if (QAction *action = s_actionProvider(this, name)) {
+            if (auto *actionMenu = qobject_cast<KActionMenu *>(action)) {
+                menu->addMenu(actionMenu->menu());
+            } else {
+                menu->addAction(action);
+            }
+        }
+    };
+    const auto addMenuOf = [this](QMenu *menu, const QString &name) {
+        if (auto *actionMenu = qobject_cast<KActionMenu *>(s_actionProvider(this, name))) {
+            menu->addActions(actionMenu->menu()->actions());
+        }
+    };
+    addMenuButton(QStringLiteral("headerSort"), QStringLiteral("view-sort"), i18nc("@info:tooltip", "Sort"), [addMenuOf](QMenu *menu) {
+        addMenuOf(menu, QStringLiteral("sort"));
+    });
+    addMenuButton(QStringLiteral("headerFileViews"), QStringLiteral("view-choose"), i18nc("@info:tooltip", "File Views"), [addMenuOf](QMenu *menu) {
+        addMenuOf(menu, QStringLiteral("file_views"));
+    });
+    // OneCommander's "+": a folder, a file, a note and a link, then the templates.
+    addMenuButton(QStringLiteral("headerNew"), QStringLiteral("list-add"), i18nc("@info:tooltip", "New"), [addNamed](QMenu *menu) {
+        for (const char *name : {"new_folder_dialog", "new_file_from_template", "new_note", "create_link"}) {
+            addNamed(menu, QString::fromLatin1(name));
+        }
+        menu->addSeparator();
+        addNamed(menu, QStringLiteral("new_menu"));
+    });
+    addMenuButton(QStringLiteral("headerClipboard"), QStringLiteral("edit-paste"), i18nc("@info:tooltip", "Clipboard"), [addNamed](QMenu *menu) {
+        addNamed(menu, KStandardAction::name(KStandardAction::Paste));
+        for (const char *name : {"paste_as_links", "paste_as_hard_links", "paste_clipboard_as_file", "new_tab_from_clipboard"}) {
+            addNamed(menu, QString::fromLatin1(name));
+        }
+    });
+    addMenuButton(QStringLiteral("headerScripts"), QStringLiteral("system-run"), i18nc("@info:tooltip", "Scripts"), [addMenuOf](QMenu *menu) {
+        addMenuOf(menu, QStringLiteral("scripts_menu"));
+    });
 }
 
 void ViewHeader::updateNavigation()
@@ -256,4 +344,9 @@ void ViewHeader::sortBy(const QByteArray &role)
 void ViewHeader::setMenuHandler(std::function<void(QWidget *)> handler)
 {
     s_menuHandler = std::move(handler);
+}
+
+void ViewHeader::setActionProvider(std::function<QAction *(QWidget *, const QString &)> provider)
+{
+    s_actionProvider = std::move(provider);
 }

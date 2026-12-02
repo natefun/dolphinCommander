@@ -41,7 +41,8 @@
         </entry>
         <entry name="ExpandableFolders" type="Bool">
             <label>Expandable folders</label>
-            <default>true</default>
+            <!-- OneCommander's lists have no tree: a folder opens with a double click. -->
+            <default>false</default>
         </entry>
     </group>
 </kcfg>

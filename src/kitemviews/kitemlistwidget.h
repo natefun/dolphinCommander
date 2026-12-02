@@ -71,6 +71,9 @@ public:
     /** The dates and sizes of the details columns are drawn on colored badges: by age, and by size. */
     static void setBadgesShown(bool shown);
     static bool badgesShown();
+    /** OneCommander's checkbox at the right end of each row of the details view: a click on it selects or deselects the row. */
+    static void setCheckboxesShown(bool shown);
+    static bool checkboxesShown();
     static bool ageStripesShown();
     QVariant value(const QByteArray &key) const;
 
@@ -192,6 +195,8 @@ public:
      *         is available.
      */
     virtual QRectF selectionToggleRect() const;
+    /** Where OneCommander's checkbox of the row is, or an empty rectangle if the row has none. */
+    virtual QRectF checkboxRect() const;
 
     /**
      * @return Rectangle for the expansion-toggle that is used to open a sub-tree of the model.

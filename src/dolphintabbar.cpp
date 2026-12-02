@@ -431,29 +431,30 @@ void DolphinTabBar::contextMenuEvent(QContextMenuEvent *event)
         QMenu menu(this);
 
         const bool pinned = isPinned(index);
-        QAction *newTabAction = menu.addAction(QIcon::fromTheme(QStringLiteral("tab-new")), i18nc("@action:inmenu", "New Tab"));
-        QAction *detachTabAction = menu.addAction(QIcon::fromTheme(QStringLiteral("tab-detach")), i18nc("@action:inmenu", "Detach Tab"));
+        // OneCommander's order: where to open it, closing, the alias; then what Dolphin adds.
+        QMenu *openIn = menu.addMenu(QIcon::fromTheme(QStringLiteral("folder-open")), i18nc("@title:menu", "Open in…"));
+        QAction *newTabAction = openIn->addAction(QIcon::fromTheme(QStringLiteral("tab-new")), i18nc("@action:inmenu", "New Tab"));
+        QAction *copyTabAction = openIn->addAction(QIcon::fromTheme(QStringLiteral("tab-duplicate")), i18nc("@action:inmenu", "New Tab on the Other Side"));
+        QAction *detachTabAction = openIn->addAction(QIcon::fromTheme(QStringLiteral("tab-detach")), i18nc("@action:inmenu", "New Window (Detach Tab)"));
         detachTabAction->setEnabled(!pinned);
+        QAction *closeTabAction = menu.addAction(QIcon::fromTheme(QStringLiteral("tab-close")), i18nc("@action:inmenu", "Close Tab"));
+        closeTabAction->setEnabled(!pinned);
+        QAction *closeOtherTabsAction = menu.addAction(QIcon::fromTheme(QStringLiteral("tab-close-other")), i18nc("@action:inmenu", "Close Other Tabs"));
+        QAction *closeStaleTabsAction =
+            menu.addAction(QIcon::fromTheme(QStringLiteral("tab-close-other")), i18nc("@action:inmenu", "Close Stale Tabs (Not Shown for a Day)"));
+        closeStaleTabsAction->setEnabled(!staleTabs().isEmpty());
+        QAction *renameTabAction = menu.addAction(QIcon::fromTheme(QStringLiteral("edit-rename")), i18nc("@action:inmenu", "Change Alias"));
+        menu.addSeparator();
         QAction *pinTabAction;
         if (pinned) {
             pinTabAction = menu.addAction(QIcon::fromTheme(QStringLiteral("window-unpin")), i18nc("@action:inmenu", "Unpin Tab"));
         } else {
             pinTabAction = menu.addAction(QIcon::fromTheme(QStringLiteral("window-pin")), i18nc("@action:inmenu", "Pin Tab"));
         }
-        menu.addSeparator();
-        QAction *copyTabAction = menu.addAction(QIcon::fromTheme(QStringLiteral("tab-duplicate")), i18nc("@action:inmenu", "Copy Tab to the Other Side"));
-        QAction *renameTabAction = menu.addAction(QIcon::fromTheme(QStringLiteral("edit-rename")), i18nc("@action:inmenu", "Rename Tab"));
-        menu.addSeparator();
-        QAction *closeOtherTabsAction = menu.addAction(QIcon::fromTheme(QStringLiteral("tab-close-other")), i18nc("@action:inmenu", "Close Other Tabs"));
         QAction *closeTabsToLeftAction = menu.addAction(QIcon::fromTheme(QStringLiteral("go-previous")), i18nc("@action:inmenu", "Close Tabs to the Left"));
         closeTabsToLeftAction->setEnabled(index > 0);
         QAction *closeTabsToRightAction = menu.addAction(QIcon::fromTheme(QStringLiteral("go-next")), i18nc("@action:inmenu", "Close Tabs to the Right"));
         closeTabsToRightAction->setEnabled(index < count() - 1);
-        QAction *closeStaleTabsAction =
-            menu.addAction(QIcon::fromTheme(QStringLiteral("tab-close-other")), i18nc("@action:inmenu", "Close Stale Tabs (Not Shown for a Day)"));
-        closeStaleTabsAction->setEnabled(!staleTabs().isEmpty());
-        QAction *closeTabAction = menu.addAction(QIcon::fromTheme(QStringLiteral("tab-close")), i18nc("@action:inmenu", "Close Tab"));
-        closeTabAction->setEnabled(!pinned);
 
         QAction *selectedAction = menu.exec(event->globalPos());
         if (selectedAction == newTabAction) {

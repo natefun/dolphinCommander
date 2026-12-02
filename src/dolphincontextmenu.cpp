@@ -749,7 +749,17 @@ void DolphinContextMenu::addAdditionalActions(const KFileItemListProperties &pro
     if (props.isLocal() && props.isDirectory() && ContextMenuSettings::showOpenTerminal()) {
         additionalActions << m_mainWindow->actionCollection()->action(QStringLiteral("open_terminal_here"));
     }
-    m_fileItemActions->addActionsTo(this, KFileItemActions::MenuActionSource::All, additionalActions);
+    // OneCommander's menus are short: what KDE's service menus add goes into one submenu, as the
+    // entries of Windows' own menu go under "Show more options".
+    auto *more = new QMenu(i18nc("@title:menu entries that services and plugins add", "More Options"), this);
+    more->setObjectName(QStringLiteral("more_options_menu"));
+    more->setIcon(QIcon::fromTheme(QStringLiteral("view-more-symbolic"), QIcon::fromTheme(QStringLiteral("overflow-menu"))));
+    m_fileItemActions->addActionsTo(more, KFileItemActions::MenuActionSource::All, additionalActions);
+    if (more->isEmpty()) {
+        delete more;
+    } else {
+        addMenu(more);
+    }
 
     const DolphinView *view = m_mainWindow->activeViewContainer()->view();
     const QList<QAction *> versionControlActions = view->versionControlActions(m_selectedItems);
