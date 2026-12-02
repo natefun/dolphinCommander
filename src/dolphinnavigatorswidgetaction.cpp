@@ -7,6 +7,8 @@
 
 #include "dolphinnavigatorswidgetaction.h"
 
+#include "commandersettings.h"
+
 #include "views/greendot.h"
 
 #include "trash/dolphintrash.h"
@@ -337,10 +339,12 @@ QToolButton *DolphinNavigatorsWidgetAction::newPathMenuButton(DolphinUrlNavigato
             up = next;
         }
         addHeading(i18nc("@title:menu", "Tab's history"));
+        // OneCommander's "Remove duplicates from tab's path history": a folder is listed once, or each time it was visited.
+        const bool withoutDuplicates = CommanderSettings::boolValue(QStringLiteral("RemoveDuplicatesFromTabsHistory"), true);
         QList<QUrl> seen;
         for (int i = 0; i < urlNavigator->historySize() && seen.size() < 15; ++i) {
             const QUrl url = urlNavigator->locationUrl(i);
-            if (url.isValid() && !url.isEmpty() && !seen.contains(url)) {
+            if (url.isValid() && !url.isEmpty() && (!withoutDuplicates || !seen.contains(url))) {
                 seen << url;
                 addFolder(url);
             }

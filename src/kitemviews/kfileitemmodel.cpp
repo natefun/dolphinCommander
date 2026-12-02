@@ -2316,6 +2316,11 @@ void KFileItemModel::emitItemsChangedAndTriggerResorting(const KItemRangeList &i
                 }
             }
 
+            // OneCommander's "After renaming or updating file: Keep file location in the list": the item stays where it
+            // is until the folder is sorted again.
+            if (needsResorting && CommanderSettings::stringValue(QStringLiteral("LiveSort"), QStringLiteral("sort")) == QLatin1String("keep")) {
+                needsResorting = false;
+            }
             if (needsResorting) {
                 scheduleResortAllItems();
                 return;

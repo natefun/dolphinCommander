@@ -261,7 +261,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              QStringLiteral("RemoveDuplicatesFromTabsHistory"),
              i18nc("@option:check", "Remove duplicates from tab's path history"),
              true,
-             not_yet);
+             live);
 
         // ---- View ----
         const QString files = i18nc("@title:group", "Files view");
@@ -328,7 +328,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              i18nc("@label", "After renaming or updating file:"),
              {{QStringLiteral("sort"), i18nc("@item:inlistbox", "Sort with other files")},
               {QStringLiteral("keep"), i18nc("@item:inlistbox", "Keep file location in the list")}},
-             not_yet);
+             live);
 
         const QString visibility = i18nc("@title:group", "Visibility");
         flag(view,
@@ -574,7 +574,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
                80,
                1000,
                QStringLiteral(" px"),
-               not_yet);
+               live);
         number(columns,
                widths,
                QStringLiteral("ColumnWidthCurrentColumnsLayout"),
@@ -597,7 +597,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
         const QList<Choice> aligns = {{QStringLiteral("left"), i18nc("@item:inlistbox", "Left")},
                                       {QStringLiteral("right"), i18nc("@item:inlistbox", "Right")},
                                       {QStringLiteral("center"), i18nc("@item:inlistbox", "Center")}};
-        pick(columns, alignment, QStringLiteral("ColumnAlignStandardLayout"), i18nc("@label", "Column Pane alignment in Standard Layout"), aligns, not_yet);
+        pick(columns, alignment, QStringLiteral("ColumnAlignStandardLayout"), i18nc("@label", "Column Pane alignment in Standard Layout"), aligns, live);
         pick(columns, alignment, QStringLiteral("ColumnAlignColumnsLayout"), i18nc("@label", "Column Pane alignment in Columns Layout"), aligns, not_yet);
         const QString expand = i18nc("@title:group", "Expanding");
         flag(columns,
@@ -605,7 +605,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              QStringLiteral("ColumnAutoExpandStandardLayout"),
              i18nc("@option:check", "Expand Column when cursor enters it (Standard layout)"),
              false,
-             not_yet);
+             live);
         flag(columns,
              expand,
              QStringLiteral("ColumnAutoExpandColumnsLayout"),
@@ -620,7 +620,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
                40,
                600,
                QStringLiteral(" px"),
-               not_yet,
+               live,
                i18nc("@info", "Only columns smaller than this are expanded."));
         number(columns,
                expand,
@@ -630,7 +630,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
                0,
                3000,
                QStringLiteral(" ms"),
-               not_yet,
+               live,
                i18nc("@info", "When the cursor enters a folder column, the program waits for this long."));
         number(columns,
                expand,
@@ -640,14 +640,9 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
                0,
                3000,
                QStringLiteral(" ms"),
-               not_yet,
+               live,
                i18nc("@info", "and then animates expanding the column for this long."));
-        flag(columns,
-             expand,
-             QStringLiteral("CreateNewColumnsWithoutAnimating"),
-             i18nc("@option:check", "Create New Columns without animating"),
-             false,
-             not_yet);
+        flag(columns, expand, QStringLiteral("CreateNewColumnsWithoutAnimating"), i18nc("@option:check", "Create New Columns without animating"), false, live);
 
         // ---- Preview ----
         const QString previewWindow = i18nc("@title:group", "Preview window");
@@ -761,7 +756,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
                0,
                20,
                QStringLiteral(" px"),
-               not_yet,
+               live,
                i18nc("@info", "Make it larger for easier touchscreen access."));
         flag(theme, ui, QStringLiteral("EnableAnimations"), i18nc("@option:check", "Enable Animations"), true, live);
         number(theme, ui, QStringLiteral("AnimationDuration"), i18nc("@label", "Animation duration (ms)"), 200, 0, 1000, QStringLiteral(" ms"), live);

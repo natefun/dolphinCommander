@@ -29,6 +29,7 @@
 #include <QSplitterHandle>
 #include <QTimer>
 #include <QVBoxLayout>
+#include <QVariantAnimation>
 
 #include <functional>
 
@@ -64,6 +65,11 @@ int parentColumnWidth(int fallback)
     // OneCommander's "Parent column width".
     return CommanderSettings::has(QStringLiteral("ColumnParentWidth")) ? qBound(40, CommanderSettings::intValue(QStringLiteral("ColumnParentWidth"), 170), 600)
                                                                        : fallback;
+}
+/** OneCommander's "Trigger width": only columns narrower than this expand under the cursor. */
+int expandTriggerWidth()
+{
+    return qBound(40, CommanderSettings::intValue(QStringLiteral("ColumnAdvancedExpandTriggerWidth"), 150), 600);
 }
 constexpr int StripHeight = 224;
 /** The width of the strip that stands for a column that is hidden. */
@@ -177,6 +183,14 @@ ColumnsStrip::ColumnsStrip(QWidget *parent)
     m_filler = new QWidget(this);
     addWidget(m_filler);
 
+    m_hoverTimer = new QTimer(this);
+    m_hoverTimer->setSingleShot(true);
+    connect(m_hoverTimer, &QTimer::timeout, this, [this]() {
+        m_hoverColumn = m_pendingHoverColumn;
+        m_animateNextLayout = true;
+        updateColumnLayout();
+    });
+
     // Remember what the user dragged, but only for the columns that are shown.
     connect(this, &QSplitter::splitterMoved, this, [this]() {
         const QList<int> widths = sizes();
@@ -238,6 +252,106 @@ void ColumnsStrip::setFirstColumn(QWidget *body, const QString &title, const std
     setUrl(url);
 }
 
+void ColumnsStrip::applySizes(const QList<int> &target)
+{
+    // OneCommander's "Expand duration": the widths go to their new values over that time; a strip that is not shown,
+    // or a column count that changed (unless new columns are to be animated too), goes there at once.
+    const int duration = qBound(0, CommanderSettings::intValue(QStringLiteral("ColumnAdvancedDuration"), 200), 3000);
+    const QList<int> start = sizes();
+    const bool sameCount = start.size() == target.size();
+    const bool newColumnsAnimate = !CommanderSettings::boolValue(QStringLiteral("CreateNewColumnsWithoutAnimating"), false);
+    // A layout that comes while the widths move goes on from where they are to the new widths.
+    const bool running = m_sizeAnimation && m_sizeAnimation->state() == QAbstractAnimation::Running;
+    if (m_sizeAnimation) {
+        m_sizeAnimation->stop();
+    }
+    const int added = m_addedColumns;
+    m_addedColumns = 0;
+    const bool expanding = m_animateNextLayout;
+    m_animateNextLayout = false;
+    const bool columnsCome = added > 0 && newColumnsAnimate;
+    if (duration == 0 || !isVisible() || !sameCount || !(expanding || columnsCome || running)) {
+        setSizes(target);
+        return;
+    }
+    if (!m_sizeAnimation) {
+        m_sizeAnimation = new QVariantAnimation(this);
+        m_sizeAnimation->setStartValue(0.0);
+        m_sizeAnimation->setEndValue(1.0);
+    }
+    m_sizeAnimation->disconnect(this);
+    m_sizeAnimation->setDuration(duration);
+    m_sizeAnimation->setEasingCurve(QEasingCurve::OutCubic);
+    // New columns grow from nothing at the end (the splitter already counts them); the filler gives them the room.
+    QList<int> from = start;
+    if (columnsCome) {
+        const int count = m_columns.size();
+        for (int i = qMax(0, count - added); i < count; ++i) {
+            const int index = count + i;
+            if (index < from.size() - 1) {
+                from.last() += from.at(index);
+                from[index] = 0;
+            }
+        }
+    }
+    connect(m_sizeAnimation, &QVariantAnimation::valueChanged, this, [this, from, target](const QVariant &value) {
+        const double t = value.toDouble();
+        QList<int> step;
+        step.reserve(target.size());
+        for (int i = 0; i < target.size(); ++i) {
+            step.append(int(from.at(i) + (target.at(i) - from.at(i)) * t));
+        }
+        setSizes(step);
+    });
+    // From the first frame on, not from the sizes the splitter gave the new widgets.
+    setSizes(from);
+    m_sizeAnimation->start();
+}
+
+bool ColumnsStrip::isExpandingOnHover()
+{
+    return CommanderSettings::boolValue(QStringLiteral("ColumnAutoExpandStandardLayout"), false);
+}
+
+bool ColumnsStrip::eventFilter(QObject *watched, QEvent *event)
+{
+    if ((event->type() == QEvent::Enter || event->type() == QEvent::Leave) && isExpandingOnHover()) {
+        for (int i = 0; i < m_columns.size(); ++i) {
+            if (watched != m_columns.at(i).widget && watched != m_columns.at(i).label) {
+                continue;
+            }
+            if (event->type() == QEvent::Enter) {
+                // Only a column folded into a label, or one narrower than the trigger width, expands.
+                const bool narrow = m_columns.at(i).label->isVisible() || m_columns.at(i).widget->width() < expandTriggerWidth();
+                if (narrow && i != m_hoverColumn) {
+                    m_pendingHoverColumn = i;
+                    m_hoverTimer->start(qBound(0, CommanderSettings::intValue(QStringLiteral("ColumnAdvancedDelay"), 300), 3000));
+                } else if (!narrow) {
+                    m_hoverTimer->stop();
+                }
+            }
+            break;
+        }
+    }
+    return QSplitter::eventFilter(watched, event);
+}
+
+void ColumnsStrip::leaveEvent(QEvent *event)
+{
+    QSplitter::leaveEvent(event);
+    m_hoverTimer->stop();
+    if (m_hoverColumn >= 0) {
+        m_hoverColumn = -1;
+        m_animateNextLayout = true;
+        updateColumnLayout();
+    }
+}
+
+int ColumnsStrip::expandedColumn() const
+{
+    return m_hoverColumn;
+}
+
 void ColumnsStrip::setLeadingSpace(int space)
 {
     if (space == m_leadingSpace) {
@@ -294,6 +408,8 @@ void ColumnsStrip::setUrl(const QUrl &url)
         }
     }
 
+    m_hoverColumn = -1;
+    m_hoverTimer->stop();
     // The column that shares the list's model shows whatever folder the list is on, so it only stays
     // as the column of the shown folder.
     if (!m_columns.isEmpty() && m_columns.constLast().sharesModel) {
@@ -314,7 +430,10 @@ void ColumnsStrip::setUrl(const QUrl &url)
         // The labels of all columns come first, then the columns themselves.
         insertWidget(m_columns.size(), column.label);
         insertWidget(m_columns.size() * 2 + 1, column.widget);
+        column.widget->installEventFilter(this);
+        column.label->installEventFilter(this);
         m_columns.append(column);
+        ++m_addedColumns;
     }
     while (m_columnWidths.size() < m_columns.size()) {
         m_columnWidths.append(defaultColumnWidth());
@@ -365,36 +484,61 @@ void ColumnsStrip::updateColumnLayout()
 
     // Every column gets the width that was asked for, or less if they do not all fit. What is
     // left over goes to the filler behind the last column.
-    const int available = width() - visibleCount * handleWidth() - m_firstVisibleColumn * (CollapsedLabelWidth + handleWidth());
     // The columns before the last are held to the widest other width, and the one right before it can have its own.
     const auto askedWidth = [&](int i) {
         int asked = m_columnWidths.at(i);
         if (i == count - 2) {
             asked = parentColumnWidth(asked);
         }
+        // OneCommander's "Current (rightmost) column pane width in Standard layout": the column of the shown folder.
+        if (i == count - 1 && CommanderSettings::has(QStringLiteral("ColumnWidthCurrentStandardLayout"))) {
+            asked = qBound(80, CommanderSettings::intValue(QStringLiteral("ColumnWidthCurrentStandardLayout"), 300), 1000);
+        }
         return i < count - 1 ? qMin(asked, widestOtherColumnWidth()) : asked;
     };
+    // OneCommander's "Expand Column when cursor enters it": the column under the cursor, narrow or folded into a
+    // label, gets the width it asks for and the others share the rest.
+    const int hover = m_hoverColumn >= 0 && m_hoverColumn < count ? m_hoverColumn : -1;
+    const bool hoverWasFolded = hover >= 0 && hover < m_firstVisibleColumn;
+    const int foldedLabels = m_firstVisibleColumn - (hoverWasFolded ? 1 : 0);
+    const int shownColumns = visibleCount + (hoverWasFolded ? 1 : 0);
+    const int room = width() - shownColumns * handleWidth() - foldedLabels * (CollapsedLabelWidth + handleWidth());
+    const int hoverWidth = hover >= 0 ? qMin(qMax(askedWidth(hover), expandTriggerWidth()), room / 2) : 0;
     int wanted = 0;
     for (int i = m_firstVisibleColumn; i < count; ++i) {
-        wanted += askedWidth(i);
+        if (i != hover) {
+            wanted += askedWidth(i);
+        }
     }
+    const int available = room - hoverWidth;
     const double scale = wanted > available ? double(available) / wanted : 1.0;
     QList<int> newSizes;
     for (int i = 0; i < count; ++i) {
-        const bool collapsed = i < m_firstVisibleColumn;
+        const bool collapsed = i < m_firstVisibleColumn && i != hover;
         m_columns.at(i).label->setVisible(collapsed);
         newSizes.append(collapsed ? CollapsedLabelWidth : 0);
     }
     int used = 0;
     for (int i = 0; i < count; ++i) {
-        const bool visible = i >= m_firstVisibleColumn;
+        const bool visible = i >= m_firstVisibleColumn || i == hover;
         m_columns.at(i).widget->setVisible(visible);
-        const int columnWidth = visible ? qMax(minimumColumnWidth(), int(askedWidth(i) * scale)) : 0;
+        int columnWidth = 0;
+        if (i == hover) {
+            columnWidth = hoverWidth;
+        } else if (visible) {
+            columnWidth = qMax(minimumColumnWidth(), int(askedWidth(i) * scale));
+        }
         newSizes.append(columnWidth);
         used += columnWidth;
     }
-    newSizes.append(qMax(0, available - used));
-    setSizes(newSizes);
+    const int leftOver = qMax(0, room - used);
+    // OneCommander's "Column Pane alignment in Standard Layout": the room the columns leave is after them (left),
+    // before them (right) or on both sides (center).
+    const QString align = CommanderSettings::stringValue(QStringLiteral("ColumnAlignStandardLayout"), QStringLiteral("left"));
+    const int before = align == QLatin1String("right") ? leftOver : (align == QLatin1String("center") ? leftOver / 2 : 0);
+    setContentsMargins(before, 0, 0, 0);
+    newSizes.append(leftOver - before);
+    applySizes(newSizes);
 
     // The title of a column at the left edge makes room for the button over the corner.
     for (int i = 0; i < count; ++i) {

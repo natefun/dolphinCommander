@@ -2174,6 +2174,8 @@ void DolphinMainWindow::applyCommanderSetting(const QString &key)
         if (auto *scripts = findChild<QWidget *>(QStringLiteral("scripts_menu"))) {
             scripts->setVisible(on);
         }
+    } else if (key == QLatin1String("ContextMenuItemPadding")) {
+        applyStyleSheet(KConfigGroup(KSharedConfig::openConfig(), QStringLiteral("Commander")).readEntry("StyleSheet", QString()));
     } else if (key == QLatin1String("Layout")) {
         const auto layout = static_cast<CommanderLayout>(qBound(0, CommanderSettings::intValue(key, 0), 2));
         if (layout != m_commanderLayout) {
@@ -3463,6 +3465,11 @@ void DolphinMainWindow::applyStyleSheet(const QString &styleSheet)
     const QString theme = KConfigGroup(KSharedConfig::openConfig(), QStringLiteral("Commander")).readEntry("ColorTheme", QStringLiteral("dark"));
     const bool ownLook = theme == QLatin1String("dark") || theme == QLatin1String("nord") || theme == QLatin1String("custom");
     QString sheet = ownLook ? flatLook + QLatin1Char('\n') + styleSheet : styleSheet;
+    // OneCommander's "Context Menu Item padding": more room around each entry, for touch screens.
+    const int menuPadding = qBound(0, CommanderSettings::intValue(QStringLiteral("ContextMenuItemPadding"), 0), 20);
+    if (menuPadding > 0) {
+        sheet += QStringLiteral("\nQMenu::item { padding: %1px 22px %1px 26px; }").arg(2 + menuPadding);
+    }
     if (thin) {
         sheet += QLatin1Char('\n') + thinScrollbars;
     }

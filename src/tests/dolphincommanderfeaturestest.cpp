@@ -138,6 +138,8 @@ private Q_SLOTS:
     void testTheHeaderSwitchesToColumnsAndBack();
     void testTheMillerColumnsWorkAsOneCommanders();
     void testTheColumnTitlesTakeThePlaceOfThePathBar();
+    void testMenuPaddingLiveSortAndHistorySettings();
+    void testTheColumnPaneExpandsAndAligns();
     void testTheMillerColumnsFollowASwappedView();
     void testTypingFiltersAndEscapeClosesTheFilter_data();
     void testTypingFiltersAndEscapeClosesTheFilter();
@@ -993,6 +995,167 @@ void DolphinCommanderFeaturesTest::testTheColumnTitlesTakeThePlaceOfThePathBar()
     container->setMillerColumnsShown(false);
     QTRY_VERIFY(pathRow->isVisible());
     QVERIFY(!corner->isVisible());
+}
+
+void DolphinCommanderFeaturesTest::testMenuPaddingLiveSortAndHistorySettings()
+{
+    const auto cleanUp = qScopeGuard([]() {
+        CommanderSettings::remove(QStringLiteral("ContextMenuItemPadding"));
+        CommanderSettings::remove(QStringLiteral("LiveSort"));
+        CommanderSettings::remove(QStringLiteral("RemoveDuplicatesFromTabsHistory"));
+    });
+    QTimer closer;
+    closer.setInterval(200);
+    connect(&closer, &QTimer::timeout, this, [&]() {
+        if (QWidget *modal = QApplication::activeModalWidget()) {
+            modal->close();
+        }
+    });
+    closer.start();
+    DolphinMainWindow window;
+    closer.stop();
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+
+    // "Context Menu Item padding" puts room around the entries of every menu.
+    CommanderSettings::setValue(QStringLiteral("ContextMenuItemPadding"), 10);
+    QTRY_VERIFY(qApp->styleSheet().contains(QStringLiteral("QMenu::item { padding: 12px")));
+    CommanderSettings::setValue(QStringLiteral("ContextMenuItemPadding"), 0);
+    QTRY_VERIFY(!qApp->styleSheet().contains(QStringLiteral("QMenu::item { padding: 12px")));
+
+    // "Remove duplicates from tab's path history": a folder visited twice is in the "≡" menu once, or twice.
+    window.openDirectories({m_testDir->url()}, false);
+    QTRY_VERIFY(window.activeViewContainer());
+    DolphinViewContainer *container = window.activeViewContainer();
+    const QUrl subdir = QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/subdir"));
+    for (const QUrl &url : {subdir, m_testDir->url(), subdir, m_testDir->url()}) {
+        container->setUrl(url);
+        QTRY_COMPARE(container->url().adjusted(QUrl::StripTrailingSlash), url.adjusted(QUrl::StripTrailingSlash));
+    }
+    auto *pathMenu = container->urlNavigator()->parentWidget()->findChild<QToolButton *>(QStringLiteral("pathMenuButton"));
+    QVERIFY(pathMenu && pathMenu->menu());
+    const auto historyEntries = [pathMenu, &subdir]() {
+        Q_EMIT pathMenu->menu()->aboutToShow();
+        int count = 0;
+        for (QAction *action : pathMenu->menu()->actions()) {
+            count += action->toolTip() == subdir.toLocalFile() ? 1 : 0;
+        }
+        return count;
+    };
+    QCOMPARE(historyEntries(), 1);
+    CommanderSettings::setValue(QStringLiteral("RemoveDuplicatesFromTabsHistory"), false);
+    QCOMPARE(historyEntries(), 2);
+
+    // "After renaming or updating file: Keep file location in the list": a file that grows stays where it is in a
+    // list sorted by size, instead of going down to its new place.
+    TestDir dir;
+    dir.createFile("a.bin", QByteArray(1, 'x'));
+    dir.createFile("b.bin", QByteArray(2, 'x'));
+    dir.createFile("c.bin", QByteArray(3, 'x'));
+    container->setUrl(dir.url());
+    QTRY_COMPARE(container->view()->itemsCount(), 3);
+    container->view()->setSortRole("size");
+    container->view()->setSortOrder(Qt::AscendingOrder);
+    auto *model = static_cast<KFileItemModel *>(container->view()->findChild<KItemListContainer *>()->controller()->model());
+    const QUrl a = QUrl::fromLocalFile(dir.path() + QStringLiteral("/a.bin"));
+    QTRY_COMPARE(model->index(a), 0);
+    const auto grow = [](const QUrl &url, int bytes) {
+        QFile file(url.toLocalFile());
+        QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Append));
+        file.write(QByteArray(bytes, 'x'));
+    };
+    CommanderSettings::setValue(QStringLiteral("LiveSort"), QStringLiteral("keep"));
+    grow(a, 100);
+    QTRY_COMPARE_WITH_TIMEOUT(model->data(model->index(a)).value("size").toULongLong(), qulonglong(101), 8000);
+    QTest::qWait(300); // UNAVOIDABLE: a resort would come with a timer of 100 ms after the change; nothing signals that none comes
+    QCOMPARE(model->index(a), 0);
+    // Sorting again (here by setting it to sort) puts it in its place.
+    CommanderSettings::setValue(QStringLiteral("LiveSort"), QStringLiteral("sort"));
+    grow(a, 10);
+    QTRY_COMPARE_WITH_TIMEOUT(model->index(a), 2, 8000);
+}
+
+void DolphinCommanderFeaturesTest::testTheColumnPaneExpandsAndAligns()
+{
+    const auto cleanUp = qScopeGuard([]() {
+        for (const char *key : {"ColumnAutoExpandStandardLayout",
+                                "ColumnAdvancedDelay",
+                                "ColumnAdvancedDuration",
+                                "ColumnAlignStandardLayout",
+                                "CreateNewColumnsWithoutAnimating",
+                                "ColumnAdvancedExpandTriggerWidth"}) {
+            CommanderSettings::remove(QString::fromLatin1(key));
+        }
+    });
+    m_testDir->createDir("subdir/deeper/deepest");
+    ColumnsStrip strip;
+    strip.resize(520, 300);
+    strip.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&strip));
+    const QUrl deepest = QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/subdir/deeper/deepest"));
+    strip.setUrl(deepest);
+    QTRY_VERIFY(strip.count() >= 3);
+
+    // The columns that have no room are folded into narrow labels at the left.
+    const auto foldedLabels = [&strip]() {
+        QList<QWidget *> labels;
+        for (QWidget *child : strip.findChildren<QWidget *>(Qt::FindDirectChildrenOnly)) {
+            if (child->isVisible() && child->width() == 14) {
+                labels << child;
+            }
+        }
+        return labels;
+    };
+    QTRY_VERIFY(!foldedLabels().isEmpty());
+
+    // "Expand Column when cursor enters it": off, nothing happens.
+    QWidget *label = foldedLabels().constFirst();
+    QEnterEvent enter(QPointF(5, 5), QPointF(5, 5), QPointF(5, 5));
+    QCoreApplication::sendEvent(label, &enter);
+    QTest::qWait(100); // UNAVOIDABLE: checks that nothing happens after a delay of 0
+    QCOMPARE(strip.expandedColumn(), -1);
+
+    // On, the folded column opens after the delay, with at least the trigger width, and folds again when the cursor leaves.
+    CommanderSettings::setValue(QStringLiteral("ColumnAutoExpandStandardLayout"), true);
+    CommanderSettings::setValue(QStringLiteral("ColumnAdvancedDelay"), 0);
+    CommanderSettings::setValue(QStringLiteral("ColumnAdvancedDuration"), 0);
+    CommanderSettings::setValue(QStringLiteral("ColumnAdvancedExpandTriggerWidth"), 120);
+    const int labelsBefore = int(foldedLabels().size());
+    QCoreApplication::sendEvent(label, &enter);
+    QTRY_VERIFY(strip.expandedColumn() >= 0);
+    QTRY_COMPARE(int(foldedLabels().size()), labelsBefore - 1);
+    QEvent leave(QEvent::Leave);
+    QCoreApplication::sendEvent(&strip, &leave);
+    QTRY_COMPARE(strip.expandedColumn(), -1);
+    QTRY_COMPARE(int(foldedLabels().size()), labelsBefore);
+
+    // "Column Pane alignment in Standard Layout": the room the columns leave goes before them, or around them.
+    strip.resize(2400, 300);
+    strip.setUrl(QUrl::fromLocalFile(m_testDir->path()));
+    QTRY_COMPARE(strip.contentsMargins().left(), 0);
+    CommanderSettings::setValue(QStringLiteral("ColumnAlignStandardLayout"), QStringLiteral("right"));
+    strip.resize(2401, 300);
+    QTRY_VERIFY(strip.contentsMargins().left() > 300);
+    const int rightMargin = strip.contentsMargins().left();
+    CommanderSettings::setValue(QStringLiteral("ColumnAlignStandardLayout"), QStringLiteral("center"));
+    strip.resize(2400, 300);
+    QTRY_VERIFY(qAbs(strip.contentsMargins().left() - rightMargin / 2) <= 2);
+
+    // New columns grow in over the duration, unless "Create New Columns without animating".
+    CommanderSettings::setValue(QStringLiteral("ColumnAlignStandardLayout"), QStringLiteral("left"));
+    CommanderSettings::setValue(QStringLiteral("ColumnAdvancedDuration"), 400);
+    strip.setUrl(QUrl::fromLocalFile(m_testDir->path()));
+    QTRY_COMPARE(strip.url(), QUrl::fromLocalFile(m_testDir->path()));
+    QTest::qWait(500); // UNAVOIDABLE: lets an animation of the earlier change end
+    const QUrl subdir = QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/subdir"));
+    strip.setUrl(subdir);
+    const int columns = (strip.count() - 1) / 2;
+    QVERIFY(strip.sizes().at(columns + columns - 1) < 150); // still growing
+    QTRY_VERIFY(strip.sizes().at(columns + columns - 1) >= 150);
+    CommanderSettings::setValue(QStringLiteral("CreateNewColumnsWithoutAnimating"), true);
+    strip.setUrl(QUrl::fromLocalFile(m_testDir->path()));
+    strip.setUrl(subdir);
+    QVERIFY(strip.sizes().at(columns + columns - 1) >= 150); // at once
 }
 
 void DolphinCommanderFeaturesTest::testTheHeaderSwitchesToColumnsAndBack()
@@ -2585,15 +2748,20 @@ void DolphinCommanderFeaturesTest::testTheColumnsKeepTheWidthsOfTheSettings()
     QTRY_VERIFY(strip.count() >= 3);
     // The sizes are the labels, then the columns, then what is left over.
     const int columns = (strip.count() - 1) / 2;
-    QList<int> sizes = strip.sizes();
-    QCOMPARE(sizes.at(columns + columns - 1), 300);
-    QCOMPARE(sizes.at(columns + columns - 2), 120);
+    // New columns grow in over OneCommander's "Expand duration"; the widths are the final ones after it.
+    QTRY_COMPARE(strip.sizes().at(columns + columns - 1), 300);
+    QCOMPARE(strip.sizes().at(columns + columns - 2), 120);
     CommanderSettings::setValue(QStringLiteral("ColumnWidthOther"), 300);
     CommanderSettings::setValue(QStringLiteral("ColumnParentWidth"), 200);
     strip.setUrl(QUrl::fromLocalFile(m_testDir->path()));
     strip.setUrl(QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/subdir")));
-    sizes = strip.sizes();
-    QCOMPARE(sizes.at(columns + columns - 2), 200); // the parent has a width of its own
+    QTRY_COMPARE(strip.sizes().at(columns + columns - 2), 200); // the parent has a width of its own
+    // "Current (rightmost) column pane width in Standard layout": the column of the shown folder, in the pane over the list.
+    CommanderSettings::setValue(QStringLiteral("ColumnWidthCurrentStandardLayout"), 420);
+    strip.setUrl(QUrl::fromLocalFile(m_testDir->path()));
+    strip.setUrl(QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/subdir")));
+    QTRY_COMPARE(strip.sizes().at(columns + columns - 1), 420);
+    CommanderSettings::remove(QStringLiteral("ColumnWidthCurrentStandardLayout"));
 }
 
 void DolphinCommanderFeaturesTest::testLockedColumnDividersCannotBeDragged()

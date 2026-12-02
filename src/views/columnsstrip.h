@@ -61,6 +61,9 @@ public:
     /** Room at the left of the title row for a button over the strip's corner ("≡"). */
     void setLeadingSpace(int space);
 
+    /** The column widened because the cursor rests on it ("Expand Column when cursor enters it"), or -1. */
+    int expandedColumn() const;
+
     /** While locked, the dividers between the columns cannot be dragged (OneCommander's F8). Applies to every strip. */
     static void setResizingLocked(bool locked);
     static bool isResizingLocked();
@@ -73,6 +76,8 @@ Q_SIGNALS:
 
 protected:
     QSplitterHandle *createHandle() override;
+    bool eventFilter(QObject *watched, QEvent *event) override;
+    void leaveEvent(QEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
     void showEvent(QShowEvent *event) override;
 
@@ -94,6 +99,9 @@ private:
 
     Column createColumn(const QUrl &url, KFileItemModel *sharedModel = nullptr);
     void removeLastColumn();
+    /** Sets the sizes, over OneCommander's "Expand duration" when a column expands or folds, or new ones come. */
+    void applySizes(const QList<int> &target);
+    static bool isExpandingOnHover();
     void selectChild(Column &column, const QUrl &childUrl);
     void slotItemActivated(const Column &column, int index);
     /** Hides the columns that do not fit and distributes the width among the others. */
@@ -107,6 +115,13 @@ private:
     QList<int> m_columnWidths;
     int m_firstVisibleColumn = 0;
     int m_leadingSpace = 0;
+    int m_hoverColumn = -1;
+    int m_pendingHoverColumn = -1;
+    class QTimer *m_hoverTimer = nullptr;
+    class QVariantAnimation *m_sizeAnimation = nullptr;
+    bool m_animateNextLayout = false;
+    /** How many columns came with the last change of folder, to grow them in. */
+    int m_addedColumns = 0;
     QUrl m_url;
     bool m_showHiddenFiles = false;
     /** The file clicked last and when, so that a second click on it opens it. */
