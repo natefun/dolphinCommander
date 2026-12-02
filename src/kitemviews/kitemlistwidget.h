@@ -78,6 +78,8 @@ public:
     static bool colorTagBackgroundsShown();
     /** OneCommander's "Keyboard-focused element display style": whether the current item has a frame of its own. */
     static bool focusFramesShown();
+    /** Which frame: "default" (double line), "single", "dotted" or "none". */
+    static QString focusFrameStyleShown();
     static bool ageStripesShown();
     QVariant value(const QByteArray &key) const;
 

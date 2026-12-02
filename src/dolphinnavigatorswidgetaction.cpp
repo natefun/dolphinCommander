@@ -272,6 +272,15 @@ QToolButton *DolphinNavigatorsWidgetAction::newPathMenuButton(DolphinUrlNavigato
     button->setMenu(menu);
     connect(menu, &QMenu::aboutToShow, menu, [menu, urlNavigator]() {
         menu->clear();
+        // OneCommander's "Use new Path Edit dropdown": off, the "≡" makes the path editable instead of opening the menu.
+        if (!CommanderSettings::boolValue(QStringLiteral("UseNewPathEdit"), true)) {
+            QTimer::singleShot(0, menu, [menu, urlNavigator]() {
+                menu->close();
+                urlNavigator->setUrlEditable(true);
+                urlNavigator->setFocus();
+            });
+            return;
+        }
         const QUrl current = urlNavigator->locationUrl();
 
         // The path, selected, to type over or copy.

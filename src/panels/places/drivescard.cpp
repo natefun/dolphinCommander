@@ -20,6 +20,7 @@
 #include <QPainter>
 #include <QSet>
 #include <QStorageInfo>
+#include <QSysInfo>
 #include <QTimer>
 
 namespace
@@ -51,7 +52,7 @@ DrivesCard::DrivesCard(QWidget *parent)
         }
     });
     connect(CommanderSettings::notifier(), &CommanderSettings::Notifier::changed, this, [this](const QString &key) {
-        if (key == QLatin1String("ComputerNameQuestion") || key == QLatin1String("ComputerNameCustom")) {
+        if (key == QLatin1String("ComputerNameQuestion") || key == QLatin1String("ComputerNameCustom") || key == QLatin1String("DrivePaneTitle")) {
             update();
         }
     });
@@ -59,14 +60,19 @@ DrivesCard::DrivesCard(QWidget *parent)
 
 QString DrivesCard::title() const
 {
-    // OneCommander's "Root folder alias": the name of the first pane, with the drives.
-    if (CommanderSettings::stringValue(QStringLiteral("ComputerNameQuestion")) == QLatin1String("custom")) {
-        const QString alias = CommanderSettings::stringValue(QStringLiteral("ComputerNameCustom")).trimmed();
-        if (!alias.isEmpty()) {
-            return alias;
-        }
-    }
+    // OneCommander's card in the sidebar is "Drives"; the alias names the first column pane.
     return i18nc("@title:group", "Drives");
+}
+
+QString DrivesCard::columnTitle()
+{
+    // OneCommander's "Root folder alias": the name of the first column pane, with the drives. A custom alias ("This PC"
+    // as there), or the name of the machine.
+    if (CommanderSettings::stringValue(QStringLiteral("ComputerNameQuestion"), QStringLiteral("custom")) == QLatin1String("machine")) {
+        return QSysInfo::machineHostName();
+    }
+    const QString alias = CommanderSettings::stringValue(QStringLiteral("ComputerNameCustom"), QStringLiteral("This PC")).trimmed();
+    return alias.isEmpty() ? QSysInfo::machineHostName() : alias;
 }
 
 QString DrivesCard::usageText(qint64 usedBytes, qint64 totalBytes)
@@ -83,7 +89,7 @@ QStringList DrivesCard::names() const
 {
     QStringList list;
     for (const Drive &drive : m_drives) {
-        list << drive.name;
+        list << displayName(drive);
     }
     return list;
 }
@@ -181,6 +187,23 @@ void DrivesCard::showEvent(QShowEvent *event)
     refresh();
 }
 
+QString DrivesCard::displayName(const Drive &drive)
+{
+    // OneCommander's "Drive pane title display": the drive (its letter there, its mount point here), the name with it, or
+    // the name alone. A drive that is not mounted has only its name.
+    const QString format = CommanderSettings::stringValue(QStringLiteral("DrivePaneTitle"), QStringLiteral("mount"));
+    if (drive.path.isEmpty() || format == QLatin1String("name")) {
+        return drive.name;
+    }
+    if (format == QLatin1String("name-mount")) {
+        return QStringLiteral("%1 (%2)").arg(drive.name, drive.path);
+    }
+    if (format == QLatin1String("mount-name")) {
+        return QStringLiteral("%1 [%2]").arg(drive.path, drive.name);
+    }
+    return drive.path;
+}
+
 QRect DrivesCard::lineRect(int index) const
 {
     if (m_columnStyle) {
@@ -272,7 +295,7 @@ void DrivesCard::paintEvent(QPaintEvent *)
         const int usageWidth = painter.fontMetrics().horizontalAdvance(usage);
         painter.drawText(top, Qt::AlignVCenter | Qt::AlignRight, usage);
         painter.setFont(bold);
-        const QString name = painter.fontMetrics().elidedText(drive.name, Qt::ElideMiddle, qMax(20, top.width() - usageWidth - 8));
+        const QString name = painter.fontMetrics().elidedText(displayName(drive), Qt::ElideMiddle, qMax(20, top.width() - usageWidth - 8));
         painter.drawText(top, Qt::AlignVCenter | Qt::AlignLeft, name);
         painter.setFont(font());
 

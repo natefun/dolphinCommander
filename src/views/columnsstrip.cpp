@@ -100,7 +100,11 @@ protected:
         painter.setPen(palette().color(QPalette::Disabled, QPalette::WindowText));
         painter.translate(0, height());
         painter.rotate(-90);
-        painter.drawText(QRect(4, 0, height() - 8, width()), Qt::AlignVCenter | Qt::AlignLeft, fontMetrics().elidedText(m_text, Qt::ElideRight, height() - 8));
+        // OneCommander's "Folder name alignment" of a collapsed column: at the top (as there) or at the bottom.
+        const bool atTop = CommanderSettings::stringValue(QStringLiteral("CollapsedFolderNameAlignment"), QStringLiteral("top")) != QLatin1String("bottom");
+        painter.drawText(QRect(4, 0, height() - 8, width()),
+                         Qt::AlignVCenter | (atTop ? Qt::AlignRight : Qt::AlignLeft),
+                         fontMetrics().elidedText(m_text, Qt::ElideRight, height() - 8));
     }
     void mouseReleaseEvent(QMouseEvent *) override
     {
@@ -264,7 +268,7 @@ void ColumnsStrip::applySizes(const QList<int> &target)
     const int duration = qBound(0, CommanderSettings::intValue(QStringLiteral("ColumnAdvancedDuration"), 200), 3000);
     const QList<int> start = sizes();
     const bool sameCount = start.size() == target.size();
-    const bool newColumnsAnimate = !CommanderSettings::boolValue(QStringLiteral("CreateNewColumnsWithoutAnimating"), false);
+    const bool newColumnsAnimate = !CommanderSettings::boolValue(QStringLiteral("CreateNewColumnsWithoutAnimating"), true);
     // A layout that comes while the widths move goes on from where they are to the new widths.
     const bool running = m_sizeTimer && m_sizeTimer->isActive();
     if (m_sizeTimer) {
@@ -568,6 +572,7 @@ ColumnsStrip::Column ColumnsStrip::createColumn(const QUrl &url, KFileItemModel 
         wrapperLayout->setContentsMargins(0, 0, 0, 0);
         wrapperLayout->setSpacing(0);
         auto *title = new QLabel(m_firstColumnTitle, wrapper);
+        title->setObjectName(QStringLiteral("firstColumnTitle"));
         QFont titleFont = title->font();
         titleFont.setPointSizeF(titleFont.pointSizeF() * 1.4);
         title->setFont(titleFont);

@@ -326,3 +326,20 @@ mount.
 Still without a counterpart: drive letters and "Mount folder as new drive letter", backslashes in paths, QuickLook
 (the built-in preview is there), Explorer preview, OneDrive status icons, TeraCopy, the Open/Save dialog connector,
 the acrylic menus and the registry entries (the "Open in dolphinCommander" service menu stands for those).
+
+## Every tab of OneCommander's settings window (2026-12-02)
+
+OneCommander's settings window was opened in Wine and every tab scrolled through (General, Theme, View, Columns,
+Window, Preview, Other, Advanced). Each setting there is in dolphinCommander's settings window. Added from that
+look: Language (the desktop's language window), Open File Browser window editor (the File View Designer),
+Scrollbar style, the four focus frame styles, Global hotkey to open program, Hotkey action, the Virtual Desktop
+choice, Drive pane title display, Clear recent destinations, Open Recent Destinations flyout on file drag, Use
+custom shortcuts, Copy path format, Keep tab alias on folder change, Use new Path Edit dropdown, Experimental
+Scripts system and Folder name alignment. The first column's name is the "Root folder alias" ("This PC") while the
+sidebar card stays "Drives", as there. Defaults now follow OneCommander's own config: new columns without
+animating, the Columns layout's columns on the right, three lines of text and its list of excerpt types.
+
+Left out, Windows only: Win+1 on the taskbar, Open Recycle Bin in Explorer, the PowerShell alias, classic copy
+dialogs, the file operations handler (TeraCopy), OneDrive and cloud file settings, Reinstall, the external
+updater, rename through Explorer, the task switcher fix and the 3ds Max thumbnails. "Allow system thumbs" and
+"Paste from background menu" make no difference here: thumbnails and pasting always go through the desktop's own.

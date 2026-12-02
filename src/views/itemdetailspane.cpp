@@ -225,7 +225,9 @@ QString ItemDetailsPane::summaryText() const
 QString ItemDetailsPane::textExcerpt(const QString &path, int lines)
 {
     const QStringList types =
-        CommanderSettings::stringValue(QStringLiteral("MetadataExcerpts"), QStringLiteral("txt,md")).split(QLatin1Char(','), Qt::SkipEmptyParts);
+        CommanderSettings::stringValue(QStringLiteral("MetadataExcerpts"),
+                                       QStringLiteral("txt,text,md,ini,xml,json,html,htm,config,conf,cfg,srt,sub,ascii,asc,readme,1st,url"))
+            .split(QLatin1Char(','), Qt::SkipEmptyParts);
     const QString suffix = QFileInfo(path).suffix().toLower();
     bool listed = false;
     for (const QString &type : types) {
@@ -314,7 +316,7 @@ void ItemDetailsPane::setContents(const KFileItem &folder, int itemCount, const 
     // A file gets its thumbnail; until it comes, and for everything without one, the icon of its kind.
     // OneCommander's "Lines of text" (0 hides the line) and "Show text excerpts for these file types": the start of a
     // text file of those types, or what the file says about itself.
-    const int lines = qBound(0, CommanderSettings::intValue(QStringLiteral("MetadataLineCount"), 2), 6);
+    const int lines = qBound(0, CommanderSettings::intValue(QStringLiteral("MetadataLineCount"), 3), 6);
     QString metadata;
     // OneCommander's "Show Metadata on network files" (on by default): off, a file on a network mount says nothing more.
     const bool onNetwork = item.isSlow();

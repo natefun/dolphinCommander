@@ -28,6 +28,8 @@ public:
 
     /** The title of the card: "Drives", or the alias that was set for it. */
     QString title() const;
+    /** The name of the first column pane, with the drives: OneCommander's "Root folder alias". */
+    static QString columnTitle();
 
     /** The mount points shown, in order. */
     QStringList mountPoints() const;
@@ -74,6 +76,7 @@ private:
         QPersistentModelIndex device;
     };
     void refresh();
+    static QString displayName(const Drive &drive);
     QRect lineRect(int index) const;
     QRect menuRect() const;
     void activate(int index);

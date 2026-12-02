@@ -1552,14 +1552,33 @@ void KItemListController::startDragging()
     m_dragging = true;
     Q_EMIT draggingStarted();
 
+    // Whoever wants to know (OneCommander's Recent Destinations flyout) hears of the drag before and after it.
+    if (s_dragHook) {
+        s_dragHook(true);
+    }
     // A drag moves the files unless Ctrl is held, which copies them.
     drag->exec(Qt::MoveAction | Qt::CopyAction | Qt::LinkAction, Qt::MoveAction);
     m_dragging = false;
+    if (s_dragHook) {
+        s_dragHook(false);
+    }
 
     QAccessibleEvent accessibilityEvent(view(), QAccessible::DragDropStart);
     QAccessible::updateAccessibility(&accessibilityEvent);
 
     Q_EMIT draggingFinished();
+}
+
+std::function<void(bool)> KItemListController::s_dragHook;
+
+void KItemListController::setDragHook(const std::function<void(bool)> &hook)
+{
+    s_dragHook = hook;
+}
+
+std::function<void(bool)> KItemListController::dragHook()
+{
+    return s_dragHook;
 }
 
 KItemListWidget *KItemListController::hoveredWidget() const

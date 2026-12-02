@@ -185,7 +185,16 @@ DolphinViewContainer::DolphinViewContainer(const QUrl &url, QWidget *parent)
     m_topLayout->addWidget(m_messageWidget, positionFor.messageWidget, 0);
     // Miller columns above the regular view.
     m_columnsStrip = new ColumnsStrip(this);
-    // OneCommander's first column, "This PC": the drives, with their use; the folders start at the drive.
+    // OneCommander's first column, "This PC": the drives, with their use; the folders start at the drive. Its name is the
+    // "Root folder alias", which can change.
+    connect(CommanderSettings::notifier(), &CommanderSettings::Notifier::changed, this, [this](const QString &key) {
+        if (key != QLatin1String("ComputerNameQuestion") && key != QLatin1String("ComputerNameCustom")) {
+            return;
+        }
+        for (QLabel *title : findChildren<QLabel *>(QStringLiteral("firstColumnTitle"))) {
+            title->setText(DrivesCard::columnTitle());
+        }
+    });
     {
         auto *drives = new DrivesCard(this);
         drives->setObjectName(QStringLiteral("stripDrives"));
@@ -194,7 +203,7 @@ DolphinViewContainer::DolphinViewContainer(const QUrl &url, QWidget *parent)
             setUrl(url);
         });
         QPointer<DrivesCard> drivesPointer = drives;
-        m_columnsStrip->setFirstColumn(drives, i18nc("@title the first column, with the drives", "This PC"), [drivesPointer](const QUrl &url) {
+        m_columnsStrip->setFirstColumn(drives, DrivesCard::columnTitle(), [drivesPointer](const QUrl &url) {
             if (!drivesPointer || !url.isLocalFile()) {
                 return QUrl();
             }
@@ -416,7 +425,7 @@ void DolphinViewContainer::followLayout()
                     setUrl(url);
                 });
                 QPointer<DrivesCard> drivesPointer = drives;
-                columnsView->setFirstColumn(drives, i18nc("@title the first column, with the drives", "This PC"), [drivesPointer](const QUrl &url) {
+                columnsView->setFirstColumn(drives, DrivesCard::columnTitle(), [drivesPointer](const QUrl &url) {
                     if (!drivesPointer || !url.isLocalFile()) {
                         return QUrl();
                     }
@@ -771,7 +780,7 @@ void DolphinViewContainer::updatePathBarPlace()
     m_columnsStrip->setLeadingSpace(m_columnsStrip->isVisibleTo(this) ? room : 0);
     if (auto *anyColumnsView = qobject_cast<DolphinColumnsView *>(m_view)) {
         if (QWidget *first = anyColumnsView->findChild<QWidget *>(QStringLiteral("columnsFirstColumn"))) {
-            if (auto *heading = first->findChild<QLabel *>(QStringLiteral("columnTitle"))) {
+            if (auto *heading = first->findChild<QLabel *>(QStringLiteral("firstColumnTitle"))) {
                 heading->setContentsMargins(4 + (columnsView ? room : 0), 2, 4, 2);
             }
         }

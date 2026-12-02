@@ -51,6 +51,11 @@ int JobQueue::count()
     return count;
 }
 
+void JobQueue::clearRecentDestinations()
+{
+    KConfigGroup(KSharedConfig::openConfig(), QStringLiteral("Commander")).deleteEntry("RecentDestinations");
+}
+
 QStringList JobQueue::recentDestinations()
 {
     return KConfigGroup(KSharedConfig::openConfig(), QStringLiteral("Commander")).readEntry("RecentDestinations", QStringList());

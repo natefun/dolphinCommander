@@ -26,6 +26,8 @@ DOLPHIN_EXPORT bool isEnabled();
  * Every job passed to add() is looked at, even when the queue is off.
  */
 DOLPHIN_EXPORT QStringList recentDestinations();
+/** Forgets the recent destinations (OneCommander's "Clear" under Recent destinations). */
+DOLPHIN_EXPORT void clearRecentDestinations();
 DOLPHIN_EXPORT void rememberDestination(const QString &folder);
 /** How many jobs are running or waiting. */
 DOLPHIN_EXPORT int count();

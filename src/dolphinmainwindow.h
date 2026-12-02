@@ -95,6 +95,8 @@ public:
     static QList<QKeySequence> dockWindowShortcuts();
     /** The global keys that bring the window back: Meta+Alt+E, and Meta+E with OneCommander's "Register Win+E hotkey". */
     static QList<QKeySequence> bringBackShortcuts();
+    /** @p paths in OneCommander's "Copy path format": plain, quoted, escaped for a shell, or as URLs, one per line. */
+    static QString formatCopiedPaths(const QStringList &paths);
     /** Whether the window is see-through with the blur behind it (OneCommander's Acrylic or Mica window). */
     static bool isGlassWindow();
     DolphinMainWindow();

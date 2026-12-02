@@ -633,7 +633,7 @@ void DolphinColumnsView::setFirstColumn(QWidget *body, const QString &title, con
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
     auto *heading = new QLabel(title, m_firstColumn);
-    heading->setObjectName(QStringLiteral("columnTitle"));
+    heading->setObjectName(QStringLiteral("firstColumnTitle"));
     QFont headingFont = heading->font();
     headingFont.setPointSizeF(headingFont.pointSizeF() * 1.4);
     heading->setFont(headingFont);
@@ -707,7 +707,7 @@ int DolphinColumnsView::alignedRoomBefore(int room)
     // OneCommander's "Column Pane alignment in Columns Layout": the room the columns leave goes after them (left),
     // before them (right) or on both sides (center). Only in that layout; the plain Columns view keeps its own way.
     const QString align =
-        m_parentColumnsShown ? CommanderSettings::stringValue(QStringLiteral("ColumnAlignColumnsLayout"), QStringLiteral("left")) : QStringLiteral("left");
+        m_parentColumnsShown ? CommanderSettings::stringValue(QStringLiteral("ColumnAlignColumnsLayout"), QStringLiteral("right")) : QStringLiteral("left");
     const int before = align == QLatin1String("right") ? room : (align == QLatin1String("center") ? room / 2 : 0);
     m_splitter->setContentsMargins(before, 0, 0, 0);
     return before;
