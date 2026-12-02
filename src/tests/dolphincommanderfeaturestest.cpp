@@ -388,7 +388,7 @@ void DolphinCommanderFeaturesTest::testTheSettingsWindowHasOneCommandersTabsAndS
     QCOMPARE(CommanderSettings::boolValue(QStringLiteral("UseDoubleClickToOpenParent"), true), !before);
     QCOMPARE(spy.count(), 1);
     // Settings for Windows are shown and cannot be changed.
-    QVERIFY(!dialog.findChild<QWidget *>(QStringLiteral("setting-UseMicaWindow"))->isEnabled());
+    QVERIFY(!dialog.findChild<QWidget *>(QStringLiteral("setting-DialogConnector"))->isEnabled());
     // "Restore to default" puts it back.
     dialog.findChild<QPushButton *>(QStringLiteral("setting-RestoreDefault"))->click();
     QVERIFY(box->isChecked());
@@ -1390,6 +1390,24 @@ void DolphinCommanderFeaturesTest::testTheLastOfOneCommandersSettings()
     QVERIFY(!DolphinMainWindow::dockWindowShortcuts().contains(QKeySequence(Qt::CTRL | Qt::Key_QuoteLeft)));
     CommanderSettings::setValue(QStringLiteral("HotkeyVizor"), true);
     QVERIFY(DolphinMainWindow::dockWindowShortcuts().contains(QKeySequence(Qt::CTRL | Qt::Key_QuoteLeft)));
+
+    // "Register Win+E hotkey": Meta+E, the Windows key's counterpart, brings the window back.
+    const auto cleanLinux = qScopeGuard([]() {
+        CommanderSettings::remove(QStringLiteral("WinERegister"));
+        CommanderSettings::remove(QStringLiteral("UseAcrylicWindow"));
+    });
+    QVERIFY(!DolphinMainWindow::bringBackShortcuts().contains(QKeySequence(Qt::META | Qt::Key_E)));
+    CommanderSettings::setValue(QStringLiteral("WinERegister"), true);
+    QVERIFY(DolphinMainWindow::bringBackShortcuts().contains(QKeySequence(Qt::META | Qt::Key_E)));
+
+    // "Use Acrylic window": a window made with it is see-through (the blur behind it is the desktop's).
+    QVERIFY(!window.testAttribute(Qt::WA_TranslucentBackground));
+    CommanderSettings::setValue(QStringLiteral("UseAcrylicWindow"), true);
+    QVERIFY(DolphinMainWindow::isGlassWindow());
+    closer.start();
+    DolphinMainWindow glass;
+    closer.stop();
+    QVERIFY(glass.testAttribute(Qt::WA_TranslucentBackground));
 }
 
 void DolphinCommanderFeaturesTest::testTheHeaderSwitchesToColumnsAndBack()

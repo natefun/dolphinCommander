@@ -98,6 +98,7 @@
 #include <KToolBarPopupAction>
 #include <KUrlComboBox>
 #include <KUrlNavigator>
+#include <KWindowEffects>
 #include <KWindowSystem>
 #include <KXMLGUIFactory>
 #include <QDateTime>
@@ -200,6 +201,9 @@ DolphinMainWindow::DolphinMainWindow()
     , m_sessionSaveWatcher(nullptr)
     , m_sessionSaveScheduled(false)
 {
+    if (isGlassWindow()) {
+        setAttribute(Qt::WA_TranslucentBackground);
+    }
     Q_INIT_RESOURCE(dolphin);
 
     new MainWindowAdaptor(this);
@@ -1009,9 +1013,26 @@ bool DolphinMainWindow::event(QEvent *event)
     return KXmlGuiWindow::event(event);
 }
 
+bool DolphinMainWindow::isGlassWindow()
+{
+    // OneCommander's "Use Acrylic window" and "Use Mica window effect": on Linux, a see-through window with the
+    // desktop's blur behind it (KWin's blur). Read when the window is made; a window cannot turn see-through later.
+    return CommanderSettings::boolValue(QStringLiteral("UseAcrylicWindow"), false) || CommanderSettings::boolValue(QStringLiteral("UseMicaWindow"), false);
+}
+
 void DolphinMainWindow::showEvent(QShowEvent *event)
 {
     KXmlGuiWindow::showEvent(event);
+
+    if (testAttribute(Qt::WA_TranslucentBackground) && windowHandle()) {
+        KWindowEffects::enableBlurBehind(windowHandle(), true);
+        // The window's own color lets the blur show through; the lists keep their own, opaque, backgrounds.
+        QPalette glass = palette();
+        QColor window = glass.color(QPalette::Window);
+        window.setAlpha(210);
+        glass.setColor(QPalette::Window, window);
+        setPalette(glass);
+    }
 
     if (!event->spontaneous() && m_activeViewContainer) {
         m_activeViewContainer->view()->setFocus();
@@ -2174,6 +2195,10 @@ void DolphinMainWindow::applyCommanderSetting(const QString &key)
         if (auto *scripts = findChild<QWidget *>(QStringLiteral("scripts_menu"))) {
             scripts->setVisible(on);
         }
+    } else if (key == QLatin1String("WinERegister")) {
+        if (QAction *bringBack = actionCollection()->action(QStringLiteral("bring_window_back"))) {
+            KGlobalAccel::self()->setShortcut(bringBack, bringBackShortcuts(), KGlobalAccel::NoAutoloading);
+        }
     } else if (key == QLatin1String("HotkeyVizor")) {
         if (QAction *dock = actionCollection()->action(QStringLiteral("dock_window"))) {
             KGlobalAccel::self()->setShortcut(dock, dockWindowShortcuts(), KGlobalAccel::NoAutoloading);
@@ -2858,6 +2883,16 @@ void DolphinMainWindow::followLayoutInAllViews()
             }
         }
     }
+}
+
+QList<QKeySequence> DolphinMainWindow::bringBackShortcuts()
+{
+    // OneCommander's "Register Win+E hotkey": the Meta key is Linux's Windows key.
+    QList<QKeySequence> keys = {QKeySequence(Qt::META | Qt::ALT | Qt::Key_E)};
+    if (CommanderSettings::boolValue(QStringLiteral("WinERegister"), false)) {
+        keys << QKeySequence(Qt::META | Qt::Key_E);
+    }
+    return keys;
 }
 
 QList<QKeySequence> DolphinMainWindow::dockWindowShortcuts()
@@ -5092,7 +5127,7 @@ void DolphinMainWindow::setupActions()
     bringBackAction->setText(i18nc("@action:inmenu", "Bring the Window Back"));
     bringBackAction->setIcon(QIcon::fromTheme(QStringLiteral("window-restore")));
     KGlobalAccel::self()->setDefaultShortcut(bringBackAction, {QKeySequence(Qt::META | Qt::ALT | Qt::Key_E)});
-    KGlobalAccel::self()->setShortcut(bringBackAction, {QKeySequence(Qt::META | Qt::ALT | Qt::Key_E)});
+    KGlobalAccel::self()->setShortcut(bringBackAction, bringBackShortcuts());
     connect(bringBackAction, &QAction::triggered, this, &DolphinMainWindow::bringBack);
 
     QAction *dockAction = actionCollection()->addAction(QStringLiteral("dock_window"));

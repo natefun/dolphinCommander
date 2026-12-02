@@ -314,3 +314,15 @@ Checked by eye in the real window since: the grid with names on the right (tiles
 tiles out sideways and was fixed) and the rename suggestions (a click puts one in the name and the rename stays
 open; the first try ended the rename and was fixed). The network settings are not tested against a real network
 mount.
+
+## Windows-only settings with a Linux counterpart (2026-12-02)
+
+- "Use Acrylic window" and "Use Mica window effect": a see-through window with KWin's blur behind it, from the
+  next start (a window cannot turn see-through while it is open). Not looked at: the test display has no
+  compositor; the attribute and the blur request are tested.
+- "Register Win+E hotkey": Meta+E (Meta is the Windows key) brings the window back, as Win+E opens OneCommander.
+  Plasma gives Meta+E to the default file manager, so it can clash; dolphinCommander can be made that manager.
+
+Still without a counterpart: drive letters and "Mount folder as new drive letter", backslashes in paths, QuickLook
+(the built-in preview is there), Explorer preview, OneDrive status icons, TeraCopy, the Open/Save dialog connector,
+the acrylic menus and the registry entries (the "Open in dolphinCommander" service menu stands for those).

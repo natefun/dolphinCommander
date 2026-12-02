@@ -93,6 +93,10 @@ class DolphinMainWindow : public KXmlGuiWindow
 public:
     /** The global keys of the docked window: Meta+Alt+`, and Ctrl+` with OneCommander's "HotkeyVizor". */
     static QList<QKeySequence> dockWindowShortcuts();
+    /** The global keys that bring the window back: Meta+Alt+E, and Meta+E with OneCommander's "Register Win+E hotkey". */
+    static QList<QKeySequence> bringBackShortcuts();
+    /** Whether the window is see-through with the blur behind it (OneCommander's Acrylic or Mica window). */
+    static bool isGlassWindow();
     DolphinMainWindow();
     ~DolphinMainWindow() override;
 

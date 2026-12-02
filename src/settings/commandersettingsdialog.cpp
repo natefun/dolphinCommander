@@ -766,8 +766,20 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              i18nc("@label", "Keyboard-focused element display style"),
              {{QStringLiteral("default"), i18nc("@item:inlistbox", "Default")}, {QStringLiteral("none"), i18nc("@item:inlistbox", "None")}},
              live);
-        flag(theme, ui, QStringLiteral("UseAcrylicWindow"), i18nc("@option:check", "Use Acrylic window"), false, win);
-        flag(theme, ui, QStringLiteral("UseMicaWindow"), i18nc("@option:check", "Use Mica window effect"), false, win);
+        flag(theme,
+             ui,
+             QStringLiteral("UseAcrylicWindow"),
+             i18nc("@option:check", "Use Acrylic window"),
+             false,
+             live,
+             i18nc("@info", "A see-through window with the desktop's blur behind it (KWin), from the next start."));
+        flag(theme,
+             ui,
+             QStringLiteral("UseMicaWindow"),
+             i18nc("@option:check", "Use Mica window effect"),
+             false,
+             live,
+             i18nc("@info", "On Linux the same as the Acrylic window: see-through with the blur behind it, from the next start."));
         flag(theme, ui, QStringLiteral("UseAcrylicMenu"), i18nc("@option:check", "Use acrylic effect in menu"), false, win);
         flag(theme, ui, QStringLiteral("UseLayoutRounding"), i18nc("@option:check", "Pixel-perfect layout"), false, win);
         pick(theme,
@@ -923,7 +935,13 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
                i18nc("@action:button", "Register as a default file manager"),
                live,
                i18nc("@info", "Makes this program the one that opens folders."));
-        flag(advanced, experimental, QStringLiteral("WinERegister"), i18nc("@option:check", "Register Win+E hotkey"), false, win);
+        flag(advanced,
+             experimental,
+             QStringLiteral("WinERegister"),
+             i18nc("@option:check", "Register Win+E hotkey"),
+             false,
+             live,
+             i18nc("@info", "Meta+E (the Windows key) brings the window back, as Win+E. The desktop may use it for its file manager."));
         flag(advanced,
              experimental,
              QStringLiteral("HotkeyVizor"),
