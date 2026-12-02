@@ -147,8 +147,7 @@ Done from it:
 - A checkbox at the end of each row of the details view, which selects and deselects the row (not in the Miller
   columns); a link icon at the end of the name of a link; the folder's icon on every tab.
 
-Seen but not matched yet: the green dot on the "≡", backslash separators in the path (Linux paths use "/"), blue folder
-icons (the icon theme's), and "Mount folder as new drive letter" (Windows' subst; Add to Places stands in for it).
+Seen in this look and matched since (see "Also matched since" below): the green dot on the "≡", blue folder icons, the column titles in place of the path bar and "This PC". Backslash separators stay Linux's "/".
 
 ## The three layouts (2026-12-02)
 
@@ -211,7 +210,7 @@ Not done (and mostly Windows only): rename suggestions popup, mark recent files,
 
 ## The lower-left row of buttons
 
-One row, as in OneCommander's own window and with its tooltips (from its strings): Program settings, About/Help, Switch between Standard and Columns layouts (click cycles the layouts), Search files starting from currently opened folder, File Automator (the batch rename), Open new or saved window (a menu: Create new window, Saved windows = the workspaces, Center current window). The old Settings text button and the second row of buttons are gone. Not copied: the green dot on the Layout button, and a Scripts button (OneCommander shows it only when asked to; the scripts are in the Tools menu).
+One row, as in OneCommander's own window and with its tooltips (from its strings): Program settings, About/Help, Switch between Standard and Columns layouts (click cycles the layouts), Search files starting from currently opened folder, File Automator (the batch rename), Open new or saved window (a menu: Create new window, Saved windows = the workspaces, Center current window). The old Settings text button and the second row of buttons are gone. Not copied: a Scripts button (OneCommander shows it only when asked to; the scripts are in the Tools menu).
 
 ## The settings window
 
