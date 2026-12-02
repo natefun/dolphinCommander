@@ -513,6 +513,10 @@ void KStandardItemListWidget::paint(QPainter *painter, const QStyleOptionGraphic
     painter->setPen(m_additionalInfoTextColor);
     painter->setFont(m_customizedFont);
 
+    if (!m_linkIconRect.isEmpty()) {
+        QIcon::fromTheme(QStringLiteral("emblem-symbolic-link")).paint(painter, m_linkIconRect.toRect(), Qt::AlignCenter, QIcon::Disabled);
+    }
+
     // OneCommander's checkbox at the end of the row, checked while the row is selected.
     const QRectF checkbox = checkboxRect();
     if (!checkbox.isEmpty()) {
@@ -1638,6 +1642,10 @@ void KStandardItemListWidget::updateDetailsLayoutTextCache()
     qreal x = firstColumnInc;
     const qreal standardY = qMax(qreal(option.padding), (widgetHeight - fontHeight) / 2.0);
 
+    // OneCommander shows a link icon at the end of the name column of a link; the name keeps clear of it.
+    constexpr qreal linkIconSize = 12;
+    const bool showsLinkIcon = values.value("isLink").toBool();
+    m_linkIconRect = QRectF();
     for (const QByteArray &role : std::as_const(m_sortedVisibleRoles)) {
         QString text = roleText(role, values);
 
@@ -1650,6 +1658,9 @@ void KStandardItemListWidget::updateDetailsLayoutTextCache()
         if (isTextRole) {
             text = escapeString(text);
             availableTextWidth -= firstColumnInc - (isLeftToRight ? leftPadding() : rightPadding());
+            if (showsLinkIcon) {
+                availableTextWidth -= linkIconSize + 6;
+            }
         }
 
         if (requiredWidth > availableTextWidth) {
@@ -1682,6 +1693,10 @@ void KStandardItemListWidget::updateDetailsLayoutTextCache()
             // The column after the name should always be aligned on the same x-position independent
             // from the expansion-level shown in the name column
             x -= firstColumnInc - (isLeftToRight ? leftPadding() : rightPadding());
+            if (showsLinkIcon) {
+                const qreal iconX = isLeftToRight ? x - linkIconSize - 6 : size().width() - x + 6;
+                m_linkIconRect = QRectF(iconX, (size().height() - linkIconSize) / 2, linkIconSize, linkIconSize);
+            }
         } else if (isRoleRightAligned(role) && isLeftToRight) {
             textInfo->pos.rx() += roleWidth - requiredWidth - columnWidthInc;
         }

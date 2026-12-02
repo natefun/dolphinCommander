@@ -306,6 +306,8 @@ private:
     qreal m_columnWidthSum;
     QRectF m_iconRect; // Cache for KItemListWidget::iconRect()
 
+    /** Where the link icon of a link is drawn in the details view, or empty. */
+    QRectF m_linkIconRect;
     QRectF m_textRect;
 
     QList<QByteArray> m_sortedVisibleRoles;
