@@ -17,11 +17,13 @@
 #include "private/kfileitemmodelsortalgorithm.h"
 #include "views/draganddrophelper.h"
 
+#include <KConfigGroup>
 #include <KDirLister>
 #include <KFileMetaData/UserMetaData>
 #include <KIO/Job>
 #include <KIO/ListJob>
 #include <KLocalizedString>
+#include <KSharedConfig>
 #include <KUrlMimeData>
 
 #if HAVE_BALOO
@@ -332,6 +334,10 @@ QString KFileItemModel::customIcon(const KFileItem &item)
             return override;
         }
     }
+    // OneCommander's folders are blue; a folder with an icon of its own (Desktop, Downloads, one set by the user) keeps it.
+    const bool plainIcon = item.iconName() == QLatin1String("folder") || item.iconName() == QLatin1String("inode-directory");
+    const QString plainFolder =
+        item.isDir() && plainIcon && CommanderSettings::boolValue(QStringLiteral("BlueFolderIcons"), true) ? QStringLiteral("folder-blue") : QString();
     static QHash<QString, QString> pictures; // lower-case name without the suffix -> path
     static QDateTime scannedState;
     const QDir dir(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/dolphincommander/icons"));
@@ -345,13 +351,65 @@ QString KFileItemModel::customIcon(const KFileItem &item)
             pictures.insert(file.completeBaseName().toLower(), file.absoluteFilePath());
         }
     }
+    // OneCommander's "Folder icons pack" and "File icons pack": an installed icon theme for the icons of folders, or of
+    // files; the user's own pictures come first, the pack before the blue folders.
+    const QString pack = CommanderSettings::stringValue(item.isDir() ? QStringLiteral("FolderIconsPack") : QStringLiteral("FileIconsPack")).trimmed();
+    QString packed;
+    if (!pack.isEmpty()) {
+        packed = iconFromPack(pack, item.iconName());
+        if (packed.isEmpty() && item.isDir()) {
+            packed = iconFromPack(pack, QStringLiteral("folder"));
+        }
+    }
+    const QString fallback = packed.isEmpty() ? plainFolder : packed;
     if (pictures.isEmpty() || !item.isLocalFile()) {
-        return QString();
+        return fallback;
     }
     if (item.isDir()) {
-        return pictures.value(item.name().toLower(), pictures.value(QStringLiteral("folder")));
+        return pictures.value(item.name().toLower(), pictures.value(QStringLiteral("folder"), fallback));
     }
-    return pictures.value(QFileInfo(item.name()).suffix().toLower());
+    return pictures.value(QFileInfo(item.name()).suffix().toLower(), fallback);
+}
+
+QString KFileItemModel::iconFromPack(const QString &theme, const QString &iconName)
+{
+    static QHash<QString, QString> found; // "theme/icon" -> path, or empty for none
+    const QString key = theme + QLatin1Char('/') + iconName;
+    const auto known = found.constFind(key);
+    if (known != found.constEnd()) {
+        return known.value();
+    }
+    QString path;
+    QStringList roots = QStandardPaths::locateAll(QStandardPaths::GenericDataLocation, QStringLiteral("icons/") + theme, QStandardPaths::LocateDirectory);
+    roots << QDir::homePath() + QStringLiteral("/.icons/") + theme;
+    for (const QString &root : std::as_const(roots)) {
+        // The sub folders the theme lists, the larger fixed sizes and scalable ones first.
+        const KConfigGroup index(KSharedConfig::openConfig(root + QStringLiteral("/index.theme"), KConfig::SimpleConfig), QStringLiteral("Icon Theme"));
+        QStringList dirs = index.readEntry("Directories", QStringList()) + index.readEntry("ScaledDirectories", QStringList());
+        std::stable_sort(dirs.begin(), dirs.end(), [](const QString &a, const QString &b) {
+            const auto rank = [](const QString &dir) {
+                return dir.contains(QLatin1String("scalable")) ? 0 : (dir.contains(QLatin1String("48")) ? 1 : (dir.contains(QLatin1String("32")) ? 2 : 3));
+            };
+            return rank(a) < rank(b);
+        });
+        for (const QString &dir : std::as_const(dirs)) {
+            for (const char *suffix : {".svg", ".png"}) {
+                const QString candidate = root + QLatin1Char('/') + dir + QLatin1Char('/') + iconName + QLatin1String(suffix);
+                if (QFileInfo::exists(candidate)) {
+                    path = candidate;
+                    break;
+                }
+            }
+            if (!path.isEmpty()) {
+                break;
+            }
+        }
+        if (!path.isEmpty()) {
+            break;
+        }
+    }
+    found.insert(key, path);
+    return path;
 }
 
 KFileItemModel::KFileItemModel(QObject *parent)
@@ -2312,6 +2370,11 @@ void KFileItemModel::emitItemsChangedAndTriggerResorting(const KItemRangeList &i
                 }
             }
 
+            // OneCommander's "After renaming or updating file: Keep file location in the list": the item stays where it
+            // is until the folder is sorted again.
+            if (needsResorting && CommanderSettings::stringValue(QStringLiteral("LiveSort"), QStringLiteral("sort")) == QLatin1String("keep")) {
+                needsResorting = false;
+            }
             if (needsResorting) {
                 scheduleResortAllItems();
                 return;

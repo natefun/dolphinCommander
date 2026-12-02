@@ -154,7 +154,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              i18nc("@option:check", "Show warning dialog when changing extension during rename"),
              true,
              live);
-        flag(general, interaction, QStringLiteral("ShowRenameSuggestions"), i18nc("@option:check", "Show rename suggestions popup"), false, not_yet);
+        flag(general, interaction, QStringLiteral("ShowRenameSuggestions"), i18nc("@option:check", "Show rename suggestions popup"), false, live);
         pick(general,
              interaction,
              QStringLiteral("RenameOnLostFocus"),
@@ -193,7 +193,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
                live,
                i18nc("@info", "Reduces mouse button noise by setting a delay to ignore rapid, unintended clicks."));
         flag(general, interaction, QStringLiteral("UseSmoothScrolling"), i18nc("@option:check", "Smooth scrolling with mouse wheel"), true, live);
-        flag(general, interaction, QStringLiteral("UseHighResScrolling"), i18nc("@option:check", "Use high-resolution touchpad scrolling"), true, not_yet);
+        flag(general, interaction, QStringLiteral("UseHighResScrolling"), i18nc("@option:check", "Use high-resolution touchpad scrolling"), true, live);
         pick(general,
              interaction,
              QStringLiteral("ScrollingBehavior"),
@@ -261,7 +261,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              QStringLiteral("RemoveDuplicatesFromTabsHistory"),
              i18nc("@option:check", "Remove duplicates from tab's path history"),
              true,
-             not_yet);
+             live);
 
         // ---- View ----
         const QString files = i18nc("@title:group", "Files view");
@@ -292,8 +292,8 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              files,
              QStringLiteral("UseSingleNewItemButton"),
              i18nc("@option:check", "Show a single New Item button instead of 3 buttons for New File/Folder/Note"),
-             false,
-             not_yet);
+             true,
+             live);
 
         const QString sorting = i18nc("@title:group", "Sorting");
         pick(view,
@@ -328,7 +328,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              i18nc("@label", "After renaming or updating file:"),
              {{QStringLiteral("sort"), i18nc("@item:inlistbox", "Sort with other files")},
               {QStringLiteral("keep"), i18nc("@item:inlistbox", "Keep file location in the list")}},
-             not_yet);
+             live);
 
         const QString visibility = i18nc("@title:group", "Visibility");
         flag(view,
@@ -370,15 +370,15 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              QStringLiteral("ShowFolderSizeOnNetwork"),
              i18nc("@option:check", "Show Folder size on network folders"),
              false,
-             not_yet,
+             live,
              i18nc("@info", "Off by default as it makes browsing network folders slower."));
         flag(view,
              visibility,
              QStringLiteral("ShowMetadataOnNetwork"),
              i18nc("@option:check", "Show Metadata on network files"),
-             false,
-             not_yet,
-             i18nc("@info", "Off by default as it makes browsing network folders slower."));
+             true,
+             live,
+             i18nc("@info", "Turn it off if browsing network folders is slow."));
         flag(view,
              visibility,
              QStringLiteral("ShowFileAttributes"),
@@ -447,8 +447,8 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              itemProps,
              QStringLiteral("ItemBackgroundColorSource"),
              i18nc("@label", "Item coloring"),
-             {{QStringLiteral("none"), i18nc("@item:inlistbox", "None")}, {QStringLiteral("tag"), i18nc("@item:inlistbox", "Color tag")}},
-             not_yet);
+             {{QStringLiteral("tag"), i18nc("@item:inlistbox", "Color tag")}, {QStringLiteral("none"), i18nc("@item:inlistbox", "None")}},
+             live);
         number(view,
                itemProps,
                QStringLiteral("FileNameMaxLines"),
@@ -471,14 +471,14 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              QStringLiteral("GridViewFileNamePosition"),
              i18nc("@label", "File name position in Grid view"),
              {{QStringLiteral("bottom"), i18nc("@item:inlistbox", "Bottom")}, {QStringLiteral("right"), i18nc("@item:inlistbox", "Right")}},
-             not_yet);
-        number(view, itemProps, QStringLiteral("MetadataLineCount"), i18nc("@label", "Lines of text"), 2, 0, 6, QString(), not_yet);
+             live);
+        number(view, itemProps, QStringLiteral("MetadataLineCount"), i18nc("@label", "Lines of text"), 3, 0, 6, QString(), live);
         text(view,
              itemProps,
              QStringLiteral("MetadataExcerpts"),
              i18nc("@label", "Show text excerpts for these file types"),
-             QStringLiteral("txt,md"),
-             not_yet,
+             QStringLiteral("txt,text,md,ini,xml,json,html,htm,config,conf,cfg,srt,sub,ascii,asc,readme,1st,url"),
+             live,
              i18nc("@info", "Comma separated; no '.'; example: txt,bat,md"));
         flag(view,
              itemProps,
@@ -502,7 +502,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              i18nc("@label", "Folder thumbnail style"),
              {{QStringLiteral("icon"), i18nc("@item:inlistbox", "Folder icon")},
               {QStringLiteral("content"), i18nc("@item:inlistbox", "Pictures from the folder")}},
-             not_yet);
+             live);
         text(view,
              thumbs,
              QStringLiteral("ThumbnailExcludedExtensions"),
@@ -528,8 +528,9 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              win);
 
         const QString icons = i18nc("@title:group", "Icons");
-        text(view, icons, QStringLiteral("FileIconsPack"), i18nc("@label", "File icons pack"), QString(), not_yet);
-        text(view, icons, QStringLiteral("FolderIconsPack"), i18nc("@label", "Folder icons pack"), QString(), not_yet);
+        text(view, icons, QStringLiteral("FileIconsPack"), i18nc("@label", "File icons pack"), QString(), live);
+        text(view, icons, QStringLiteral("FolderIconsPack"), i18nc("@label", "Folder icons pack"), QString(), live);
+        flag(view, icons, QStringLiteral("BlueFolderIcons"), i18nc("@option:check", "Blue folder icons, as OneCommander's"), true, live);
         text(view, icons, QStringLiteral("FolderIconOverride"), i18nc("@label", "Override all folder icons with:"), QString(), live);
         button(view, icons, QStringLiteral("DownloadIconPacks"), i18nc("@action:button", "Download icon packs"), live);
 
@@ -573,7 +574,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
                80,
                1000,
                QStringLiteral(" px"),
-               not_yet);
+               live);
         number(columns,
                widths,
                QStringLiteral("ColumnWidthCurrentColumnsLayout"),
@@ -596,21 +597,27 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
         const QList<Choice> aligns = {{QStringLiteral("left"), i18nc("@item:inlistbox", "Left")},
                                       {QStringLiteral("right"), i18nc("@item:inlistbox", "Right")},
                                       {QStringLiteral("center"), i18nc("@item:inlistbox", "Center")}};
-        pick(columns, alignment, QStringLiteral("ColumnAlignStandardLayout"), i18nc("@label", "Column Pane alignment in Standard Layout"), aligns, not_yet);
-        pick(columns, alignment, QStringLiteral("ColumnAlignColumnsLayout"), i18nc("@label", "Column Pane alignment in Columns Layout"), aligns, not_yet);
+        pick(columns, alignment, QStringLiteral("ColumnAlignStandardLayout"), i18nc("@label", "Column Pane alignment in Standard Layout"), aligns, live);
+        // In the Columns layout OneCommander puts the columns on the right by default.
+        pick(columns,
+             alignment,
+             QStringLiteral("ColumnAlignColumnsLayout"),
+             i18nc("@label", "Column Pane alignment in Columns Layout"),
+             {aligns.at(1), aligns.at(0), aligns.at(2)},
+             live);
         const QString expand = i18nc("@title:group", "Expanding");
         flag(columns,
              expand,
              QStringLiteral("ColumnAutoExpandStandardLayout"),
              i18nc("@option:check", "Expand Column when cursor enters it (Standard layout)"),
              false,
-             not_yet);
+             live);
         flag(columns,
              expand,
              QStringLiteral("ColumnAutoExpandColumnsLayout"),
              i18nc("@option:check", "Expand Column when cursor enters it (Columns layout)"),
              false,
-             not_yet);
+             live);
         number(columns,
                expand,
                QStringLiteral("ColumnAdvancedExpandTriggerWidth"),
@@ -619,7 +626,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
                40,
                600,
                QStringLiteral(" px"),
-               not_yet,
+               live,
                i18nc("@info", "Only columns smaller than this are expanded."));
         number(columns,
                expand,
@@ -629,7 +636,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
                0,
                3000,
                QStringLiteral(" ms"),
-               not_yet,
+               live,
                i18nc("@info", "When the cursor enters a folder column, the program waits for this long."));
         number(columns,
                expand,
@@ -639,14 +646,9 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
                0,
                3000,
                QStringLiteral(" ms"),
-               not_yet,
+               live,
                i18nc("@info", "and then animates expanding the column for this long."));
-        flag(columns,
-             expand,
-             QStringLiteral("CreateNewColumnsWithoutAnimating"),
-             i18nc("@option:check", "Create New Columns without animating"),
-             false,
-             not_yet);
+        flag(columns, expand, QStringLiteral("CreateNewColumnsWithoutAnimating"), i18nc("@option:check", "Create New Columns without animating"), true, live);
 
         // ---- Preview ----
         const QString previewWindow = i18nc("@title:group", "Preview window");
@@ -731,6 +733,14 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              i18nc("@info", "(HEX value in #RRGGBB format)"));
         flag(theme, themeHeader, QStringLiteral("UseSystemAccentColor"), i18nc("@option:check", "Use system accent color"), false, live);
         flag(theme, themeHeader, QStringLiteral("OptUseThinScrollbar"), i18nc("@option:check", "Use thin scrollbar"), false, live);
+        pick(theme,
+             themeHeader,
+             QStringLiteral("ScrollbarStyle"),
+             i18nc("@label", "Scrollbar style"),
+             {{QStringLiteral("flat"), i18nc("@item:inlistbox", "Flat")},
+              {QStringLiteral("thin"), i18nc("@item:inlistbox", "Thin")},
+              {QStringLiteral("system"), i18nc("@item:inlistbox", "With arrows (the desktop's)")}},
+             live);
         const QString ui = i18nc("@title:group", "UI properties");
         text(theme, ui, QStringLiteral("FontFamily"), i18nc("@label", "Font"), QString(), live, i18nc("@info", "Leave empty for the font of the desktop."));
         number(theme,
@@ -760,18 +770,45 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
                0,
                20,
                QStringLiteral(" px"),
-               not_yet,
+               live,
                i18nc("@info", "Make it larger for easier touchscreen access."));
         flag(theme, ui, QStringLiteral("EnableAnimations"), i18nc("@option:check", "Enable Animations"), true, live);
         number(theme, ui, QStringLiteral("AnimationDuration"), i18nc("@label", "Animation duration (ms)"), 200, 0, 1000, QStringLiteral(" ms"), live);
+        button(theme,
+               ui,
+               QStringLiteral("LanguageDialog"),
+               i18nc("@action:button", "Language"),
+               live,
+               i18nc("@info", "The language of the program (the desktop's language window for this program)."));
+        button(theme,
+               ui,
+               QStringLiteral("FileBrowserEditor"),
+               i18nc("@action:button", "Open File Browser window editor (Experimental)"),
+               live,
+               i18nc("@info", "The columns of the files list and their widths, in the File View Designer."));
         pick(theme,
              ui,
              QStringLiteral("FocusedElementStyle"),
              i18nc("@label", "Keyboard-focused element display style"),
-             {{QStringLiteral("default"), i18nc("@item:inlistbox", "Default")}, {QStringLiteral("none"), i18nc("@item:inlistbox", "None")}},
-             not_yet);
-        flag(theme, ui, QStringLiteral("UseAcrylicWindow"), i18nc("@option:check", "Use Acrylic window"), false, win);
-        flag(theme, ui, QStringLiteral("UseMicaWindow"), i18nc("@option:check", "Use Mica window effect"), false, win);
+             {{QStringLiteral("default"), i18nc("@item:inlistbox", "Double line")},
+              {QStringLiteral("single"), i18nc("@item:inlistbox", "Single line")},
+              {QStringLiteral("dotted"), i18nc("@item:inlistbox", "Dotted line")},
+              {QStringLiteral("none"), i18nc("@item:inlistbox", "None")}},
+             live);
+        flag(theme,
+             ui,
+             QStringLiteral("UseAcrylicWindow"),
+             i18nc("@option:check", "Use Acrylic window"),
+             false,
+             live,
+             i18nc("@info", "A see-through window with the desktop's blur behind it (KWin), from the next start."));
+        flag(theme,
+             ui,
+             QStringLiteral("UseMicaWindow"),
+             i18nc("@option:check", "Use Mica window effect"),
+             false,
+             live,
+             i18nc("@info", "On Linux the same as the Acrylic window: see-through with the blur behind it, from the next start."));
         flag(theme, ui, QStringLiteral("UseAcrylicMenu"), i18nc("@option:check", "Use acrylic effect in menu"), false, win);
         flag(theme, ui, QStringLiteral("UseLayoutRounding"), i18nc("@option:check", "Pixel-perfect layout"), false, win);
         pick(theme,
@@ -818,10 +855,10 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              sidebar,
              QStringLiteral("ComputerNameQuestion"),
              i18nc("@label", "Root folder alias"),
-             {{QStringLiteral("machine"), i18nc("@item:inlistbox", "Machine name")}, {QStringLiteral("custom"), i18nc("@item:inlistbox", "Custom alias")}},
+             {{QStringLiteral("custom"), i18nc("@item:inlistbox", "Custom alias")}, {QStringLiteral("machine"), i18nc("@item:inlistbox", "Machine name")}},
              live,
              i18nc("@info", "The name of the first column pane that contains the drives list."));
-        text(window, sidebar, QStringLiteral("ComputerNameCustom"), i18nc("@label", "Custom alias"), QString(), live);
+        text(window, sidebar, QStringLiteral("ComputerNameCustom"), i18nc("@label", "Custom alias"), QStringLiteral("This PC"), live);
         flag(window,
              sidebar,
              QStringLiteral("ShowEjectOnSubstDrives"),
@@ -844,6 +881,28 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              false,
              live,
              i18nc("@info", "Opens the window instantly but uses more memory."));
+        text(window,
+             windowHeader,
+             QStringLiteral("GlobalHotkey"),
+             i18nc("@label", "Global hotkey to open program"),
+             QStringLiteral("Meta+Alt+E"),
+             live,
+             i18nc("@info", "Keys such as Meta+Alt+E. The program must be running for it to work."));
+        pick(window,
+             windowHeader,
+             QStringLiteral("HotkeyAction"),
+             i18nc("@label", "Hotkey action"),
+             {{QStringLiteral("switch"), i18nc("@item:inlistbox", "Switch to the existing window")},
+              {QStringLiteral("create"), i18nc("@item:inlistbox", "Prompt to create another window")}},
+             live);
+        pick(window,
+             windowHeader,
+             QStringLiteral("HotkeyDesktop"),
+             i18nc("@label", "Pressing the above hotkey from any program should:"),
+             {{QStringLiteral("switch"), i18nc("@item:inlistbox", "Switch to a Virtual Desktop where the program is open")},
+              {QStringLiteral("bring"), i18nc("@item:inlistbox", "Bring the program to the current Virtual Desktop")}},
+             live,
+             i18nc("@info", "Bringing it over works on X11; on Wayland the desktop decides."));
         flag(window, windowHeader, QStringLiteral("Autostart"), i18nc("@option:check", "Autostart"), false, live, i18nc("@info", "Run when you log in."));
         flag(window, windowHeader, QStringLiteral("ShowWindowNameInTaskbar"), i18nc("@option:check", "Show window name in Taskbar"), false, win);
         pick(window,
@@ -857,6 +916,61 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
         // ---- Advanced ----
         const QString advancedHeader = i18nc("@title:group", "Advanced");
         button(advanced, advancedHeader, QStringLiteral("ShortcutEditor"), i18nc("@action:button", "Shortcuts Editor"), live);
+        flag(advanced,
+             advancedHeader,
+             QStringLiteral("UseCustomShortcuts"),
+             i18nc("@option:check", "Use custom shortcuts"),
+             true,
+             live,
+             i18nc("@info", "Off, every key is the program's own again (the ones set in the Shortcuts Editor are kept for later). From the next start."));
+        pick(advanced,
+             advancedHeader,
+             QStringLiteral("CopyPathFormat"),
+             i18nc("@label", "Copy path format"),
+             {{QStringLiteral("plain"), QStringLiteral("/path/to/file")},
+              {QStringLiteral("quoted"), QStringLiteral("\"/path/to/file\"")},
+              {QStringLiteral("escaped"), QStringLiteral("/path/to\\ file")},
+              {QStringLiteral("url"), QStringLiteral("file:///path/to/file")}},
+             live);
+        flag(advanced, advancedHeader, QStringLiteral("KeepTabAlias"), i18nc("@option:check", "Keep tab alias on folder change"), true, live);
+        flag(advanced,
+             advancedHeader,
+             QStringLiteral("UseNewPathEdit"),
+             i18nc("@option:check", "Use new Path Edit dropdown"),
+             true,
+             live,
+             i18nc("@info", "The \u2261 at the left of the path opens the menu of the path, its parents and the history; off, it makes the path editable."));
+        flag(advanced,
+             advancedHeader,
+             QStringLiteral("ExperimentalScripts"),
+             i18nc("@option:check", "Experimental Scripts system"),
+             true,
+             live,
+             i18nc("@info", "Scripts get the paths in environment variables too (CurrentPath, SelectedFiles, …), not only as arguments."));
+        pick(advanced,
+             advancedHeader,
+             QStringLiteral("CollapsedFolderNameAlignment"),
+             i18nc("@label", "Folder name alignment"),
+             {{QStringLiteral("top"), i18nc("@item:inlistbox", "Top")}, {QStringLiteral("bottom"), i18nc("@item:inlistbox", "Bottom")}},
+             live,
+             i18nc("@info", "For navigation columns, when the folder column is collapsed."));
+        pick(advanced,
+             advancedHeader,
+             QStringLiteral("DrivePaneTitle"),
+             i18nc("@label", "Drive pane title display"),
+             {{QStringLiteral("mount"), i18nc("@item:inlistbox drive title", "/mnt/disk")},
+              {QStringLiteral("name-mount"), i18nc("@item:inlistbox drive title", "Name (/mnt/disk)")},
+              {QStringLiteral("name"), i18nc("@item:inlistbox drive title", "Name")},
+              {QStringLiteral("mount-name"), i18nc("@item:inlistbox drive title", "/mnt/disk [Name]")}},
+             live);
+        button(advanced, advancedHeader, QStringLiteral("RecentDestinationsClear"), i18nc("@action:button", "Clear recent destinations"), live);
+        flag(advanced,
+             advancedHeader,
+             QStringLiteral("RecentDestinationsFlyout"),
+             i18nc("@option:check", "Open Recent Destinations flyout on file drag"),
+             true,
+             live,
+             i18nc("@info", "While files are dragged, the recent destinations show next to the cursor to drop them onto."));
         text(advanced,
              advancedHeader,
              QStringLiteral("CommandShell"),
@@ -927,13 +1041,19 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
                i18nc("@action:button", "Register as a default file manager"),
                live,
                i18nc("@info", "Makes this program the one that opens folders."));
-        flag(advanced, experimental, QStringLiteral("WinERegister"), i18nc("@option:check", "Register Win+E hotkey"), false, win);
+        flag(advanced,
+             experimental,
+             QStringLiteral("WinERegister"),
+             i18nc("@option:check", "Register Win+E hotkey"),
+             false,
+             live,
+             i18nc("@info", "Meta+E (the Windows key) brings the window back, as Win+E. The desktop may use it for its file manager."));
         flag(advanced,
              experimental,
              QStringLiteral("HotkeyVizor"),
              i18nc("@option:check", "Use global hotkey Ctrl+` to show docked program window"),
              true,
-             not_yet);
+             live);
         flag(advanced, experimental, QStringLiteral("DialogConnector"), i18nc("@option:check", "Dialog connector"), false, win);
 
         // ---- Other ----
@@ -949,8 +1069,8 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              misc,
              QStringLiteral("ExtensionsExecutable"),
              i18nc("@label", "File types (executable)"),
-             QString(),
-             not_yet,
+             QStringLiteral("sh,py"),
+             live,
              i18nc("@info", "File types that will accept a file to be dropped onto."));
         flag(other, misc, QStringLiteral("UpdateToVersionAhead"), i18nc("@option:check", "Update to version ahead (less stable)"), false, win);
         flag(other,

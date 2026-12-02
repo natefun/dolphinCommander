@@ -5,6 +5,10 @@
  */
 
 #include "kitemlistroleeditor.h"
+#include <QApplication>
+#include <QTimer>
+
+#include <QRegularExpression>
 
 #include "commandersettings.h"
 
@@ -221,3 +225,32 @@ void KItemListRoleEditor::emitRoleEditingFinished(EditResultDirection direction)
 }
 
 #include "moc_kitemlistroleeditor.cpp"
+
+QStringList KItemListRoleEditor::renameSuggestions(const QString &name, const QDate &today)
+{
+    const int dot = name.lastIndexOf(QLatin1Char('.'));
+    const bool hasExtension = dot > 0;
+    const QString base = hasExtension ? name.left(dot) : name;
+    const QString extension = hasExtension ? name.mid(dot) : QString();
+    // The words, whatever separates them.
+    const QStringList words = base.split(QRegularExpression(QStringLiteral("[ _\\-]+")), Qt::SkipEmptyParts);
+    QStringList title;
+    for (const QString &word : words) {
+        title << word.left(1).toUpper() + word.mid(1).toLower();
+    }
+    const QStringList bases = {title.join(QLatin1Char(' ')),
+                               base.toLower(),
+                               base.toUpper(),
+                               words.join(QLatin1Char(' ')),
+                               words.join(QLatin1Char('_')),
+                               words.join(QLatin1Char('-')),
+                               today.toString(Qt::ISODate) + QLatin1Char(' ') + base};
+    QStringList suggestions;
+    for (const QString &candidate : bases) {
+        const QString full = candidate + extension;
+        if (!candidate.isEmpty() && full != name && !suggestions.contains(full)) {
+            suggestions << full;
+        }
+    }
+    return suggestions;
+}

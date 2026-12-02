@@ -239,6 +239,17 @@ void DolphinTabPage::disconnectNavigators()
     }
 }
 
+void DolphinTabPage::setNavigatorRowCollapsed(bool collapsed)
+{
+    auto *gridLayout = static_cast<QGridLayout *>(layout());
+    if (!m_navigatorSeparator || gridLayout->indexOf(m_navigatorSeparator.get()) < 0) {
+        return; // The path bars are in the toolbar.
+    }
+    gridLayout->setRowMinimumHeight(0, collapsed ? 0 : m_navigatorRowHeight);
+    gridLayout->setRowMinimumHeight(1, collapsed ? 0 : 1);
+    m_navigatorSeparator->setVisible(!collapsed);
+}
+
 void DolphinTabPage::insertNavigatorsWidget(DolphinNavigatorsWidgetAction *navigatorsWidget)
 {
     QGridLayout *gridLayout = static_cast<QGridLayout *>(layout());
@@ -251,7 +262,8 @@ void DolphinTabPage::insertNavigatorsWidget(DolphinNavigatorsWidgetAction *navig
     } else {
         // We set a row minimum height, so the height does not visibly change whenever
         // navigatorsWidget is inserted which happens every time the current tab is changed.
-        gridLayout->setRowMinimumHeight(0, navigatorsWidget->primaryUrlNavigator()->height());
+        m_navigatorRowHeight = navigatorsWidget->primaryUrlNavigator()->height();
+        gridLayout->setRowMinimumHeight(0, m_navigatorRowHeight);
         gridLayout->setRowMinimumHeight(1, 1);
 
         gridLayout->addWidget(navigatorsWidget->requestWidget(this), 0, 0);

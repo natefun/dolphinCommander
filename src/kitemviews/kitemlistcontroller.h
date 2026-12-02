@@ -15,8 +15,10 @@
 #include "kitemset.h"
 
 #include <QObject>
+
 #include <QPointF>
 #include <QScroller>
+#include <functional>
 
 class QTimer;
 class KItemModelBase;
@@ -85,6 +87,10 @@ public:
      * date and deletes it. This controller then only shows it and handles the input.
      */
     void setSharedModel(KItemModelBase *model);
+
+    /** Called with true right before a drag of items starts and with false when it ended. */
+    static void setDragHook(const std::function<void(bool)> &hook);
+    static std::function<void(bool)> dragHook();
     KItemModelBase *model() const;
 
     void setView(KItemListView *view);
@@ -410,6 +416,7 @@ private:
     KItemModelBase *m_model;
     /** Whether m_model belongs to this controller (see setSharedModel()). */
     bool m_ownsModel = true;
+    static std::function<void(bool)> s_dragHook;
     KItemListView *m_view;
     KItemListSelectionManager *m_selectionManager;
     KItemListKeyboardSearchManager *m_keyboardManager;

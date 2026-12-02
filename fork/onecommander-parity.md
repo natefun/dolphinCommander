@@ -147,8 +147,7 @@ Done from it:
 - A checkbox at the end of each row of the details view, which selects and deselects the row (not in the Miller
   columns); a link icon at the end of the name of a link; the folder's icon on every tab.
 
-Seen but not matched yet: the green dot on the "≡", backslash separators in the path (Linux paths use "/"), blue folder
-icons (the icon theme's), and "Mount folder as new drive letter" (Windows' subst; Add to Places stands in for it).
+Seen in this look and matched since (see "Also matched since" below): the green dot on the "≡", blue folder icons, the column titles in place of the path bar and "This PC". Backslash separators stay Linux's "/".
 
 ## The three layouts (2026-12-02)
 
@@ -165,8 +164,6 @@ Captured from the real program and matched:
 - In the Columns layout a view stays in Miller columns wherever it goes, without storing that in the folders' view
   properties; after it, each view goes back to the mode of its folder.
 
-Not matched: OneCommander's last column in the Columns layout is a list with its columns (extension, age, date);
-ours is the columns view's own list of names.
 
 ## The column pane, behavior (2026-12-02)
 
@@ -181,9 +178,20 @@ Driven in the real program, then the same steps in ours:
 - An empty folder's column says "Empty".
 - The columns that have no room become narrow strips with the folder name written upwards, at the left. Same.
 
-Not matched: while the column pane shows, OneCommander puts the column titles where the path bar is and hides
-the path bar; ours keeps the path bar above the columns. Its first column is "This PC" with the drives and their
-usage bars; ours starts at the root folder.
+Also matched since (2026-12-02, third round):
+
+- While the column pane shows, the column titles are where the path bar was, with the "≡" (and its green dot)
+  in the corner; the path bar comes back while a location is typed. The same in the Columns layout.
+- The first column is "This PC" with the drives and their use; the folders start at the drive that holds them.
+- The Columns layout: a title over every column, "This PC" first, and the last column a list with the
+  extension, the age and the date.
+- OneCommander's green dot on the "≡" and on the Layout button (pure green, five pixels).
+- Blue folder icons (the theme's folder-blue, for folders without an icon of their own; a setting turns it off).
+
+Not matched, on purpose: backslashes between folders and drive letters are Windows' (Linux paths have "/" and
+mount points), and "Mount folder as new drive letter" has no Linux counterpart; "Add to Places" is in its spot.
+In the Columns layout the header of the list (count and buttons) is over the last column, under its title, as in
+OneCommander.
 
 ## OneCommander's own menu captions (read from the strings in its installed program)
 
@@ -202,7 +210,7 @@ Not done (and mostly Windows only): rename suggestions popup, mark recent files,
 
 ## The lower-left row of buttons
 
-One row, as in OneCommander's own window and with its tooltips (from its strings): Program settings, About/Help, Switch between Standard and Columns layouts (click cycles the layouts), Search files starting from currently opened folder, File Automator (the batch rename), Open new or saved window (a menu: Create new window, Saved windows = the workspaces, Center current window). The old Settings text button and the second row of buttons are gone. Not copied: the green dot on the Layout button, and a Scripts button (OneCommander shows it only when asked to; the scripts are in the Tools menu).
+One row, as in OneCommander's own window and with its tooltips (from its strings): Program settings, About/Help, Switch between Standard and Columns layouts (click cycles the layouts), Search files starting from currently opened folder, File Automator (the batch rename), Open new or saved window (a menu: Create new window, Saved windows = the workspaces, Center current window). The old Settings text button and the second row of buttons are gone. Not copied: a Scripts button (OneCommander shows it only when asked to; the scripts are in the Tools menu).
 
 ## The settings window
 
@@ -285,3 +293,53 @@ Each setting is one of three kinds, and the table in `src/settings/commandersett
 - FocusedElementStyle: Keyboard-focused element display style
 - HotkeyVizor: Use global hotkey Ctrl+` to show docked program window
 - ExtensionsExecutable: File types (executable)
+
+## The settings that were "not yet" (2026-12-02)
+
+All 27 settings that the settings window showed as not yet applied now work, with tests:
+- Menus and history: Context Menu Item padding, Remove duplicates from tab's path history.
+- Files view: Show a single New Item button (on, as in OneCommander's own config; off shows New File, Folder
+  and Note), After renaming or updating file (sort, or keep the place), Item coloring (color tag or none),
+  Keyboard-focused element display style, File name position in Grid view (under, or right in rows of tiles),
+  Lines of text and Show text excerpts (in the details pane), Folder thumbnail style (icon, or the pictures of
+  the folder), File and Folder icons pack (an installed icon theme), Show folder size and metadata on network
+  folders (OneCommander's defaults: size off, metadata on).
+- Column pane: Current column width in Standard layout, alignment in both layouts, Expand Column when cursor
+  enters it in both layouts with its trigger width, delay and duration, Create New Columns without animating.
+- Interaction: Show rename suggestions popup (casings, separators, the date in front), Use high-resolution
+  touchpad scrolling (pixel steps of a touchpad), File types (executable) that accept a dropped file (sh,py for
+  Linux, as bat,ps1,py there), Use global hotkey Ctrl+` for the docked window (added to the fork's Meta+Alt+`).
+
+Checked by eye in the real window since: the grid with names on the right (tiles in rows; the first try laid the
+tiles out sideways and was fixed) and the rename suggestions (a click puts one in the name and the rename stays
+open; the first try ended the rename and was fixed). The network settings are not tested against a real network
+mount.
+
+## Windows-only settings with a Linux counterpart (2026-12-02)
+
+- "Use Acrylic window" and "Use Mica window effect": a see-through window with KWin's blur behind it, from the
+  next start (a window cannot turn see-through while it is open). Not looked at: the test display has no
+  compositor; the attribute and the blur request are tested.
+- "Register Win+E hotkey": Meta+E (Meta is the Windows key) brings the window back, as Win+E opens OneCommander.
+  Plasma gives Meta+E to the default file manager, so it can clash; dolphinCommander can be made that manager.
+
+Still without a counterpart: drive letters and "Mount folder as new drive letter", backslashes in paths, QuickLook
+(the built-in preview is there), Explorer preview, OneDrive status icons, TeraCopy, the Open/Save dialog connector,
+the acrylic menus and the registry entries (the "Open in dolphinCommander" service menu stands for those).
+
+## Every tab of OneCommander's settings window (2026-12-02)
+
+OneCommander's settings window was opened in Wine and every tab scrolled through (General, Theme, View, Columns,
+Window, Preview, Other, Advanced). Each setting there is in dolphinCommander's settings window. Added from that
+look: Language (the desktop's language window), Open File Browser window editor (the File View Designer),
+Scrollbar style, the four focus frame styles, Global hotkey to open program, Hotkey action, the Virtual Desktop
+choice, Drive pane title display, Clear recent destinations, Open Recent Destinations flyout on file drag, Use
+custom shortcuts, Copy path format, Keep tab alias on folder change, Use new Path Edit dropdown, Experimental
+Scripts system and Folder name alignment. The first column's name is the "Root folder alias" ("This PC") while the
+sidebar card stays "Drives", as there. Defaults now follow OneCommander's own config: new columns without
+animating, the Columns layout's columns on the right, three lines of text and its list of excerpt types.
+
+Left out, Windows only: Win+1 on the taskbar, Open Recycle Bin in Explorer, the PowerShell alias, classic copy
+dialogs, the file operations handler (TeraCopy), OneDrive and cloud file settings, Reinstall, the external
+updater, rename through Explorer, the task switcher fix and the 3ds Max thumbnails. "Allow system thumbs" and
+"Paste from background menu" make no difference here: thumbnails and pasting always go through the desktop's own.

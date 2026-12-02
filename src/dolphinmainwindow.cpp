@@ -7,11 +7,14 @@
  */
 
 #include "dolphinmainwindow.h"
+
 #include "kitemviews/kfileitemmodel.h"
 #include "kitemviews/kitemlistcontainer.h"
+#include "kitemviews/kitemlistcontroller.h"
 #include "kitemviews/kitemlistview.h"
 #include "kitemviews/kitemlistwidget.h"
 #include "sidessplitter.h"
+#include "views/greendot.h"
 
 #include "admin/workerintegration.h"
 #include "commandersettings.h"
@@ -96,7 +99,9 @@
 #include <KToolBarPopupAction>
 #include <KUrlComboBox>
 #include <KUrlNavigator>
+#include <KWindowEffects>
 #include <KWindowSystem>
+#include <KX11Extras>
 #include <KXMLGUIFactory>
 #include <QDateTime>
 #include <QDir>
@@ -116,10 +121,12 @@
 #include <QColorDialog>
 #include <QComboBox>
 #include <QCryptographicHash>
+#include <QCursor>
 #include <QDesktopServices>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDomDocument>
+#include <QDragEnterEvent>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFontDatabase>
@@ -144,6 +151,7 @@
 #include <QScreen>
 #include <QSharedPointer>
 #include <QShowEvent>
+#include <QSignalBlocker>
 #include <QSpinBox>
 #include <QSplitter>
 #include <QStandardPaths>
@@ -174,6 +182,86 @@ const int MaxNumberOfNavigationentries = 12;
 const int MaxActivateTabShortcuts = 9;
 }
 
+namespace
+{
+/**
+ * OneCommander's Recent Destinations flyout: while files are dragged, the folders they were copied or moved to
+ * lately, next to the cursor, to drop them onto.
+ */
+class RecentDestinationsFlyout : public QListWidget
+{
+public:
+    RecentDestinationsFlyout()
+        : QListWidget(nullptr)
+    {
+        setObjectName(QStringLiteral("recentDestinationsFlyout"));
+        setWindowFlags(Qt::ToolTip | Qt::FramelessWindowHint);
+        setAttribute(Qt::WA_ShowWithoutActivating);
+        setFocusPolicy(Qt::NoFocus);
+        setAcceptDrops(true);
+        viewport()->setAcceptDrops(true);
+        setDropIndicatorShown(true);
+        setStyleSheet(
+            QStringLiteral("QListWidget { background: palette(base); border: 1px solid palette(mid); border-radius: 6px; padding: 4px; }"
+                           "QListWidget::item:hover, QListWidget::item:selected { background: palette(highlight); color: palette(highlighted-text); }"));
+    }
+
+    /** Shows the recent destinations next to @p globalPos; nothing when there are none. */
+    void showAt(const QPoint &globalPos)
+    {
+        clear();
+        for (const QString &folder : JobQueue::recentDestinations()) {
+            auto *item = new QListWidgetItem(QIcon::fromTheme(QStringLiteral("folder")),
+                                             QFileInfo(folder).fileName().isEmpty() ? folder : QFileInfo(folder).fileName(),
+                                             this);
+            item->setToolTip(folder);
+            item->setData(Qt::UserRole, folder);
+        }
+        if (count() == 0) {
+            return;
+        }
+        const int rowHeight = qMax(sizeHintForRow(0), 18);
+        setFixedSize(qMax(200, sizeHintForColumn(0) + 24), rowHeight * qMin(count(), 10) + 12);
+        move(globalPos + QPoint(24, 24));
+        show();
+        raise();
+    }
+
+protected:
+    void dragEnterEvent(QDragEnterEvent *event) override
+    {
+        event->acceptProposedAction();
+    }
+    void dragMoveEvent(QDragMoveEvent *event) override
+    {
+        QListWidgetItem *item = itemAt(event->position().toPoint());
+        setCurrentItem(item);
+        if (item) {
+            event->acceptProposedAction();
+        } else {
+            event->ignore();
+        }
+    }
+    void dropEvent(QDropEvent *event) override
+    {
+        if (QListWidgetItem *item = itemAt(event->position().toPoint())) {
+            const QUrl destination = QUrl::fromLocalFile(item->data(Qt::UserRole).toString());
+            DragAndDropHelper::dropUrls(destination, event, QApplication::activeWindow());
+        }
+        hide();
+    }
+};
+
+RecentDestinationsFlyout *recentDestinationsFlyout()
+{
+    static QPointer<RecentDestinationsFlyout> flyout;
+    if (!flyout) {
+        flyout = new RecentDestinationsFlyout();
+    }
+    return flyout;
+}
+}
+
 DolphinMainWindow::DolphinMainWindow()
     : KXmlGuiWindow(nullptr)
     , m_newFileMenu(nullptr)
@@ -197,6 +285,9 @@ DolphinMainWindow::DolphinMainWindow()
     , m_sessionSaveWatcher(nullptr)
     , m_sessionSaveScheduled(false)
 {
+    if (isGlassWindow()) {
+        setAttribute(Qt::WA_TranslucentBackground);
+    }
     Q_INIT_RESOURCE(dolphin);
 
     new MainWindowAdaptor(this);
@@ -342,6 +433,20 @@ DolphinMainWindow::DolphinMainWindow()
 
     const bool usePhoneUi{KRuntimePlatform::runtimePlatform().contains(QLatin1String("phone"))};
     setupGUI(Save | Create, usePhoneUi ? QStringLiteral("dolphinuiforphones.rc") : QString() /* load the default dolphincommanderui.rc file */);
+    // OneCommander's "Open Recent Destinations flyout on file drag".
+    KItemListController::setDragHook([](bool started) {
+        if (started && CommanderSettings::boolValue(QStringLiteral("RecentDestinationsFlyout"), true)) {
+            recentDestinationsFlyout()->showAt(QCursor::pos());
+        } else if (!started) {
+            recentDestinationsFlyout()->hide();
+        }
+    });
+    // OneCommander's "Use custom shortcuts": off, every action has its own key again; the custom ones stay saved.
+    if (!CommanderSettings::boolValue(QStringLiteral("UseCustomShortcuts"), true)) {
+        for (QAction *action : actionCollection()->actions()) {
+            action->setShortcuts(actionCollection()->defaultShortcuts(action));
+        }
+    }
     stateChanged(QStringLiteral("new_file"));
 
     // A first start has no saved layout: the sidebar gets the width of OneCommander's left column.
@@ -489,6 +594,7 @@ DolphinMainWindow::DolphinMainWindow()
     auto *layoutButton = addMainButton(QStringLiteral("view-split-left-right"),
                                        i18nc("@info:tooltip", "Switch between Standard and Columns layouts"),
                                        QStringLiteral("cycle_layout"));
+    new GreenDot(layoutButton);
     layoutButton->disconnect(this);
     connect(layoutButton, &QToolButton::clicked, this, [this, layoutButton]() {
         if (auto *layoutMenu = qobject_cast<KActionMenu *>(actionCollection()->action(QStringLiteral("commander_layouts")))) {
@@ -1005,9 +1111,26 @@ bool DolphinMainWindow::event(QEvent *event)
     return KXmlGuiWindow::event(event);
 }
 
+bool DolphinMainWindow::isGlassWindow()
+{
+    // OneCommander's "Use Acrylic window" and "Use Mica window effect": on Linux, a see-through window with the
+    // desktop's blur behind it (KWin's blur). Read when the window is made; a window cannot turn see-through later.
+    return CommanderSettings::boolValue(QStringLiteral("UseAcrylicWindow"), false) || CommanderSettings::boolValue(QStringLiteral("UseMicaWindow"), false);
+}
+
 void DolphinMainWindow::showEvent(QShowEvent *event)
 {
     KXmlGuiWindow::showEvent(event);
+
+    if (testAttribute(Qt::WA_TranslucentBackground) && windowHandle()) {
+        KWindowEffects::enableBlurBehind(windowHandle(), true);
+        // The window's own color lets the blur show through; the lists keep their own, opaque, backgrounds.
+        QPalette glass = palette();
+        QColor window = glass.color(QPalette::Window);
+        window.setAlpha(210);
+        glass.setColor(QPalette::Window, window);
+        setPalette(glass);
+    }
 
     if (!event->spontaneous() && m_activeViewContainer) {
         m_activeViewContainer->view()->setFocus();
@@ -1351,8 +1474,27 @@ void DolphinMainWindow::dockToBottomHalf()
 
 void DolphinMainWindow::bringBack()
 {
+    // OneCommander's "Hotkey action": switch to the window, or ask whether to make another one.
+    const bool shownAlready = isVisible() && !isMinimized() && !m_hiddenToTray;
+    if (shownAlready && CommanderSettings::stringValue(QStringLiteral("HotkeyAction"), QStringLiteral("switch")) == QLatin1String("create")) {
+        const auto answer = QMessageBox::question(this,
+                                                  i18nc("@title:window", "Another Window"),
+                                                  i18nc("@info", "The program is open already. Open another window?"),
+                                                  QMessageBox::Yes | QMessageBox::No,
+                                                  QMessageBox::Yes);
+        if (answer == QMessageBox::Yes) {
+            if (QAction *newWindow = actionCollection()->action(KStandardAction::name(KStandardAction::New))) {
+                newWindow->trigger();
+                return;
+            }
+        }
+    }
     m_hiddenToTray = false;
     showNormal();
+    // OneCommander's "Bring OneCommander to the current Virtual Desktop" (X11 can move windows between desktops).
+    if (CommanderSettings::stringValue(QStringLiteral("HotkeyDesktop"), QStringLiteral("switch")) == QLatin1String("bring") && KWindowSystem::isPlatformX11()) {
+        KX11Extras::setOnDesktop(winId(), KX11Extras::currentDesktop());
+    }
     raise();
     QWidget::activateWindow();
 }
@@ -2115,6 +2257,14 @@ void DolphinMainWindow::applyCommanderSetting(const QString &key)
             if (QAction *action = actionCollection()->action(QStringLiteral("make_default_file_manager"))) {
                 action->trigger();
             }
+        } else if (button == QLatin1String("RecentDestinationsClear")) {
+            JobQueue::clearRecentDestinations();
+        } else if (button == QLatin1String("LanguageDialog")) {
+            if (QAction *language = actionCollection()->action(KStandardAction::name(KStandardAction::SwitchApplicationLanguage))) {
+                language->trigger();
+            }
+        } else if (button == QLatin1String("FileBrowserEditor")) {
+            designFileView();
         } else if (button == QLatin1String("DownloadIconPacks")) {
             // The desktop's own page for getting icon themes.
             QProcess::startDetached(QStringLiteral("kcmshell6"), {QStringLiteral("icons")});
@@ -2170,6 +2320,16 @@ void DolphinMainWindow::applyCommanderSetting(const QString &key)
         if (auto *scripts = findChild<QWidget *>(QStringLiteral("scripts_menu"))) {
             scripts->setVisible(on);
         }
+    } else if (key == QLatin1String("WinERegister") || key == QLatin1String("GlobalHotkey")) {
+        if (QAction *bringBack = actionCollection()->action(QStringLiteral("bring_window_back"))) {
+            KGlobalAccel::self()->setShortcut(bringBack, bringBackShortcuts(), KGlobalAccel::NoAutoloading);
+        }
+    } else if (key == QLatin1String("HotkeyVizor")) {
+        if (QAction *dock = actionCollection()->action(QStringLiteral("dock_window"))) {
+            KGlobalAccel::self()->setShortcut(dock, dockWindowShortcuts(), KGlobalAccel::NoAutoloading);
+        }
+    } else if (key == QLatin1String("ContextMenuItemPadding") || key == QLatin1String("ScrollbarStyle")) {
+        applyStyleSheet(KConfigGroup(KSharedConfig::openConfig(), QStringLiteral("Commander")).readEntry("StyleSheet", QString()));
     } else if (key == QLatin1String("Layout")) {
         const auto layout = static_cast<CommanderLayout>(qBound(0, CommanderSettings::intValue(key, 0), 2));
         if (layout != m_commanderLayout) {
@@ -2222,7 +2382,8 @@ void DolphinMainWindow::applyCommanderSetting(const QString &key)
     } else if (key == QLatin1String("AutoThumbsDetails")) {
         setAction(QStringLiteral("auto_thumbs_details"), on);
     } else if (key == QLatin1String("ShowFileExtension") || key == QLatin1String("FileNameMaxLines") || key == QLatin1String("FolderIconOverride")
-               || key == QLatin1String("Padding")) {
+               || key == QLatin1String("BlueFolderIcons") || key == QLatin1String("ItemBackgroundColorSource") || key == QLatin1String("FocusedElementStyle")
+               || key == QLatin1String("FolderThumbnailStyle") || key == QLatin1String("GridViewFileNamePosition") || key == QLatin1String("Padding")) {
         refreshViews();
     } else if (key == QLatin1String("FileNameTrimming")) {
         ContentDisplaySettings::setElidingMode(CommanderSettings::stringValue(key) == QLatin1String("middle") ? ContentDisplaySettings::ElidingMode::Middle
@@ -2849,6 +3010,57 @@ void DolphinMainWindow::followLayoutInAllViews()
     }
 }
 
+QString DolphinMainWindow::formatCopiedPaths(const QStringList &paths)
+{
+    // OneCommander's "Copy path format": as it is, in quotes, with the spaces and the like escaped, or as a URL.
+    const QString format = CommanderSettings::stringValue(QStringLiteral("CopyPathFormat"), QStringLiteral("plain"));
+    QStringList formatted;
+    for (const QString &path : paths) {
+        if (format == QLatin1String("quoted")) {
+            formatted << QLatin1Char('"') + path + QLatin1Char('"');
+        } else if (format == QLatin1String("escaped")) {
+            QString escaped;
+            for (const QChar c : path) {
+                if (QStringLiteral(" '\"\\()[]{}&;$!*?<>|#`~").contains(c)) {
+                    escaped += QLatin1Char('\\');
+                }
+                escaped += c;
+            }
+            formatted << escaped;
+        } else if (format == QLatin1String("url")) {
+            formatted << (path.startsWith(QLatin1Char('/')) ? QUrl::fromLocalFile(path).toString() : path);
+        } else {
+            formatted << path;
+        }
+    }
+    return formatted.join(QLatin1Char('\n'));
+}
+
+QList<QKeySequence> DolphinMainWindow::bringBackShortcuts()
+{
+    // OneCommander's "Global hotkey to open program" (Win+Alt+E there, Meta+Alt+E here), and "Register Win+E hotkey":
+    // the Meta key is Linux's Windows key.
+    QKeySequence chosen = QKeySequence::fromString(CommanderSettings::stringValue(QStringLiteral("GlobalHotkey"), QStringLiteral("Meta+Alt+E")));
+    if (chosen.isEmpty()) {
+        chosen = QKeySequence(Qt::META | Qt::ALT | Qt::Key_E);
+    }
+    QList<QKeySequence> keys = {chosen};
+    if (CommanderSettings::boolValue(QStringLiteral("WinERegister"), false)) {
+        keys << QKeySequence(Qt::META | Qt::Key_E);
+    }
+    return keys;
+}
+
+QList<QKeySequence> DolphinMainWindow::dockWindowShortcuts()
+{
+    // OneCommander's "Use global hotkey Ctrl+` to show docked program window" adds its key to the fork's own.
+    QList<QKeySequence> keys = {QKeySequence(Qt::META | Qt::ALT | Qt::Key_QuoteLeft)};
+    if (CommanderSettings::boolValue(QStringLiteral("HotkeyVizor"), false)) {
+        keys << QKeySequence(Qt::CTRL | Qt::Key_QuoteLeft);
+    }
+    return keys;
+}
+
 void DolphinMainWindow::setCommanderLayout(CommanderLayout layout)
 {
     const bool changed = layout != m_commanderLayout;
@@ -2864,6 +3076,8 @@ void DolphinMainWindow::setCommanderLayout(CommanderLayout layout)
     followLayoutInAllViews();
     QAction *columnsAction = actionCollection()->action(QStringLiteral("columns"));
     if (columnsAction && m_activeViewContainer) {
+        // Only the check mark: its handler would switch the view and store the mode in the folder.
+        const QSignalBlocker blocker(columnsAction);
         columnsAction->setChecked(m_activeViewContainer->view()->viewMode() == DolphinView::ColumnsView);
     }
 
@@ -3456,8 +3670,20 @@ void DolphinMainWindow::applyStyleSheet(const QString &styleSheet)
         "QScrollBar::add-page, QScrollBar::sub-page { background: none; }");
     const QString theme = KConfigGroup(KSharedConfig::openConfig(), QStringLiteral("Commander")).readEntry("ColorTheme", QStringLiteral("dark"));
     const bool ownLook = theme == QLatin1String("dark") || theme == QLatin1String("nord") || theme == QLatin1String("custom");
-    QString sheet = ownLook ? flatLook + QLatin1Char('\n') + styleSheet : styleSheet;
-    if (thin) {
+    // OneCommander's "Scrollbar style": flat (the look's own), thin, or the desktop's with its arrows.
+    const QString scrollbarStyle = CommanderSettings::stringValue(QStringLiteral("ScrollbarStyle"), QStringLiteral("flat"));
+    QString look = flatLook;
+    if (scrollbarStyle == QLatin1String("system")) {
+        static const QRegularExpression scrollbarRule(QStringLiteral("QScrollBar[^{]*\\{[^}]*\\}"));
+        look.remove(scrollbarRule);
+    }
+    QString sheet = ownLook ? look + QLatin1Char('\n') + styleSheet : styleSheet;
+    // OneCommander's "Context Menu Item padding": more room around each entry, for touch screens.
+    const int menuPadding = qBound(0, CommanderSettings::intValue(QStringLiteral("ContextMenuItemPadding"), 0), 20);
+    if (menuPadding > 0) {
+        sheet += QStringLiteral("\nQMenu::item { padding: %1px 22px %1px 26px; }").arg(2 + menuPadding);
+    }
+    if (thin || scrollbarStyle == QLatin1String("thin")) {
         sheet += QLatin1Char('\n') + thinScrollbars;
     }
     qApp->setStyleSheet(sheet);
@@ -3604,6 +3830,17 @@ void DolphinMainWindow::fillScriptsMenu(QMenu *menu)
             environment.insert(QStringLiteral("DOLPHINCOMMANDER_SETTINGS_DIR"), QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation));
             environment.insert(QStringLiteral("OC_SCRIPTS_DIR"), scriptsDir);
             environment.insert(QStringLiteral("OC_SETTINGS_DIR"), QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation));
+            // OneCommander's "Experimental Scripts system": the paths in environment variables too, besides the arguments.
+            if (CommanderSettings::boolValue(QStringLiteral("ExperimentalScripts"), true)) {
+                environment.insert(QStringLiteral("CurrentPath"), m_activeViewContainer->url().toLocalFile());
+                QStringList selected;
+                for (const KFileItem &item : m_activeViewContainer->view()->selectedItems()) {
+                    if (item.isLocalFile()) {
+                        selected << item.localPath();
+                    }
+                }
+                environment.insert(QStringLiteral("SelectedFiles"), selected.join(QLatin1Char('\n')));
+            }
             QProcess process;
             process.setProcessEnvironment(environment);
             process.setWorkingDirectory(m_activeViewContainer->url().toLocalFile());
@@ -4668,7 +4905,7 @@ void DolphinMainWindow::setupActions()
             const QUrl url = m_activeViewContainer->url();
             paths << (url.isLocalFile() ? url.toLocalFile() : url.toDisplayString());
         }
-        QApplication::clipboard()->setText(paths.join(QLatin1Char('\n')));
+        QApplication::clipboard()->setText(formatCopiedPaths(paths));
     });
 
     QAction *newFolderDialog = actionCollection()->addAction(QStringLiteral("new_folder_dialog"));
@@ -5064,7 +5301,7 @@ void DolphinMainWindow::setupActions()
     bringBackAction->setText(i18nc("@action:inmenu", "Bring the Window Back"));
     bringBackAction->setIcon(QIcon::fromTheme(QStringLiteral("window-restore")));
     KGlobalAccel::self()->setDefaultShortcut(bringBackAction, {QKeySequence(Qt::META | Qt::ALT | Qt::Key_E)});
-    KGlobalAccel::self()->setShortcut(bringBackAction, {QKeySequence(Qt::META | Qt::ALT | Qt::Key_E)});
+    KGlobalAccel::self()->setShortcut(bringBackAction, bringBackShortcuts());
     connect(bringBackAction, &QAction::triggered, this, &DolphinMainWindow::bringBack);
 
     QAction *dockAction = actionCollection()->addAction(QStringLiteral("dock_window"));
@@ -5072,7 +5309,7 @@ void DolphinMainWindow::setupActions()
     dockAction->setToolTip(i18nc("@info:tooltip", "From any program: brings the window to the lower half of the screen; once more, it is minimized."));
     dockAction->setIcon(QIcon::fromTheme(QStringLiteral("window-duplicate")));
     KGlobalAccel::self()->setDefaultShortcut(dockAction, {QKeySequence(Qt::META | Qt::ALT | Qt::Key_QuoteLeft)});
-    KGlobalAccel::self()->setShortcut(dockAction, {QKeySequence(Qt::META | Qt::ALT | Qt::Key_QuoteLeft)});
+    KGlobalAccel::self()->setShortcut(dockAction, dockWindowShortcuts());
     connect(dockAction, &QAction::triggered, this, &DolphinMainWindow::dockToBottomHalf);
 
     QAction *autoThumbs = actionCollection()->addAction(QStringLiteral("auto_thumbs_details"));

@@ -1344,15 +1344,16 @@ void KFileItemModelRolesUpdater::startDirectorySizeCounting(const KFileItem &ite
         return;
     }
 
-    // Set any remote files to unknown size (-1).
-    if (!item.isLocalFile()) {
+    // OneCommander's "Show Folder size on network folders": off (as there), a remote or network-mounted folder has an
+    // unknown size (-1); on, its items are counted through KIO, the way a slow folder is.
+    const bool network = !item.isLocalFile() || item.isSlow();
+    if (network && !CommanderSettings::boolValue(QStringLiteral("ShowFolderSizeOnNetwork"), false)) {
         resetSizeData(index, -1);
         return;
-    } else {
-        resetSizeData(index);
     }
+    resetSizeData(index);
 
-    if (ContentDisplaySettings::directorySizeMode() == ContentDisplaySettings::EnumDirectorySizeMode::ContentCount || item.isSlow()) {
+    if (ContentDisplaySettings::directorySizeMode() == ContentDisplaySettings::EnumDirectorySizeMode::ContentCount || network) {
         // fastpath no recursion necessary
         auto data = m_model->data(index);
         if (data.value("size") == -2) {

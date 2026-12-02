@@ -8,6 +8,8 @@
 
 #include "kitemlistwidget.h"
 
+#include "commandersettings.h"
+
 #include "kitemlistview.h"
 #include "private/kitemlistselectiontoggle.h"
 
@@ -25,6 +27,57 @@
 KItemListWidgetInformant::KItemListWidgetInformant() = default;
 
 KItemListWidgetInformant::~KItemListWidgetInformant() = default;
+
+namespace
+{
+/** OneCommander's "Item coloring": whether a color tag tints the row ("tag") or not ("none"). Read once, then on changes. */
+bool colorTagBackgrounds()
+{
+    static bool tinted = []() {
+        QObject::connect(CommanderSettings::notifier(), &CommanderSettings::Notifier::changed, [](const QString &key) {
+            if (key == QLatin1String("ItemBackgroundColorSource")) {
+                tinted = CommanderSettings::stringValue(key, QStringLiteral("tag")) != QLatin1String("none");
+            }
+        });
+        return CommanderSettings::stringValue(QStringLiteral("ItemBackgroundColorSource"), QStringLiteral("tag")) != QLatin1String("none");
+    }();
+    return tinted;
+}
+
+/** OneCommander's "Keyboard-focused element display style": "default" (a double line), "single", "dotted" or "none". */
+QString focusFrameStyle()
+{
+    static QString style = []() {
+        QObject::connect(CommanderSettings::notifier(), &CommanderSettings::Notifier::changed, [](const QString &key) {
+            if (key == QLatin1String("FocusedElementStyle")) {
+                style = CommanderSettings::stringValue(key, QStringLiteral("default"));
+            }
+        });
+        return CommanderSettings::stringValue(QStringLiteral("FocusedElementStyle"), QStringLiteral("default"));
+    }();
+    return style;
+}
+
+bool focusFrames()
+{
+    return focusFrameStyle() != QLatin1String("none");
+}
+}
+
+bool KItemListWidget::colorTagBackgroundsShown()
+{
+    return colorTagBackgrounds();
+}
+
+bool KItemListWidget::focusFramesShown()
+{
+    return focusFrames();
+}
+
+QString KItemListWidget::focusFrameStyleShown()
+{
+    return focusFrameStyle();
+}
 
 KItemListWidget::KItemListWidget(KItemListWidgetInformant *informant, QGraphicsItem *parent)
     : QGraphicsWidget(parent)
@@ -178,7 +231,7 @@ void KItemListWidget::paint(QPainter *painter, const QStyleOptionGraphicsItem *o
                                             QStringLiteral("purple"),
                                             QStringLiteral("gray")};
     const QString tags = m_data.value("tags").toString();
-    if (!tags.isEmpty()) {
+    if (!tags.isEmpty() && colorTagBackgrounds()) {
         for (const QString &color : labelColors) {
             if (tags.split(QLatin1String(", ")).contains(color, Qt::CaseInsensitive)) {
                 QColor tint(color);
@@ -210,12 +263,31 @@ void KItemListWidget::paint(QPainter *painter, const QStyleOptionGraphicsItem *o
     }
 
     const QStyle::State selectedState(m_selected ? QStyle::State_Selected : QStyle::State(0));
-    if ((m_selected || m_current) && m_editedRole.isEmpty()) {
+    if ((m_selected || (m_current && focusFrames())) && m_editedRole.isEmpty()) {
         const QStyle::State activeState(isActiveWindow() && widget->hasFocus() ? QStyle::State_Active : 0);
         // Only pass State_Selected when the item is actually selected, not just when
         // it has keyboard focus (m_current), to avoid styles drawing a persistent
         // selection highlight on focused but unselected items.
         drawItemStyleOption(painter, widget, activeState | selectedState | QStyle::State_Enabled | QStyle::State_Item);
+    }
+    // The frame of the current item in OneCommander's styles: a double line, a single one, or dots.
+    if (m_current && m_editedRole.isEmpty() && focusFrames()) {
+        const QString frameStyle = focusFrameStyle();
+        const QColor color = m_styleOption.palette.color(QPalette::Highlight).lighter(130);
+        QRectF frame = QRectF(QPointF(0, 0), size()).adjusted(0.5, 0.5, -0.5, -0.5);
+        painter->save();
+        painter->setBrush(Qt::NoBrush);
+        if (frameStyle == QLatin1String("dotted")) {
+            painter->setPen(QPen(color, 1, Qt::DotLine));
+            painter->drawRect(frame);
+        } else {
+            painter->setPen(QPen(color, 1));
+            painter->drawRect(frame);
+            if (frameStyle == QLatin1String("default")) {
+                painter->drawRect(frame.adjusted(2, 2, -2, -2));
+            }
+        }
+        painter->restore();
     }
 
     if (m_hoverOpacity > 0.0) {

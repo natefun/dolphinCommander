@@ -291,6 +291,56 @@ void DolphinColumnPane::measureInsertedNames(const KItemRangeList &ranges)
     }
 }
 
+void DolphinColumnPane::setTitleShown(bool shown)
+{
+    if (!shown && !m_title) {
+        return;
+    }
+    // The name of the folder over the column, as in OneCommander's Columns layout; made when first needed.
+    if (!m_title) {
+        m_title = new QLabel(this);
+        m_title->setObjectName(QStringLiteral("columnTitle"));
+        QFont titleFont = m_title->font();
+        titleFont.setPointSizeF(titleFont.pointSizeF() * 1.4);
+        m_title->setFont(titleFont);
+        m_title->setContentsMargins(4, 2, 4, 2);
+        m_title->setMinimumWidth(1);
+        m_title->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+        static_cast<QVBoxLayout *>(layout())->insertWidget(0, m_title);
+    }
+    if (shown) {
+        const QString name = dirUrl().adjusted(QUrl::StripTrailingSlash).fileName();
+        m_title->setText(name.isEmpty() ? i18nc("@title the root folder", "Root") : name);
+        m_title->setToolTip(dirUrl().toDisplayString(QUrl::PreferLocalFile));
+    }
+    m_title->setVisible(shown);
+}
+
+void DolphinColumnPane::setHeaderWidget(QWidget *header)
+{
+    auto *box = static_cast<QVBoxLayout *>(layout());
+    box->insertWidget(m_title ? 1 : 0, header);
+    // The title of the column already names the folder.
+    if (auto *name = header->findChild<QLabel *>(QStringLiteral("headerFolderName"))) {
+        name->setVisible(!m_title || m_title->isHidden());
+    }
+    header->show();
+}
+
+void DolphinColumnPane::setDetailed(bool detailed)
+{
+    if (detailed == m_detailed) {
+        return;
+    }
+    m_detailed = detailed;
+    m_view->setVisibleRoles(detailed ? QList<QByteArray>{"text", "extension", "modificationtime"} : QList<QByteArray>{"text"});
+}
+
+bool DolphinColumnPane::isDetailed() const
+{
+    return m_detailed;
+}
+
 int DolphinColumnPane::calculateOptimalWidth() const
 {
     const KItemListStyleOption &option = m_view->styleOption();
@@ -310,6 +360,12 @@ int DolphinColumnPane::calculateOptimalWidth() const
         maxWidth = option.padding * 6; // matches KStandardItemListWidget::columnPadding()
         maxWidth += option.padding * 2 + option.iconSize;
         maxWidth += m_widestName;
+    }
+    // The extension, the age and the date after the name: what the details list of the program gives them.
+    if (m_detailed) {
+        const QFontMetrics metrics(option.font);
+        maxWidth += metrics.horizontalAdvance(QStringLiteral("[DIR]")) + metrics.horizontalAdvance(QStringLiteral("\u2007\u2007\u2007\u2007  2026-12-02 18:59"))
+            + option.padding * 12 + 4 * option.iconSize;
     }
 
     // The frame and the scrollbar, even while it is hidden, so the width holds when it appears.

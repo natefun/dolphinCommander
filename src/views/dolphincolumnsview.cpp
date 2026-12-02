@@ -6,6 +6,8 @@
  */
 
 #include "dolphincolumnsview.h"
+
+#include "commandersettings.h"
 #include "filepreviewwidget.h"
 
 #include "dolphin_columnsmodesettings.h"
@@ -25,6 +27,7 @@
 #include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QKeyEvent>
+#include <QLabel>
 #include <QMouseEvent>
 #include <QResizeEvent>
 #include <QScopedValueRollback>
@@ -63,6 +66,8 @@ DolphinColumnsView::DolphinColumnsView(const QUrl &url, QWidget *parent, std::op
 
 DolphinColumnsView::~DolphinColumnsView()
 {
+    // The header is the container's, not deleted with the columns.
+    releaseLastColumnHeader();
     // The models of the columns are deleted with them.
     setBaseModel(m_baseModel);
 }
@@ -97,7 +102,16 @@ void DolphinColumnsView::initColumnsUi()
 
     m_scrollArea->setWidget(m_splitter);
     // The preview of a selected file sits on the right of the columns, outside what scrolls.
+    m_hoverPaneTimer = new QTimer(this);
+    m_hoverPaneTimer->setSingleShot(true);
+    connect(m_hoverPaneTimer, &QTimer::timeout, this, [this]() {
+        if (m_pendingHoverPane >= 0 && m_pendingHoverPane < m_columns.size()) {
+            m_hoverPane = m_pendingHoverPane;
+            recalculateColumnWidths(WidthPolicy::Refit);
+        }
+    });
     auto *columnsRow = new QHBoxLayout();
+    m_columnsRow = columnsRow;
     columnsRow->setContentsMargins(0, 0, 0, 0);
     columnsRow->setSpacing(0);
     columnsRow->addWidget(m_scrollArea, 1);
@@ -604,9 +618,105 @@ void DolphinColumnsView::markNextUrlAsPlace(const QUrl &url)
     }
 }
 
+void DolphinColumnsView::setFirstColumn(QWidget *body, const QString &title, const std::function<QUrl(const QUrl &)> &rootOf)
+{
+    delete m_firstColumn;
+    m_firstColumn = nullptr;
+    m_rootOf = rootOf;
+    if (!body) {
+        return;
+    }
+    // A column of its own left of the scrolling columns, with its name over it as the folders have.
+    m_firstColumn = new QWidget(this);
+    m_firstColumn->setObjectName(QStringLiteral("columnsFirstColumn"));
+    auto *layout = new QVBoxLayout(m_firstColumn);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
+    auto *heading = new QLabel(title, m_firstColumn);
+    heading->setObjectName(QStringLiteral("firstColumnTitle"));
+    QFont headingFont = heading->font();
+    headingFont.setPointSizeF(headingFont.pointSizeF() * 1.4);
+    heading->setFont(headingFont);
+    heading->setContentsMargins(4, 2, 4, 2);
+    layout->addWidget(heading);
+    body->setParent(m_firstColumn);
+    layout->addWidget(body, 1);
+    m_firstColumn->setFixedWidth(200);
+    m_columnsRow->insertWidget(0, m_firstColumn);
+    if (m_parentColumnsShown) {
+        showParentColumns();
+    }
+}
+
+void DolphinColumnsView::setLastColumnHeader(QWidget *header, const std::function<void()> &giveBack)
+{
+    if (m_lastColumnHeader && m_lastColumnHeader != header) {
+        releaseLastColumnHeader();
+    }
+    m_lastColumnHeader = header;
+    m_giveHeaderBack = giveBack;
+    placeLastColumnHeader();
+}
+
+void DolphinColumnsView::releaseLastColumnHeader()
+{
+    // Only a header this view still holds: another view may have it by now.
+    if (m_lastColumnHeader && m_giveHeaderBack && isAncestorOf(m_lastColumnHeader)) {
+        m_giveHeaderBack();
+    }
+    m_lastColumnHeader = nullptr;
+    m_giveHeaderBack = nullptr;
+}
+
+void DolphinColumnsView::placeLastColumnHeader()
+{
+    if (!m_lastColumnHeader) {
+        return;
+    }
+    DolphinColumnPane *last = m_columns.isEmpty() ? nullptr : m_columns.constLast();
+    if (!last) {
+        if (m_giveHeaderBack && m_lastColumnHeader->parentWidget() != parentWidget()) {
+            m_giveHeaderBack();
+        }
+        return;
+    }
+    if (m_lastColumnHeader->parentWidget() != last) {
+        last->setHeaderWidget(m_lastColumnHeader);
+    }
+}
+
+void DolphinColumnsView::leaveEvent(QEvent *event)
+{
+    DolphinView::leaveEvent(event);
+    if (m_hoverPaneTimer) {
+        m_hoverPaneTimer->stop();
+    }
+    if (m_hoverPane >= 0) {
+        m_hoverPane = -1;
+        recalculateColumnWidths(WidthPolicy::Refit);
+    }
+}
+
+int DolphinColumnsView::expandedColumn() const
+{
+    return m_hoverPane;
+}
+
+int DolphinColumnsView::alignedRoomBefore(int room)
+{
+    // OneCommander's "Column Pane alignment in Columns Layout": the room the columns leave goes after them (left),
+    // before them (right) or on both sides (center). Only in that layout; the plain Columns view keeps its own way.
+    const QString align =
+        m_parentColumnsShown ? CommanderSettings::stringValue(QStringLiteral("ColumnAlignColumnsLayout"), QStringLiteral("right")) : QStringLiteral("left");
+    const int before = align == QLatin1String("right") ? room : (align == QLatin1String("center") ? room / 2 : 0);
+    m_splitter->setContentsMargins(before, 0, 0, 0);
+    return before;
+}
+
 void DolphinColumnsView::setParentColumnsShown(bool shown)
 {
     m_parentColumnsShown = shown;
+    recalculateColumnWidths();
     if (shown) {
         showParentColumns();
     }
@@ -622,7 +732,9 @@ void DolphinColumnsView::showParentColumns()
         return;
     }
     const QUrl home = QUrl::fromLocalFile(QDir::homePath()).adjusted(QUrl::StripTrailingSlash);
-    const QUrl root = home.isParentOf(first) ? home : QUrl::fromLocalFile(QStringLiteral("/"));
+    // From the drive when there is a first column of drives, as OneCommander's columns go from the drive down.
+    const QUrl drive = m_rootOf ? m_rootOf(first).adjusted(QUrl::StripTrailingSlash) : QUrl();
+    const QUrl root = drive.isValid() && !drive.isEmpty() ? drive : (home.isParentOf(first) ? home : QUrl::fromLocalFile(QStringLiteral("/")));
     if (root.matches(first, QUrl::StripTrailingSlash) || !root.isParentOf(first)) {
         return;
     }
@@ -841,8 +953,15 @@ void DolphinColumnsView::popAfter(int columnIndex)
         connectActivePane(nullptr);
     }
 
+    if (m_hoverPane > columnIndex) {
+        m_hoverPane = -1;
+    }
     while (m_columns.size() > columnIndex + 1) {
         DolphinColumnPane *pane = m_columns.takeLast();
+        // The header of the list is not the column's: it goes back before the column goes.
+        if (m_lastColumnHeader && m_lastColumnHeader->parentWidget() == pane && m_giveHeaderBack) {
+            m_giveHeaderBack();
+        }
         if (pane == m_pendingAutoSelect) {
             m_pendingAutoSelect = nullptr;
         }
@@ -1021,6 +1140,26 @@ DolphinColumnPane *DolphinColumnsView::insertPane(int index, const QUrl &dirUrl)
 
 bool DolphinColumnsView::eventFilter(QObject *watched, QEvent *event)
 {
+    // OneCommander's "Expand Column when cursor enters it (Columns layout)": a narrow column, or one that cuts its
+    // names, widens after the delay while the cursor is on it.
+    if (event->type() == QEvent::Enter && m_parentColumnsShown && CommanderSettings::boolValue(QStringLiteral("ColumnAutoExpandColumnsLayout"), false)) {
+        for (int i = 0; i < m_columns.size(); ++i) {
+            DolphinColumnPane *pane = m_columns.at(i);
+            if (watched != pane->container()->viewport()) {
+                continue;
+            }
+            const int trigger = qBound(40, CommanderSettings::intValue(QStringLiteral("ColumnAdvancedExpandTriggerWidth"), 150), 600);
+            const bool narrow = pane->width() < trigger || pane->width() < pane->calculateOptimalWidth();
+            if (narrow && i != m_hoverPane) {
+                m_pendingHoverPane = i;
+                m_hoverPaneTimer->start(qBound(0, CommanderSettings::intValue(QStringLiteral("ColumnAdvancedDelay"), 300), 3000));
+            } else if (!narrow) {
+                m_hoverPaneTimer->stop();
+            }
+            break;
+        }
+    }
+
     // The scroll bar of a column moves with the column, and shows or hides with its content. A view
     // that is not visible, or is being destroyed with its window, has no scroll bar to show.
     if (isVisible() && (event->type() == QEvent::Show || event->type() == QEvent::Hide || event->type() == QEvent::Move || event->type() == QEvent::Resize)) {
@@ -1171,6 +1310,7 @@ void DolphinColumnsView::layoutToTheRightEdge(QList<int> sizes)
     }
 
     applyColumnSizes(sizes, false);
+    filler -= alignedRoomBefore(filler);
     sizes.append(filler);
     m_splitter->setSizes(sizes);
     const int splitterWidth = leftOf(numColumns) + filler;
@@ -1470,6 +1610,12 @@ void DolphinColumnsView::refitColumnsToContent()
 
 void DolphinColumnsView::recalculateColumnWidths(WidthPolicy policy)
 {
+    // In OneCommander's Columns layout the last column is a details list.
+    for (DolphinColumnPane *pane : std::as_const(m_columns)) {
+        pane->setDetailed(m_parentColumnsShown && pane == m_columns.constLast());
+        pane->setTitleShown(m_parentColumnsShown);
+    }
+    placeLastColumnHeader();
     const QList<int> sizes = columnWidths(policy);
     if (!sizes.isEmpty()) {
         applyColumnSizes(sizes);
@@ -1534,6 +1680,17 @@ QList<int> DolphinColumnsView::columnWidths(WidthPolicy policy) const
         columnWidth = qMin(viewportWidth, columnWidth);
         sizes.append(columnWidth);
         totalWidth += columnWidth;
+    }
+
+    // The column under the cursor gets the width of its names, up to half of the view, and at least the trigger width.
+    if (m_hoverPane >= 0 && m_hoverPane < numColumns && sizes.at(m_hoverPane) > 0) {
+        const int trigger = qBound(40, CommanderSettings::intValue(QStringLiteral("ColumnAdvancedExpandTriggerWidth"), 150), 600);
+        const int wanted = qMin(qMax(m_columns.at(m_hoverPane)->calculateOptimalWidth(), trigger), viewportWidth / 2);
+        if (wanted > sizes.at(m_hoverPane)) {
+            totalWidth += wanted - sizes.at(m_hoverPane);
+            sizes[m_hoverPane] = wanted;
+            fitsItsContent[m_hoverPane] = false;
+        }
     }
 
     if (totalWidth > viewportWidth) {
@@ -1611,6 +1768,7 @@ void DolphinColumnsView::applyColumnSizes(QList<int> columnSizes, bool showActiv
     for (int i = 0; i < numColumns; ++i) {
         m_columns.at(i)->setAppliedWidth(columnSizes.at(i));
     }
+    filler -= alignedRoomBefore(filler);
     columnSizes.append(filler);
     m_splitter->setSizes(columnSizes);
 

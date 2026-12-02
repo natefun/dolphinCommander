@@ -11,6 +11,8 @@
 #include "dolphin_export.h"
 #include "dolphinview.h"
 
+#include <functional>
+
 #include <QPointer>
 
 #include <optional>
@@ -76,6 +78,20 @@ public:
     void showParentColumns();
     /** Keeps the folders above the first column open as columns, after every change of folder too. */
     void setParentColumnsShown(bool shown);
+    /**
+     * A fixed column left of the folders, as OneCommander's "This PC"; @p rootOf names the folder the parent columns
+     * start from (the drive). The view takes @p body.
+     */
+    void setFirstColumn(QWidget *body, const QString &title, const std::function<QUrl(const QUrl &)> &rootOf);
+    /**
+     * As OneCommander's Columns layout: the header of the list (name, count, buttons) over the last column only.
+     * @p giveBack puts it back where it came from, before the column that holds it goes or when the layout ends.
+     */
+    void setLastColumnHeader(QWidget *header, const std::function<void()> &giveBack);
+    /** Gives the header back (see setLastColumnHeader()) and forgets it. */
+    void releaseLastColumnHeader();
+    /** The column widened because the cursor rests on it (Columns layout), or -1. */
+    int expandedColumn() const;
 
 public Q_SLOTS:
     void paste() override;
@@ -84,6 +100,7 @@ protected:
     void applyModeToView() override;
     bool eventFilter(QObject *watched, QEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
+    void leaveEvent(QEvent *event) override;
     void showEvent(QShowEvent *event) override;
 
     KItemListSelectionManager *activeSelectionManager() const override;
@@ -198,6 +215,18 @@ private:
     QList<DolphinColumnPane *> m_columns;
     int m_activeColumn = -1;
     bool m_parentColumnsShown = false;
+    QWidget *m_firstColumn = nullptr;
+    class QHBoxLayout *m_columnsRow = nullptr;
+    std::function<QUrl(const QUrl &)> m_rootOf;
+    QPointer<QWidget> m_lastColumnHeader;
+    std::function<void()> m_giveHeaderBack;
+    /** Puts the header in the last column, or gives it back while there is none. */
+    void placeLastColumnHeader();
+    /** The part of @p room (the width the columns leave) that goes before them, for the alignment of the setting. */
+    int alignedRoomBefore(int room);
+    int m_hoverPane = -1;
+    int m_pendingHoverPane = -1;
+    class QTimer *m_hoverPaneTimer = nullptr;
 
     bool m_columnsInitialized = false;
     bool m_blockNavigation = false;

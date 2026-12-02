@@ -20,6 +20,7 @@
 #include <QPainter>
 #include <QSet>
 #include <QStorageInfo>
+#include <QSysInfo>
 #include <QTimer>
 
 namespace
@@ -51,7 +52,7 @@ DrivesCard::DrivesCard(QWidget *parent)
         }
     });
     connect(CommanderSettings::notifier(), &CommanderSettings::Notifier::changed, this, [this](const QString &key) {
-        if (key == QLatin1String("ComputerNameQuestion") || key == QLatin1String("ComputerNameCustom")) {
+        if (key == QLatin1String("ComputerNameQuestion") || key == QLatin1String("ComputerNameCustom") || key == QLatin1String("DrivePaneTitle")) {
             update();
         }
     });
@@ -59,14 +60,19 @@ DrivesCard::DrivesCard(QWidget *parent)
 
 QString DrivesCard::title() const
 {
-    // OneCommander's "Root folder alias": the name of the first pane, with the drives.
-    if (CommanderSettings::stringValue(QStringLiteral("ComputerNameQuestion")) == QLatin1String("custom")) {
-        const QString alias = CommanderSettings::stringValue(QStringLiteral("ComputerNameCustom")).trimmed();
-        if (!alias.isEmpty()) {
-            return alias;
-        }
-    }
+    // OneCommander's card in the sidebar is "Drives"; the alias names the first column pane.
     return i18nc("@title:group", "Drives");
+}
+
+QString DrivesCard::columnTitle()
+{
+    // OneCommander's "Root folder alias": the name of the first column pane, with the drives. A custom alias ("This PC"
+    // as there), or the name of the machine.
+    if (CommanderSettings::stringValue(QStringLiteral("ComputerNameQuestion"), QStringLiteral("custom")) == QLatin1String("machine")) {
+        return QSysInfo::machineHostName();
+    }
+    const QString alias = CommanderSettings::stringValue(QStringLiteral("ComputerNameCustom"), QStringLiteral("This PC")).trimmed();
+    return alias.isEmpty() ? QSysInfo::machineHostName() : alias;
 }
 
 QString DrivesCard::usageText(qint64 usedBytes, qint64 totalBytes)
@@ -83,7 +89,7 @@ QStringList DrivesCard::names() const
 {
     QStringList list;
     for (const Drive &drive : m_drives) {
-        list << drive.name;
+        list << displayName(drive);
     }
     return list;
 }
@@ -181,9 +187,62 @@ void DrivesCard::showEvent(QShowEvent *event)
     refresh();
 }
 
+QString DrivesCard::displayName(const Drive &drive)
+{
+    // OneCommander's "Drive pane title display": the drive (its letter there, its mount point here), the name with it, or
+    // the name alone. A drive that is not mounted has only its name.
+    const QString format = CommanderSettings::stringValue(QStringLiteral("DrivePaneTitle"), QStringLiteral("mount"));
+    if (drive.path.isEmpty() || format == QLatin1String("name")) {
+        return drive.name;
+    }
+    if (format == QLatin1String("name-mount")) {
+        return QStringLiteral("%1 (%2)").arg(drive.name, drive.path);
+    }
+    if (format == QLatin1String("mount-name")) {
+        return QStringLiteral("%1 [%2]").arg(drive.path, drive.name);
+    }
+    return drive.path;
+}
+
 QRect DrivesCard::lineRect(int index) const
 {
+    if (m_columnStyle) {
+        return QRect(6, 4 + index * LineHeight, width() - 12, LineHeight);
+    }
     return QRect(Margin * 2, Margin + TitleHeight + index * LineHeight, width() - Margin * 4, LineHeight);
+}
+
+void DrivesCard::setColumnStyle(bool column)
+{
+    m_columnStyle = column;
+    setCursor(column ? Qt::ArrowCursor : Qt::PointingHandCursor);
+    updateGeometry();
+    update();
+}
+
+void DrivesCard::setCurrentPath(const QString &path)
+{
+    if (path != m_currentPath) {
+        m_currentPath = path;
+        update();
+    }
+}
+
+QString DrivesCard::mountPointOf(const QString &path) const
+{
+    QString best;
+    const QString cleanPath = QDir::cleanPath(path);
+    for (const Drive &drive : m_drives) {
+        if (drive.path.isEmpty()) {
+            continue;
+        }
+        const QString mount = QDir::cleanPath(drive.path);
+        const bool inside = cleanPath == mount || mount == QLatin1String("/") || cleanPath.startsWith(mount + QLatin1Char('/'));
+        if (inside && mount.size() > best.size()) {
+            best = mount;
+        }
+    }
+    return best;
 }
 
 void DrivesCard::paintEvent(QPaintEvent *)
@@ -196,22 +255,33 @@ void DrivesCard::paintEvent(QPaintEvent *)
     const QColor card = window.lightness() < 128
         ? (colors.color(QPalette::Button).lightness() > window.lightness() + 4 ? colors.color(QPalette::Button) : window.lighter(125))
         : window.darker(104);
-    painter.setPen(Qt::NoPen);
-    painter.setBrush(card);
-    painter.drawRoundedRect(rect().adjusted(Margin / 2, Margin / 2, -Margin / 2, -Margin / 2), 8, 8);
+    if (!m_columnStyle) {
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(card);
+        painter.drawRoundedRect(rect().adjusted(Margin / 2, Margin / 2, -Margin / 2, -Margin / 2), 8, 8);
 
-    QFont titleFont = font();
-    titleFont.setPointSizeF(titleFont.pointSizeF() * 1.25);
-    painter.setFont(titleFont);
-    painter.setPen(colors.color(QPalette::WindowText));
-    painter.drawText(QRect(Margin * 2, Margin, width() - Margin * 4, TitleHeight), Qt::AlignVCenter | Qt::AlignLeft, title());
-    painter.setFont(font());
-    painter.drawText(menuRect(), Qt::AlignCenter, QStringLiteral("\u22EF")); // OneCommander's "…" button
+        QFont titleFont = font();
+        titleFont.setPointSizeF(titleFont.pointSizeF() * 1.25);
+        painter.setFont(titleFont);
+        painter.setPen(colors.color(QPalette::WindowText));
+        painter.drawText(QRect(Margin * 2, Margin, width() - Margin * 4, TitleHeight), Qt::AlignVCenter | Qt::AlignLeft, title());
+        painter.setFont(font());
+        painter.drawText(menuRect(), Qt::AlignCenter, QStringLiteral("\u22EF")); // OneCommander's "…" button
+    }
+    // In the column style the drive of the current folder is framed, as the folder leading on in the other columns.
+    const QString currentMount = m_columnStyle ? mountPointOf(m_currentPath) : QString();
 
     painter.setFont(font());
     for (int i = 0; i < m_drives.size(); ++i) {
         const Drive &drive = m_drives.at(i);
         const QRect fullLine = lineRect(i);
+        if (!currentMount.isEmpty() && QDir::cleanPath(drive.path) == currentMount) {
+            QColor frame = colors.color(QPalette::Highlight);
+            painter.setPen(frame);
+            frame.setAlpha(60);
+            painter.setBrush(frame);
+            painter.drawRoundedRect(QRectF(fullLine).adjusted(-3.5, 0.5, 2.5, -0.5), 3, 3);
+        }
         // The icon of the drive, then its name, as in OneCommander.
         drive.icon.paint(&painter, QRect(fullLine.left(), fullLine.top() + (fullLine.height() - 8 - 16) / 2, 16, 16));
         const QRect line = fullLine.adjusted(22, 0, 0, 0);
@@ -225,7 +295,7 @@ void DrivesCard::paintEvent(QPaintEvent *)
         const int usageWidth = painter.fontMetrics().horizontalAdvance(usage);
         painter.drawText(top, Qt::AlignVCenter | Qt::AlignRight, usage);
         painter.setFont(bold);
-        const QString name = painter.fontMetrics().elidedText(drive.name, Qt::ElideMiddle, qMax(20, top.width() - usageWidth - 8));
+        const QString name = painter.fontMetrics().elidedText(displayName(drive), Qt::ElideMiddle, qMax(20, top.width() - usageWidth - 8));
         painter.drawText(top, Qt::AlignVCenter | Qt::AlignLeft, name);
         painter.setFont(font());
 
@@ -272,7 +342,7 @@ void DrivesCard::contextMenuEvent(QContextMenuEvent *event)
 void DrivesCard::mousePressEvent(QMouseEvent *event)
 {
     if (event->button() == Qt::LeftButton) {
-        if (menuRect().contains(event->position().toPoint())) {
+        if (!m_columnStyle && menuRect().contains(event->position().toPoint())) {
             Q_EMIT menuRequested(mapToGlobal(menuRect().bottomLeft()));
             return;
         }

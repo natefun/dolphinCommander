@@ -613,6 +613,10 @@ void DolphinTabWidget::tabUrlChanged(const QUrl &url)
 {
     const int index = indexOf(qobject_cast<QWidget *>(sender()));
     if (index >= 0) {
+        // OneCommander's "Keep tab alias on folder change": off, a tab's alias goes when its folder changes.
+        if (!CommanderSettings::boolValue(QStringLiteral("KeepTabAlias"), true) && !tabPageAt(index)->customLabel().isEmpty()) {
+            tabPageAt(index)->setCustomLabel(QString());
+        }
         updateTabName(index);
         tabBar()->setTabToolTip(index, url.toDisplayString(QUrl::PreferLocalFile));
         // OneCommander's tabs always show the folder's icon. The tab bars of the two sides are always

@@ -220,12 +220,29 @@ void KItemListSmoothScroller::updateAnimationDuration(bool isSmoothScrollingEnab
     }
 }
 
+bool KItemListSmoothScroller::highResolutionScrolling()
+{
+#ifdef Q_OS_MACOS
+    return true;
+#else
+    static bool on = []() {
+        QObject::connect(CommanderSettings::notifier(), &CommanderSettings::Notifier::changed, [](const QString &key) {
+            if (key == QLatin1String("UseHighResScrolling")) {
+                on = CommanderSettings::boolValue(key, true);
+            }
+        });
+        return CommanderSettings::boolValue(QStringLiteral("UseHighResScrolling"), true);
+    }();
+    return on;
+#endif
+}
+
 void KItemListSmoothScroller::handleWheelEvent(QWheelEvent *event)
 {
     const bool previous = m_smoothScrolling;
 
-#ifdef Q_OS_MACOS
-    if (event->hasPixelDelta()) {
+    // OneCommander's "Use high-resolution touchpad scrolling": a touchpad's pixel steps move the list by exactly that much.
+    if (highResolutionScrolling() && event->hasPixelDelta()) {
         const QPoint pixelDelta = event->pixelDelta();
         const int scrollDelta = qAbs(pixelDelta.x()) > qAbs(pixelDelta.y()) ? pixelDelta.x() : pixelDelta.y();
         const int oldValue = m_scrollBar->value();
@@ -248,7 +265,6 @@ void KItemListSmoothScroller::handleWheelEvent(QWheelEvent *event)
         m_smoothScrolling = previous;
         return;
     }
-#endif
 
     m_smoothScrolling = true;
 

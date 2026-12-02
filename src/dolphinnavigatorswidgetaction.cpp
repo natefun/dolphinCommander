@@ -7,6 +7,10 @@
 
 #include "dolphinnavigatorswidgetaction.h"
 
+#include "commandersettings.h"
+
+#include "views/greendot.h"
+
 #include "trash/dolphintrash.h"
 
 #include <KCoreAddons>
@@ -253,11 +257,12 @@ QWidget *DolphinNavigatorsWidgetAction::createNavigatorWidget(Side side) const
     return navigatorWidget;
 }
 
-QToolButton *DolphinNavigatorsWidgetAction::newPathMenuButton(DolphinUrlNavigator *urlNavigator, QWidget *parent) const
+QToolButton *DolphinNavigatorsWidgetAction::newPathMenuButton(DolphinUrlNavigator *urlNavigator, QWidget *parent)
 {
     // OneCommander's "≡" at the left of the path: the path to edit or copy, the parent folders and the tab's history.
     auto *button = new QToolButton(parent);
     button->setObjectName(QStringLiteral("pathMenuButton"));
+    new GreenDot(button);
     button->setIcon(QIcon::fromTheme(QStringLiteral("application-menu")));
     button->setToolTip(i18nc("@info:tooltip", "Path, parent folders and history"));
     button->setAutoRaise(true);
@@ -267,6 +272,15 @@ QToolButton *DolphinNavigatorsWidgetAction::newPathMenuButton(DolphinUrlNavigato
     button->setMenu(menu);
     connect(menu, &QMenu::aboutToShow, menu, [menu, urlNavigator]() {
         menu->clear();
+        // OneCommander's "Use new Path Edit dropdown": off, the "≡" makes the path editable instead of opening the menu.
+        if (!CommanderSettings::boolValue(QStringLiteral("UseNewPathEdit"), true)) {
+            QTimer::singleShot(0, menu, [menu, urlNavigator]() {
+                menu->close();
+                urlNavigator->setUrlEditable(true);
+                urlNavigator->setFocus();
+            });
+            return;
+        }
         const QUrl current = urlNavigator->locationUrl();
 
         // The path, selected, to type over or copy.
@@ -334,10 +348,12 @@ QToolButton *DolphinNavigatorsWidgetAction::newPathMenuButton(DolphinUrlNavigato
             up = next;
         }
         addHeading(i18nc("@title:menu", "Tab's history"));
+        // OneCommander's "Remove duplicates from tab's path history": a folder is listed once, or each time it was visited.
+        const bool withoutDuplicates = CommanderSettings::boolValue(QStringLiteral("RemoveDuplicatesFromTabsHistory"), true);
         QList<QUrl> seen;
         for (int i = 0; i < urlNavigator->historySize() && seen.size() < 15; ++i) {
             const QUrl url = urlNavigator->locationUrl(i);
-            if (url.isValid() && !url.isEmpty() && !seen.contains(url)) {
+            if (url.isValid() && !url.isEmpty() && (!withoutDuplicates || !seen.contains(url))) {
                 seen << url;
                 addFolder(url);
             }

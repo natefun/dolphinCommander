@@ -39,11 +39,27 @@ void KStandardItemListView::setItemLayout(ItemLayout layout)
     setHighlightEntireRow(itemLayoutHighlightEntireRow(layout));
     setSupportsItemExpanding(itemLayoutSupportsItemExpanding(layout));
     setSupportsGroupCollapsing(itemLayoutSupportsGroupCollapsing(layout));
-    setScrollOrientation(layout == CompactLayout ? Qt::Horizontal : Qt::Vertical);
+    setScrollOrientation(layout == CompactLayout && !m_compactInRows ? Qt::Horizontal : Qt::Vertical);
 
     onItemLayoutChanged(layout, previous);
 
     endTransaction();
+}
+
+void KStandardItemListView::setCompactInRows(bool inRows)
+{
+    if (inRows == m_compactInRows) {
+        return;
+    }
+    m_compactInRows = inRows;
+    if (m_itemLayout == CompactLayout) {
+        setScrollOrientation(inRows ? Qt::Vertical : Qt::Horizontal);
+    }
+}
+
+bool KStandardItemListView::isCompactInRows() const
+{
+    return m_compactInRows;
 }
 
 KStandardItemListView::ItemLayout KStandardItemListView::itemLayout() const

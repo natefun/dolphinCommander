@@ -74,6 +74,12 @@ public:
     /** OneCommander's checkbox at the right end of each row of the details view: a click on it selects or deselects the row. */
     static void setCheckboxesShown(bool shown);
     static bool checkboxesShown();
+    /** OneCommander's "Item coloring": whether a color tag tints the row. */
+    static bool colorTagBackgroundsShown();
+    /** OneCommander's "Keyboard-focused element display style": whether the current item has a frame of its own. */
+    static bool focusFramesShown();
+    /** Which frame: "default" (double line), "single", "dotted" or "none". */
+    static QString focusFrameStyleShown();
     static bool ageStripesShown();
     QVariant value(const QByteArray &key) const;
 

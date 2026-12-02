@@ -4,6 +4,8 @@
 
 #include "itemdetailspane.h"
 
+#include "commandersettings.h"
+
 #include <KActionCollection>
 #include <KFileMetaData/Extractor>
 #include <KFileMetaData/ExtractorCollection>
@@ -16,6 +18,8 @@
 #include <KXmlGuiWindow>
 
 #include <QDateTime>
+#include <QFile>
+#include <QFileInfo>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QIcon>
@@ -218,6 +222,38 @@ QString ItemDetailsPane::summaryText() const
     return m_summary->text();
 }
 
+QString ItemDetailsPane::textExcerpt(const QString &path, int lines)
+{
+    const QStringList types =
+        CommanderSettings::stringValue(QStringLiteral("MetadataExcerpts"),
+                                       QStringLiteral("txt,text,md,ini,xml,json,html,htm,config,conf,cfg,srt,sub,ascii,asc,readme,1st,url"))
+            .split(QLatin1Char(','), Qt::SkipEmptyParts);
+    const QString suffix = QFileInfo(path).suffix().toLower();
+    bool listed = false;
+    for (const QString &type : types) {
+        listed = listed || type.trimmed().toLower() == suffix;
+    }
+    if (!listed || lines <= 0) {
+        return QString();
+    }
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) {
+        return QString();
+    }
+    // The first lines with something in them, from the first few kilobytes.
+    const QStringList all = QString::fromUtf8(file.read(4096)).split(QLatin1Char('\n'));
+    QStringList shown;
+    for (const QString &line : all) {
+        if (!line.trimmed().isEmpty()) {
+            shown << line.trimmed();
+        }
+        if (shown.size() == lines) {
+            break;
+        }
+    }
+    return shown.join(QLatin1Char('\n'));
+}
+
 QString ItemDetailsPane::metadataText() const
 {
     return m_metadata->text();
@@ -278,8 +314,23 @@ void ItemDetailsPane::setContents(const KFileItem &folder, int itemCount, const 
     }
 
     // A file gets its thumbnail; until it comes, and for everything without one, the icon of its kind.
-    m_metadata->setText(item.isFile() && item.isLocalFile() ? metadataSummary(item.localPath()).join(QString::fromUtf8(" · ")) : QString());
-    m_metadata->setToolTip(m_metadata->text());
+    // OneCommander's "Lines of text" (0 hides the line) and "Show text excerpts for these file types": the start of a
+    // text file of those types, or what the file says about itself.
+    const int lines = qBound(0, CommanderSettings::intValue(QStringLiteral("MetadataLineCount"), 3), 6);
+    QString metadata;
+    // OneCommander's "Show Metadata on network files" (on by default): off, a file on a network mount says nothing more.
+    const bool onNetwork = item.isSlow();
+    if (item.isFile() && item.isLocalFile() && lines > 0 && (!onNetwork || CommanderSettings::boolValue(QStringLiteral("ShowMetadataOnNetwork"), true))) {
+        metadata = textExcerpt(item.localPath(), lines);
+        if (metadata.isEmpty()) {
+            metadata = metadataSummary(item.localPath()).join(QString::fromUtf8(" · "));
+        }
+    }
+    m_metadata->setVisible(lines > 0);
+    m_metadata->setWordWrap(lines > 1);
+    m_metadata->setMaximumHeight(lines > 0 ? m_metadata->fontMetrics().lineSpacing() * lines + 2 : 0);
+    m_metadata->setText(metadata);
+    m_metadata->setToolTip(metadata);
     m_picture->setPixmap(QIcon::fromTheme(item.iconName()).pixmap(QSize(PictureSize / 2, PictureSize / 2), devicePixelRatioF()));
     if (item.isFile() && !selection.isEmpty()) {
         auto *job = new KIO::PreviewJob(KFileItemList{item}, QSize(PictureSize, PictureSize) * devicePixelRatioF());

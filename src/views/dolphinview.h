@@ -204,6 +204,9 @@ public:
      */
     void selectAndShowUrl(const QUrl &url);
 
+    /** Reads the folder again, as reload(), and keeps a selection that still waits for its items. */
+    void reloadKeepingPendingSelection();
+
     /// Gives the selection to the part of the view that shows url(), where marked and created items are selected.
     virtual void activateUrlFolder();
 

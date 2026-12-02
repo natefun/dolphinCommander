@@ -53,6 +53,8 @@ public:
      * An absolute path to the picture, empty if there is none.
      */
     static QString customIcon(const KFileItem &item);
+    /** The path of the icon @p iconName in the installed icon theme @p theme (an icon pack), or empty. */
+    static QString iconFromPack(const QString &theme, const QString &iconName);
 
     explicit KFileItemModel(QObject *parent = nullptr);
     ~KFileItemModel() override;

@@ -20,6 +20,7 @@
 #include "dolphintabwidget.h"
 #include "dolphinviewcontainer.h"
 #include "jobqueue.h"
+#include "kitemviews/kfileitemlistview.h"
 #include "kitemviews/kfileitemlistwidget.h"
 #include "kitemviews/kfileitemmodel.h"
 #include "kitemviews/kitemlistcontainer.h"
@@ -29,6 +30,7 @@
 #include "kitemviews/kitemlistwidget.h"
 #include "kitemviews/private/kfileitemmodelfilter.h"
 #include "kitemviews/private/kitemlistroleeditor.h"
+#include "kitemviews/private/kitemlistsmoothscroller.h"
 #include "panels/favorites/favoritespanel.h"
 #include "panels/places/drivescard.h"
 #include "panels/places/foldercard.h"
@@ -89,6 +91,7 @@
 #include <QSpinBox>
 #include <QSplitterHandle>
 #include <QStandardPaths>
+#include <QSysInfo>
 #include <QSystemTrayIcon>
 #include <QTableWidget>
 #include <QTemporaryDir>
@@ -137,6 +140,13 @@ private Q_SLOTS:
     void testDetailsIsTheDefaultViewMode();
     void testTheHeaderSwitchesToColumnsAndBack();
     void testTheMillerColumnsWorkAsOneCommanders();
+    void testTheColumnTitlesTakeThePlaceOfThePathBar();
+    void testMenuPaddingLiveSortAndHistorySettings();
+    void testTheColumnPaneExpandsAndAligns();
+    void testTheColumnsLayoutExpandsAndAligns();
+    void testItemColoringFocusAndFolderThumbnails();
+    void testTheLastOfOneCommandersSettings();
+    void testTheSettingsFoundInOneCommandersWindow();
     void testTheMillerColumnsFollowASwappedView();
     void testTypingFiltersAndEscapeClosesTheFilter_data();
     void testTypingFiltersAndEscapeClosesTheFilter();
@@ -380,7 +390,7 @@ void DolphinCommanderFeaturesTest::testTheSettingsWindowHasOneCommandersTabsAndS
     QCOMPARE(CommanderSettings::boolValue(QStringLiteral("UseDoubleClickToOpenParent"), true), !before);
     QCOMPARE(spy.count(), 1);
     // Settings for Windows are shown and cannot be changed.
-    QVERIFY(!dialog.findChild<QWidget *>(QStringLiteral("setting-UseMicaWindow"))->isEnabled());
+    QVERIFY(!dialog.findChild<QWidget *>(QStringLiteral("setting-DialogConnector"))->isEnabled());
     // "Restore to default" puts it back.
     dialog.findChild<QPushButton *>(QStringLiteral("setting-RestoreDefault"))->click();
     QVERIFY(box->isChecked());
@@ -488,11 +498,15 @@ void DolphinCommanderFeaturesTest::testSettingsChangeWhatTheProgramDoes()
     CommanderSettings::remove(QStringLiteral("ShowFileExtension"));
 
     // The Drives card can carry an alias, and the header's view buttons can be hidden.
+    // The Drives card is "Drives", as OneCommander's; the "Root folder alias" names the first column pane: "This PC",
+    // another alias, or the name of the machine.
     DrivesCard titled;
     QCOMPARE(titled.title(), QStringLiteral("Drives"));
-    CommanderSettings::setValue(QStringLiteral("ComputerNameQuestion"), QStringLiteral("custom"));
+    QCOMPARE(DrivesCard::columnTitle(), QStringLiteral("This PC"));
     CommanderSettings::setValue(QStringLiteral("ComputerNameCustom"), QStringLiteral("My computer"));
-    QCOMPARE(titled.title(), QStringLiteral("My computer"));
+    QCOMPARE(DrivesCard::columnTitle(), QStringLiteral("My computer"));
+    CommanderSettings::setValue(QStringLiteral("ComputerNameQuestion"), QStringLiteral("machine"));
+    QCOMPARE(DrivesCard::columnTitle(), QSysInfo::machineHostName());
     CommanderSettings::remove(QStringLiteral("ComputerNameQuestion"));
     CommanderSettings::remove(QStringLiteral("ComputerNameCustom"));
     QCOMPARE(titled.title(), QStringLiteral("Drives"));
@@ -518,6 +532,16 @@ void DolphinCommanderFeaturesTest::testSettingsChangeWhatTheProgramDoes()
     QVERIFY(KFileItemModel::customIcon(fileItem) != QStringLiteral("folder-red"));
     CommanderSettings::remove(QStringLiteral("FolderIconOverride"));
     QVERIFY(KFileItemModel::customIcon(folderItem) != QStringLiteral("folder-red"));
+
+    // OneCommander's folders are blue: a plain folder gets the blue folder icon of the theme, a file does not.
+    KFileItem plainFolder(QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/subdir")), QStringLiteral("inode/directory"), S_IFDIR);
+    plainFolder.determineMimeType();
+    QVERIFY(plainFolder.iconName() == QStringLiteral("folder") || plainFolder.iconName() == QStringLiteral("inode-directory"));
+    QCOMPARE(KFileItemModel::customIcon(plainFolder), QStringLiteral("folder-blue"));
+    QVERIFY(KFileItemModel::customIcon(fileItem) != QStringLiteral("folder-blue"));
+    CommanderSettings::setValue(QStringLiteral("BlueFolderIcons"), false);
+    QVERIFY(KFileItemModel::customIcon(plainFolder).isEmpty());
+    CommanderSettings::remove(QStringLiteral("BlueFolderIcons"));
 
     // "Check and notify when there is text on clipboard".
     CommanderSettings::setValue(QStringLiteral("ClipboardCheckText"), true);
@@ -858,6 +882,9 @@ void DolphinCommanderFeaturesTest::testTheMillerColumnsWorkAsOneCommanders()
 {
     m_testDir->createDir("empty");
     m_testDir->createFile("subdir/second.txt");
+    // Made after the folder was read: read it again, so the listings that share its cache have them.
+    m_container->view()->reload();
+    QTRY_COMPARE(m_container->view()->itemsCount(), 4);
     m_container->setMillerColumnsShown(true);
     auto *strip = m_container->findChild<ColumnsStrip *>();
     QVERIFY(strip && strip->isVisibleTo(m_container));
@@ -884,12 +911,21 @@ void DolphinCommanderFeaturesTest::testTheMillerColumnsWorkAsOneCommanders()
         return nullptr;
     };
     const auto pick = [](KItemListController *controller, const QUrl &url) {
+        if (!controller) {
+            return false;
+        }
         const int index = static_cast<KFileItemModel *>(controller->model())->index(url);
         if (index >= 0) {
             Q_EMIT controller->itemActivated(index);
         }
         return index >= 0;
     };
+
+    // The first column is OneCommander's "This PC", with the drives.
+    QTRY_VERIFY([strip]() {
+        auto *drives = strip->findChild<DrivesCard *>(QStringLiteral("stripDrives"));
+        return drives && !drives->mountPoints().isEmpty();
+    }());
 
     // As OneCommander's column pane, the last column is the shown folder itself, listed with the list's own model.
     QTRY_VERIFY(std::any_of(columnControllers().cbegin(), columnControllers().cend(), [viewModel](KItemListController *controller) {
@@ -903,19 +939,6 @@ void DolphinCommanderFeaturesTest::testTheMillerColumnsWorkAsOneCommanders()
     QTRY_COMPARE(view->url().adjusted(QUrl::StripTrailingSlash), subdir);
     QTRY_VERIFY(columnOf(subdir));
 
-    // A file clicked in the last column is selected in the list and not opened; the folder stays.
-    const QUrl second = QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/subdir/second.txt"));
-    QTRY_VERIFY(pick(columnOf(subdir), second));
-    QTRY_COMPARE(view->selectedItems().count(), 1);
-    QCOMPARE(view->selectedItems().constFirst().url(), second);
-    QCOMPARE(view->url().adjusted(QUrl::StripTrailingSlash), subdir);
-
-    // A file clicked in an earlier column: the list goes to its folder and selects it.
-    const QUrl file1 = QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/file1.txt"));
-    QTRY_VERIFY(pick(columnOf(m_testDir->url()), file1));
-    QTRY_COMPARE(view->url().adjusted(QUrl::StripTrailingSlash), m_testDir->url().adjusted(QUrl::StripTrailingSlash));
-    QTRY_VERIFY(view->selectedItems().count() == 1 && view->selectedItems().constFirst().url() == file1);
-
     // The column of a folder with nothing in it says so.
     const QUrl empty = QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/empty"));
     QTRY_VERIFY(pick(columnOf(m_testDir->url()), empty));
@@ -928,6 +951,577 @@ void DolphinCommanderFeaturesTest::testTheMillerColumnsWorkAsOneCommanders()
         }
         return false;
     }());
+    QTRY_VERIFY(pick(columnOf(m_testDir->url()), subdir));
+    QTRY_COMPARE(view->url().adjusted(QUrl::StripTrailingSlash), subdir);
+
+    // A file clicked in the last column is selected in the list and not opened; the folder stays.
+    const QUrl second = QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/subdir/second.txt"));
+    QTRY_VERIFY(pick(columnOf(subdir), second));
+    QTRY_COMPARE(view->selectedItems().count(), 1);
+    QCOMPARE(view->selectedItems().constFirst().url(), second);
+    QCOMPARE(view->url().adjusted(QUrl::StripTrailingSlash), subdir);
+
+    // A file clicked in an earlier column: the list goes to its folder and selects it.
+    const QUrl file1 = QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/file1.txt"));
+    QTRY_VERIFY(pick(columnOf(m_testDir->url()), file1));
+    QTRY_COMPARE(view->url().adjusted(QUrl::StripTrailingSlash), m_testDir->url().adjusted(QUrl::StripTrailingSlash));
+    QTRY_VERIFY(view->selectedItems().count() == 1 && view->selectedItems().constFirst().url() == file1);
+}
+
+void DolphinCommanderFeaturesTest::testTheColumnTitlesTakeThePlaceOfThePathBar()
+{
+    QTimer closer;
+    closer.setInterval(200);
+    connect(&closer, &QTimer::timeout, this, [&]() {
+        if (QWidget *modal = QApplication::activeModalWidget()) {
+            modal->close();
+        }
+    });
+    closer.start();
+    DolphinMainWindow window;
+    closer.stop();
+    window.resize(1300, 900);
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    window.openDirectories({m_testDir->url()}, false);
+    QTRY_VERIFY(window.activeViewContainer());
+    DolphinViewContainer *container = window.activeViewContainer();
+    QTRY_VERIFY(container->urlNavigator());
+    QWidget *pathRow = container->urlNavigator()->parentWidget();
+
+    // While the column pane shows, OneCommander has the titles of the columns where the path bar was, with its "≡".
+    container->setMillerColumnsShown(true);
+    QTRY_VERIFY(!pathRow->isVisible());
+    auto *corner = container->findChild<QToolButton *>(QStringLiteral("stripPathMenuButton"));
+    QVERIFY(corner && corner->isVisible() && corner->menu());
+    QCOMPARE(corner->mapTo(container, QPoint(0, 0)), container->findChild<ColumnsStrip *>()->pos());
+
+    // Typing a location brings the path bar back for the time it takes.
+    container->urlNavigator()->setUrlEditable(true);
+    QTRY_VERIFY(pathRow->isVisible());
+    container->urlNavigator()->setUrlEditable(false);
+    QTRY_VERIFY(!pathRow->isVisible());
+
+    // Without the column pane, the path bar.
+    container->setMillerColumnsShown(false);
+    QTRY_VERIFY(pathRow->isVisible());
+    QVERIFY(!corner->isVisible());
+}
+
+void DolphinCommanderFeaturesTest::testMenuPaddingLiveSortAndHistorySettings()
+{
+    const auto cleanUp = qScopeGuard([]() {
+        CommanderSettings::remove(QStringLiteral("ContextMenuItemPadding"));
+        CommanderSettings::remove(QStringLiteral("LiveSort"));
+        CommanderSettings::remove(QStringLiteral("RemoveDuplicatesFromTabsHistory"));
+    });
+    QTimer closer;
+    closer.setInterval(200);
+    connect(&closer, &QTimer::timeout, this, [&]() {
+        if (QWidget *modal = QApplication::activeModalWidget()) {
+            modal->close();
+        }
+    });
+    closer.start();
+    DolphinMainWindow window;
+    closer.stop();
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+
+    // "Context Menu Item padding" puts room around the entries of every menu.
+    CommanderSettings::setValue(QStringLiteral("ContextMenuItemPadding"), 10);
+    QTRY_VERIFY(qApp->styleSheet().contains(QStringLiteral("QMenu::item { padding: 12px")));
+    CommanderSettings::setValue(QStringLiteral("ContextMenuItemPadding"), 0);
+    QTRY_VERIFY(!qApp->styleSheet().contains(QStringLiteral("QMenu::item { padding: 12px")));
+
+    // "Remove duplicates from tab's path history": a folder visited twice is in the "≡" menu once, or twice.
+    window.openDirectories({m_testDir->url()}, false);
+    QTRY_VERIFY(window.activeViewContainer());
+    DolphinViewContainer *container = window.activeViewContainer();
+    const QUrl subdir = QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/subdir"));
+    for (const QUrl &url : {subdir, m_testDir->url(), subdir, m_testDir->url()}) {
+        container->setUrl(url);
+        QTRY_COMPARE(container->url().adjusted(QUrl::StripTrailingSlash), url.adjusted(QUrl::StripTrailingSlash));
+    }
+    auto *pathMenu = container->urlNavigator()->parentWidget()->findChild<QToolButton *>(QStringLiteral("pathMenuButton"));
+    QVERIFY(pathMenu && pathMenu->menu());
+    const auto historyEntries = [pathMenu, &subdir]() {
+        Q_EMIT pathMenu->menu()->aboutToShow();
+        int count = 0;
+        for (QAction *action : pathMenu->menu()->actions()) {
+            count += action->toolTip() == subdir.toLocalFile() ? 1 : 0;
+        }
+        return count;
+    };
+    QCOMPARE(historyEntries(), 1);
+    CommanderSettings::setValue(QStringLiteral("RemoveDuplicatesFromTabsHistory"), false);
+    QCOMPARE(historyEntries(), 2);
+
+    // "After renaming or updating file: Keep file location in the list": a file that grows stays where it is in a
+    // list sorted by size, instead of going down to its new place.
+    TestDir dir;
+    dir.createFile("a.bin", QByteArray(1, 'x'));
+    dir.createFile("b.bin", QByteArray(2, 'x'));
+    dir.createFile("c.bin", QByteArray(3, 'x'));
+    container->setUrl(dir.url());
+    QTRY_COMPARE(container->view()->itemsCount(), 3);
+    container->view()->setSortRole("size");
+    container->view()->setSortOrder(Qt::AscendingOrder);
+    auto *model = static_cast<KFileItemModel *>(container->view()->findChild<KItemListContainer *>()->controller()->model());
+    const QUrl a = QUrl::fromLocalFile(dir.path() + QStringLiteral("/a.bin"));
+    QTRY_COMPARE(model->index(a), 0);
+    const auto grow = [](const QUrl &url, int bytes) {
+        QFile file(url.toLocalFile());
+        QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Append));
+        file.write(QByteArray(bytes, 'x'));
+    };
+    CommanderSettings::setValue(QStringLiteral("LiveSort"), QStringLiteral("keep"));
+    grow(a, 100);
+    QTRY_COMPARE_WITH_TIMEOUT(model->data(model->index(a)).value("size").toULongLong(), qulonglong(101), 8000);
+    QTest::qWait(300); // UNAVOIDABLE: a resort would come with a timer of 100 ms after the change; nothing signals that none comes
+    QCOMPARE(model->index(a), 0);
+    // Sorting again (here by setting it to sort) puts it in its place.
+    CommanderSettings::setValue(QStringLiteral("LiveSort"), QStringLiteral("sort"));
+    grow(a, 10);
+    QTRY_COMPARE_WITH_TIMEOUT(model->index(a), 2, 8000);
+}
+
+void DolphinCommanderFeaturesTest::testTheColumnPaneExpandsAndAligns()
+{
+    const auto cleanUp = qScopeGuard([]() {
+        for (const char *key : {"ColumnAutoExpandStandardLayout",
+                                "ColumnAdvancedDelay",
+                                "ColumnAdvancedDuration",
+                                "ColumnAlignStandardLayout",
+                                "CreateNewColumnsWithoutAnimating",
+                                "ColumnAdvancedExpandTriggerWidth"}) {
+            CommanderSettings::remove(QString::fromLatin1(key));
+        }
+    });
+    m_testDir->createDir("subdir/deeper/deepest");
+    ColumnsStrip strip;
+    strip.resize(520, 300);
+    strip.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&strip));
+    const QUrl deepest = QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/subdir/deeper/deepest"));
+    strip.setUrl(deepest);
+    QTRY_VERIFY(strip.count() >= 3);
+
+    // The columns that have no room are folded into narrow labels at the left.
+    const auto foldedLabels = [&strip]() {
+        QList<QWidget *> labels;
+        for (QWidget *child : strip.findChildren<QWidget *>(Qt::FindDirectChildrenOnly)) {
+            if (child->isVisible() && child->width() == 14) {
+                labels << child;
+            }
+        }
+        return labels;
+    };
+    QTRY_VERIFY(!foldedLabels().isEmpty());
+
+    // "Expand Column when cursor enters it": off, nothing happens.
+    QWidget *label = foldedLabels().constFirst();
+    QEnterEvent enter(QPointF(5, 5), QPointF(5, 5), QPointF(5, 5));
+    QCoreApplication::sendEvent(label, &enter);
+    QTest::qWait(100); // UNAVOIDABLE: checks that nothing happens after a delay of 0
+    QCOMPARE(strip.expandedColumn(), -1);
+
+    // On, the folded column opens after the delay, with at least the trigger width, and folds again when the cursor leaves.
+    CommanderSettings::setValue(QStringLiteral("ColumnAutoExpandStandardLayout"), true);
+    CommanderSettings::setValue(QStringLiteral("ColumnAdvancedDelay"), 0);
+    CommanderSettings::setValue(QStringLiteral("ColumnAdvancedDuration"), 0);
+    CommanderSettings::setValue(QStringLiteral("ColumnAdvancedExpandTriggerWidth"), 120);
+    const int labelsBefore = int(foldedLabels().size());
+    QCoreApplication::sendEvent(label, &enter);
+    QTRY_VERIFY(strip.expandedColumn() >= 0);
+    QTRY_COMPARE(int(foldedLabels().size()), labelsBefore - 1);
+    QEvent leave(QEvent::Leave);
+    QCoreApplication::sendEvent(&strip, &leave);
+    QTRY_COMPARE(strip.expandedColumn(), -1);
+    QTRY_COMPARE(int(foldedLabels().size()), labelsBefore);
+
+    // "Column Pane alignment in Standard Layout": the room the columns leave goes before them, or around them.
+    strip.resize(2400, 300);
+    strip.setUrl(QUrl::fromLocalFile(m_testDir->path()));
+    QTRY_COMPARE(strip.contentsMargins().left(), 0);
+    CommanderSettings::setValue(QStringLiteral("ColumnAlignStandardLayout"), QStringLiteral("right"));
+    strip.resize(2401, 300);
+    QTRY_VERIFY(strip.contentsMargins().left() > 300);
+    const int rightMargin = strip.contentsMargins().left();
+    CommanderSettings::setValue(QStringLiteral("ColumnAlignStandardLayout"), QStringLiteral("center"));
+    strip.resize(2400, 300);
+    QTRY_VERIFY(qAbs(strip.contentsMargins().left() - rightMargin / 2) <= 2);
+
+    // New columns grow in over the duration, unless "Create New Columns without animating" (on, as OneCommander's).
+    CommanderSettings::setValue(QStringLiteral("CreateNewColumnsWithoutAnimating"), false);
+    CommanderSettings::setValue(QStringLiteral("ColumnAlignStandardLayout"), QStringLiteral("left"));
+    CommanderSettings::setValue(QStringLiteral("ColumnAdvancedDuration"), 400);
+    strip.setUrl(QUrl::fromLocalFile(m_testDir->path()));
+    QTRY_COMPARE(strip.url(), QUrl::fromLocalFile(m_testDir->path()));
+    QTest::qWait(500); // UNAVOIDABLE: lets an animation of the earlier change end
+    const QUrl subdir = QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/subdir"));
+    strip.setUrl(subdir);
+    const int columns = (strip.count() - 1) / 2;
+    QVERIFY(strip.sizes().at(columns + columns - 1) < 150); // still growing
+    QTRY_VERIFY(strip.sizes().at(columns + columns - 1) >= 150);
+    CommanderSettings::setValue(QStringLiteral("CreateNewColumnsWithoutAnimating"), true);
+    strip.setUrl(QUrl::fromLocalFile(m_testDir->path()));
+    strip.setUrl(subdir);
+    QVERIFY(strip.sizes().at(columns + columns - 1) >= 150); // at once
+}
+
+void DolphinCommanderFeaturesTest::testTheColumnsLayoutExpandsAndAligns()
+{
+    const auto cleanUp = qScopeGuard([]() {
+        for (const char *key : {"ColumnAutoExpandColumnsLayout", "ColumnAdvancedDelay", "ColumnAdvancedExpandTriggerWidth", "ColumnAlignColumnsLayout"}) {
+            CommanderSettings::remove(QString::fromLatin1(key));
+        }
+    });
+    QTimer closer;
+    closer.setInterval(200);
+    connect(&closer, &QTimer::timeout, this, [&]() {
+        if (QWidget *modal = QApplication::activeModalWidget()) {
+            modal->close();
+        }
+    });
+    closer.start();
+    DolphinMainWindow window;
+    closer.stop();
+    window.resize(3000, 900);
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    window.openDirectories({m_testDir->url()}, false);
+    QTRY_VERIFY(window.activeViewContainer());
+    QMetaObject::invokeMethod(&window, "setCommanderLayout", Qt::DirectConnection, Q_ARG(CommanderLayout, CommanderLayout::Columns));
+    DolphinViewContainer *container = window.activeViewContainer();
+    QTRY_VERIFY(qobject_cast<DolphinColumnsView *>(container->view()));
+    auto *columnsView = qobject_cast<DolphinColumnsView *>(container->view());
+    QTRY_VERIFY(columnsView->findChildren<DolphinColumnPane *>().size() >= 2);
+
+    // "Column Pane alignment in Columns Layout": the room the few columns leave goes before them when right aligned.
+    auto *splitter = columnsView->findChild<QSplitter *>();
+    QVERIFY(splitter);
+    // Right, as OneCommander's default: the room the few columns leave goes before them.
+    QTRY_VERIFY(splitter->contentsMargins().left() > 0);
+    CommanderSettings::setValue(QStringLiteral("ColumnAlignColumnsLayout"), QStringLiteral("left"));
+    window.resize(3001, 900);
+    QTRY_COMPARE(splitter->contentsMargins().left(), 0);
+
+    // "Expand Column when cursor enters it (Columns layout)": a column narrower than the trigger width widens, and
+    // goes back when the cursor leaves the columns.
+    CommanderSettings::setValue(QStringLiteral("ColumnAutoExpandColumnsLayout"), true);
+    CommanderSettings::setValue(QStringLiteral("ColumnAdvancedDelay"), 0);
+    CommanderSettings::setValue(QStringLiteral("ColumnAdvancedExpandTriggerWidth"), 400);
+    DolphinColumnPane *first = nullptr;
+    QTRY_VERIFY([&]() {
+        first = nullptr;
+        for (DolphinColumnPane *pane : columnsView->findChildren<DolphinColumnPane *>()) {
+            if (pane->isVisibleTo(columnsView) && pane->width() > 0 && !pane->isDetailed() && (!first || pane->x() < first->x())) {
+                first = pane;
+            }
+        }
+        return first != nullptr;
+    }());
+    const int widthBefore = first->width();
+    QVERIFY(widthBefore < 400);
+    QEnterEvent enter(QPointF(5, 5), QPointF(5, 5), QPointF(5, 5));
+    QCoreApplication::sendEvent(first->container()->viewport(), &enter);
+    QTRY_VERIFY(columnsView->expandedColumn() >= 0);
+    QTRY_VERIFY(first->width() > widthBefore);
+    QEvent leave(QEvent::Leave);
+    QCoreApplication::sendEvent(columnsView, &leave);
+    QTRY_COMPARE(columnsView->expandedColumn(), -1);
+    QTRY_COMPARE(first->width(), widthBefore);
+}
+
+void DolphinCommanderFeaturesTest::testItemColoringFocusAndFolderThumbnails()
+{
+    const auto cleanUp = qScopeGuard([]() {
+        for (const char *key : {"ItemBackgroundColorSource", "FocusedElementStyle", "FolderThumbnailStyle"}) {
+            CommanderSettings::remove(QString::fromLatin1(key));
+        }
+    });
+    // "Item coloring": a color tag tints the row, or not.
+    QVERIFY(KItemListWidget::colorTagBackgroundsShown());
+    CommanderSettings::setValue(QStringLiteral("ItemBackgroundColorSource"), QStringLiteral("none"));
+    QVERIFY(!KItemListWidget::colorTagBackgroundsShown());
+    CommanderSettings::setValue(QStringLiteral("ItemBackgroundColorSource"), QStringLiteral("tag"));
+    QVERIFY(KItemListWidget::colorTagBackgroundsShown());
+
+    // "Keyboard-focused element display style": "None" draws no frame for the current item.
+    QVERIFY(KItemListWidget::focusFramesShown());
+    CommanderSettings::setValue(QStringLiteral("FocusedElementStyle"), QStringLiteral("none"));
+    QVERIFY(!KItemListWidget::focusFramesShown());
+    CommanderSettings::setValue(QStringLiteral("FocusedElementStyle"), QStringLiteral("default"));
+    QVERIFY(KItemListWidget::focusFramesShown());
+
+    // "Folder thumbnail style": the folder icon leaves out the previews of folders, "Pictures from the folder" makes them.
+    auto *itemView = qobject_cast<KFileItemListView *>(m_container->view()->findChild<KItemListContainer *>()->controller()->view());
+    QVERIFY(itemView);
+    m_container->view()->readSettings();
+    QVERIFY(!itemView->enabledPlugins().contains(QStringLiteral("directorythumbnail")));
+    CommanderSettings::setValue(QStringLiteral("FolderThumbnailStyle"), QStringLiteral("content"));
+    m_container->view()->readSettings();
+    QVERIFY(itemView->enabledPlugins().contains(QStringLiteral("directorythumbnail")));
+
+    // "File name position in Grid view": under the picture, or right of it, in rows.
+    const auto cleanGrid = qScopeGuard([]() {
+        CommanderSettings::remove(QStringLiteral("GridViewFileNamePosition"));
+    });
+    m_container->setViewMode(DolphinView::IconsView);
+    QTRY_COMPARE(itemView->itemLayout(), KFileItemListView::IconsLayout);
+    CommanderSettings::setValue(QStringLiteral("GridViewFileNamePosition"), QStringLiteral("right"));
+    m_container->view()->readSettings();
+    QCOMPARE(itemView->itemLayout(), KFileItemListView::CompactLayout);
+    QVERIFY(itemView->isCompactInRows());
+    // Tiles: wider than high, side by side in a row.
+    QTRY_VERIFY([itemView]() {
+        int tiles = 0;
+        for (QGraphicsItem *child : itemView->childItems()) {
+            if (auto *widget = qobject_cast<KStandardItemListWidget *>(child->toGraphicsObject())) {
+                if (widget->size().width() <= widget->size().height() || widget->pos().y() != 0) {
+                    return false;
+                }
+                ++tiles;
+            }
+        }
+        return tiles >= 2;
+    }());
+    CommanderSettings::setValue(QStringLiteral("GridViewFileNamePosition"), QStringLiteral("bottom"));
+    m_container->view()->readSettings();
+    QCOMPARE(itemView->itemLayout(), KFileItemListView::IconsLayout);
+    // "Lines of text" and "Show text excerpts for these file types": the details pane shows the start of a text file.
+    const auto cleanText = qScopeGuard([]() {
+        CommanderSettings::remove(QStringLiteral("MetadataLineCount"));
+        CommanderSettings::remove(QStringLiteral("MetadataExcerpts"));
+    });
+    m_testDir->createFile("readme.md", "# Title\n\nfirst line\nsecond line\n");
+    m_testDir->createFile("data.csv", "a,b\n");
+    const QString readme = m_testDir->path() + QStringLiteral("/readme.md");
+    QCOMPARE(ItemDetailsPane::textExcerpt(readme, 2), QStringLiteral("# Title\nfirst line"));
+    QVERIFY(ItemDetailsPane::textExcerpt(m_testDir->path() + QStringLiteral("/data.csv"), 2).isEmpty());
+    CommanderSettings::setValue(QStringLiteral("MetadataExcerpts"), QStringLiteral("csv"));
+    QCOMPARE(ItemDetailsPane::textExcerpt(m_testDir->path() + QStringLiteral("/data.csv"), 2), QStringLiteral("a,b"));
+    ItemDetailsPane pane;
+    KFileItem readmeItem(QUrl::fromLocalFile(readme));
+    CommanderSettings::setValue(QStringLiteral("MetadataExcerpts"), QStringLiteral("md"));
+    CommanderSettings::setValue(QStringLiteral("MetadataLineCount"), 1);
+    pane.setContents(KFileItem(m_testDir->url()), 3, {readmeItem});
+    QCOMPARE(pane.metadataText(), QStringLiteral("# Title"));
+    CommanderSettings::setValue(QStringLiteral("MetadataLineCount"), 0);
+    pane.setContents(KFileItem(m_testDir->url()), 3, {readmeItem});
+    QVERIFY(pane.metadataText().isEmpty());
+
+    // The compact view itself stays in columns.
+    m_container->setViewMode(DolphinView::CompactView);
+    QTRY_COMPARE(itemView->itemLayout(), KFileItemListView::CompactLayout);
+    QVERIFY(!itemView->isCompactInRows());
+}
+
+void DolphinCommanderFeaturesTest::testTheLastOfOneCommandersSettings()
+{
+    const auto cleanUp = qScopeGuard([]() {
+        for (const char *key : {"UseSingleNewItemButton", "ExtensionsExecutable", "UseHighResScrolling", "FolderIconsPack", "HotkeyVizor"}) {
+            CommanderSettings::remove(QString::fromLatin1(key));
+        }
+    });
+    // "Show a single New Item button instead of 3 buttons": on as in OneCommander, the "+"; off, New File, Folder and Note.
+    QTimer closer;
+    closer.setInterval(200);
+    connect(&closer, &QTimer::timeout, this, [&]() {
+        if (QWidget *modal = QApplication::activeModalWidget()) {
+            modal->close();
+        }
+    });
+    closer.start();
+    DolphinMainWindow window;
+    closer.stop();
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    window.openDirectories({m_testDir->url()}, false);
+    QTRY_VERIFY(window.activeViewContainer());
+    auto *header = window.activeViewContainer()->findChild<ViewHeader *>();
+    QVERIFY(header);
+    auto *single = header->findChild<QToolButton *>(QStringLiteral("headerNew"));
+    auto *newFolder = header->findChild<QToolButton *>(QStringLiteral("headerNewFolder"));
+    QVERIFY(single && newFolder);
+    QVERIFY(!single->isHidden() && newFolder->isHidden());
+    CommanderSettings::setValue(QStringLiteral("UseSingleNewItemButton"), false);
+    QVERIFY(single->isHidden() && !newFolder->isHidden());
+    QVERIFY(!header->findChild<QToolButton *>(QStringLiteral("headerNewFile"))->isHidden());
+    QVERIFY(!header->findChild<QToolButton *>(QStringLiteral("headerNewNote"))->isHidden());
+
+    // "File types (executable)": a file can be dropped onto a program of these types only.
+    m_testDir->createFile("tool.sh", "#!/bin/sh\n");
+    m_testDir->createFile("tool.bin", "x");
+    for (const char *name : {"/tool.sh", "/tool.bin"}) {
+        QFile(m_testDir->path() + QString::fromLatin1(name)).setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+    }
+    const KFileItem script(QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/tool.sh")));
+    const KFileItem binary(QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/tool.bin")));
+    QVERIFY(DragAndDropHelper::supportsDropping(script));
+    QVERIFY(!DragAndDropHelper::supportsDropping(binary));
+    CommanderSettings::setValue(QStringLiteral("ExtensionsExecutable"), QStringLiteral("bin"));
+    QVERIFY(!DragAndDropHelper::supportsDropping(script));
+    QVERIFY(DragAndDropHelper::supportsDropping(binary));
+    CommanderSettings::setValue(QStringLiteral("ExtensionsExecutable"), QString());
+    QVERIFY(DragAndDropHelper::supportsDropping(script) && DragAndDropHelper::supportsDropping(binary));
+
+    // "Use high-resolution touchpad scrolling": a touchpad's pixel steps move the list by pixels, or not.
+    QVERIFY(KItemListSmoothScroller::highResolutionScrolling());
+    CommanderSettings::setValue(QStringLiteral("UseHighResScrolling"), false);
+#ifndef Q_OS_MACOS
+    QVERIFY(!KItemListSmoothScroller::highResolutionScrolling());
+#endif
+    CommanderSettings::setValue(QStringLiteral("UseHighResScrolling"), true);
+
+    // "Folder icons pack": the folders' icon from an installed icon theme.
+    const QString breezeFolder = KFileItemModel::iconFromPack(QStringLiteral("breeze"), QStringLiteral("folder"));
+    if (!breezeFolder.isEmpty()) {
+        QVERIFY(breezeFolder.contains(QStringLiteral("/icons/breeze/")));
+        KFileItem folder(QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/subdir")), QStringLiteral("inode/directory"), S_IFDIR);
+        folder.determineMimeType();
+        CommanderSettings::setValue(QStringLiteral("FolderIconsPack"), QStringLiteral("breeze"));
+        QVERIFY(KFileItemModel::customIcon(folder).contains(QStringLiteral("/icons/breeze/")));
+    }
+    QVERIFY(KFileItemModel::iconFromPack(QStringLiteral("no-such-theme"), QStringLiteral("folder")).isEmpty());
+
+    // "Show rename suggestions popup": casings, separators and the date, with the extension kept.
+    const QStringList suggestions = KItemListRoleEditor::renameSuggestions(QStringLiteral("my_holiday photo.jpg"), QDate(2026, 12, 2));
+    QVERIFY(suggestions.contains(QStringLiteral("My Holiday Photo.jpg")));
+    QVERIFY(suggestions.contains(QStringLiteral("MY_HOLIDAY PHOTO.jpg")));
+    QVERIFY(suggestions.contains(QStringLiteral("my-holiday-photo.jpg")));
+    QVERIFY(suggestions.contains(QStringLiteral("2026-12-02 my_holiday photo.jpg")));
+    QVERIFY(!suggestions.contains(QStringLiteral("my_holiday photo.jpg")));
+
+    // "Use global hotkey Ctrl+` to show docked program window".
+    QVERIFY(!DolphinMainWindow::dockWindowShortcuts().contains(QKeySequence(Qt::CTRL | Qt::Key_QuoteLeft)));
+    CommanderSettings::setValue(QStringLiteral("HotkeyVizor"), true);
+    QVERIFY(DolphinMainWindow::dockWindowShortcuts().contains(QKeySequence(Qt::CTRL | Qt::Key_QuoteLeft)));
+
+    // "Register Win+E hotkey": Meta+E, the Windows key's counterpart, brings the window back.
+    const auto cleanLinux = qScopeGuard([]() {
+        CommanderSettings::remove(QStringLiteral("WinERegister"));
+        CommanderSettings::remove(QStringLiteral("UseAcrylicWindow"));
+    });
+    QVERIFY(!DolphinMainWindow::bringBackShortcuts().contains(QKeySequence(Qt::META | Qt::Key_E)));
+    CommanderSettings::setValue(QStringLiteral("WinERegister"), true);
+    QVERIFY(DolphinMainWindow::bringBackShortcuts().contains(QKeySequence(Qt::META | Qt::Key_E)));
+
+    // "Use Acrylic window": a window made with it is see-through (the blur behind it is the desktop's).
+    QVERIFY(!window.testAttribute(Qt::WA_TranslucentBackground));
+    CommanderSettings::setValue(QStringLiteral("UseAcrylicWindow"), true);
+    QVERIFY(DolphinMainWindow::isGlassWindow());
+    closer.start();
+    DolphinMainWindow glass;
+    closer.stop();
+    QVERIFY(glass.testAttribute(Qt::WA_TranslucentBackground));
+}
+
+void DolphinCommanderFeaturesTest::testTheSettingsFoundInOneCommandersWindow()
+{
+    const auto cleanUp = qScopeGuard([]() {
+        for (const char *key :
+             {"ScrollbarStyle", "FocusedElementStyle", "GlobalHotkey", "CopyPathFormat", "KeepTabAlias", "UseNewPathEdit", "RecentDestinationsFlyout"}) {
+            CommanderSettings::remove(QString::fromLatin1(key));
+        }
+        JobQueue::clearRecentDestinations();
+    });
+    QTimer closer;
+    closer.setInterval(200);
+    connect(&closer, &QTimer::timeout, this, [&]() {
+        if (QWidget *modal = QApplication::activeModalWidget()) {
+            modal->close();
+        }
+    });
+    closer.start();
+    DolphinMainWindow window;
+    closer.stop();
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    window.openDirectories({m_testDir->url()}, false);
+    QTRY_VERIFY(window.activeViewContainer());
+
+    // "Language" opens the desktop's language window for the program.
+    QVERIFY(window.actionCollection()->action(KStandardAction::name(KStandardAction::SwitchApplicationLanguage)));
+
+    // "Scrollbar style": the desktop's scrollbars leave out the look's own rules.
+    QMetaObject::invokeMethod(&window, "applyColorTheme", Qt::DirectConnection, Q_ARG(QString, QStringLiteral("dark")));
+    QVERIFY(qApp->styleSheet().contains(QStringLiteral("QScrollBar")));
+    CommanderSettings::setValue(QStringLiteral("ScrollbarStyle"), QStringLiteral("system"));
+    QTRY_VERIFY(!qApp->styleSheet().contains(QStringLiteral("QScrollBar")));
+    CommanderSettings::setValue(QStringLiteral("ScrollbarStyle"), QStringLiteral("flat"));
+    QTRY_VERIFY(qApp->styleSheet().contains(QStringLiteral("QScrollBar")));
+    QMetaObject::invokeMethod(&window, "applyColorTheme", Qt::DirectConnection, Q_ARG(QString, QStringLiteral("system")));
+
+    // "Keyboard-focused element display style": a double line, a single one, dots, or none.
+    QCOMPARE(KItemListWidget::focusFrameStyleShown(), QStringLiteral("default"));
+    CommanderSettings::setValue(QStringLiteral("FocusedElementStyle"), QStringLiteral("dotted"));
+    QCOMPARE(KItemListWidget::focusFrameStyleShown(), QStringLiteral("dotted"));
+    QVERIFY(KItemListWidget::focusFramesShown());
+
+    // "Global hotkey to open program".
+    QVERIFY(DolphinMainWindow::bringBackShortcuts().contains(QKeySequence(Qt::META | Qt::ALT | Qt::Key_E)));
+    CommanderSettings::setValue(QStringLiteral("GlobalHotkey"), QStringLiteral("Ctrl+Alt+O"));
+    QCOMPARE(DolphinMainWindow::bringBackShortcuts().constFirst(), QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_O));
+
+    // "Copy path format".
+    const QStringList paths = {QStringLiteral("/tmp/a b.txt")};
+    QCOMPARE(DolphinMainWindow::formatCopiedPaths(paths), QStringLiteral("/tmp/a b.txt"));
+    CommanderSettings::setValue(QStringLiteral("CopyPathFormat"), QStringLiteral("quoted"));
+    QCOMPARE(DolphinMainWindow::formatCopiedPaths(paths), QStringLiteral("\"/tmp/a b.txt\""));
+    CommanderSettings::setValue(QStringLiteral("CopyPathFormat"), QStringLiteral("escaped"));
+    QCOMPARE(DolphinMainWindow::formatCopiedPaths(paths), QStringLiteral("/tmp/a\\ b.txt"));
+    CommanderSettings::setValue(QStringLiteral("CopyPathFormat"), QStringLiteral("url"));
+    QCOMPARE(DolphinMainWindow::formatCopiedPaths(paths), QStringLiteral("file:///tmp/a b.txt"));
+
+    // "Keep tab alias on folder change": on, the alias stays; off, it goes with the folder.
+    auto *tabs = window.findChild<DolphinTabWidget *>(QStringLiteral("tabWidget"));
+    QVERIFY(tabs && tabs->currentTabPage());
+    tabs->currentTabPage()->setCustomLabel(QStringLiteral("Work"));
+    DolphinViewContainer *container = tabs->currentTabPage()->activeViewContainer();
+    const QUrl subdir = QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/subdir"));
+    container->setUrl(subdir);
+    QTRY_COMPARE(container->url().adjusted(QUrl::StripTrailingSlash), subdir);
+    QCOMPARE(tabs->currentTabPage()->customLabel(), QStringLiteral("Work"));
+    CommanderSettings::setValue(QStringLiteral("KeepTabAlias"), false);
+    container->setUrl(m_testDir->url());
+    QTRY_VERIFY(tabs->currentTabPage()->customLabel().isEmpty());
+
+    // "Use new Path Edit dropdown": off, the "≡" makes the path editable.
+    container->setMillerColumnsShown(false);
+    QTRY_VERIFY(container->urlNavigator());
+    auto *pathMenu = container->urlNavigator()->parentWidget()->findChild<QToolButton *>(QStringLiteral("pathMenuButton"));
+    QVERIFY(pathMenu && pathMenu->menu());
+    CommanderSettings::setValue(QStringLiteral("UseNewPathEdit"), false);
+    Q_EMIT pathMenu->menu()->aboutToShow();
+    QTRY_VERIFY(container->urlNavigator()->isUrlEditable());
+    container->urlNavigator()->setUrlEditable(false);
+
+    // "Recent destinations": Clear forgets them, and the flyout shows them while files are dragged.
+    JobQueue::rememberDestination(m_testDir->path());
+    QVERIFY(!JobQueue::recentDestinations().isEmpty());
+    JobQueue::clearRecentDestinations();
+    QVERIFY(JobQueue::recentDestinations().isEmpty());
+    JobQueue::rememberDestination(m_testDir->path());
+    const auto flyoutShown = []() {
+        for (QWidget *top : QApplication::topLevelWidgets()) {
+            if (top->objectName() == QLatin1String("recentDestinationsFlyout") && top->isVisible()) {
+                return true;
+            }
+        }
+        return false;
+    };
+    const auto hook = KItemListController::dragHook();
+    QVERIFY(hook);
+    hook(true); // what a drag of items calls when it starts
+    QTRY_VERIFY(flyoutShown());
+    hook(false);
+    QTRY_VERIFY(!flyoutShown());
+    CommanderSettings::setValue(QStringLiteral("RecentDestinationsFlyout"), false);
+    hook(true);
+    QVERIFY(!flyoutShown());
+    hook(false);
 }
 
 void DolphinCommanderFeaturesTest::testTheHeaderSwitchesToColumnsAndBack()
@@ -1773,6 +2367,11 @@ void DolphinCommanderFeaturesTest::testEveryLayoutIsOneCommanders()
             break;
         case 1: // Standard: two sides next to each other with lists
             QVERIFY(!splitter->isStacked());
+            for (DolphinTabWidget *side : sides) {
+                DolphinViewContainer *container = side->currentTabPage()->activeViewContainer();
+                auto *header = container->findChild<ViewHeader *>();
+                QTRY_VERIFY(header && header->parentWidget() == container && header->isVisibleTo(container));
+            }
             QVERIFY(!splitter->isSideHidden(0) && !splitter->isSideHidden(1));
             QTRY_VERIFY(nextToEachOther());
             QVERIFY(!inColumns(sides.at(0)) && !inColumns(sides.at(1)));
@@ -1803,6 +2402,39 @@ void DolphinCommanderFeaturesTest::testEveryLayoutIsOneCommanders()
                 QTRY_VERIFY(shownColumns().contains(QStringLiteral("/")));
                 QTRY_VERIFY(shownColumns().contains(folder));
                 QVERIFY(!container->findChild<ColumnsStrip *>()->isVisibleTo(container));
+                // As OneCommander's: "This PC" first, a title over every column, the last column a details list, and
+                // the titles where the path bar was.
+                QVERIFY(container->view()->findChild<DrivesCard *>());
+                QTRY_VERIFY([container]() {
+                    const auto panes = container->view()->findChildren<DolphinColumnPane *>();
+                    for (DolphinColumnPane *pane : panes) {
+                        auto *title = pane->findChild<QLabel *>(QStringLiteral("columnTitle"));
+                        if (pane->isVisibleTo(container) && (!title || !title->isVisibleTo(pane))) {
+                            return false;
+                        }
+                    }
+                    return !panes.isEmpty();
+                }());
+                QTRY_VERIFY([container]() {
+                    for (DolphinColumnPane *pane : container->view()->findChildren<DolphinColumnPane *>()) {
+                        if (pane->isDetailed()) {
+                            return pane->dirUrl().matches(container->url(), QUrl::StripTrailingSlash);
+                        }
+                    }
+                    return false;
+                }());
+                QTRY_VERIFY(!container->urlNavigator()->parentWidget()->isVisible());
+                // The header of the list is over the last column only.
+                QTRY_VERIFY([container]() {
+                    auto *header = container->findChild<ViewHeader *>();
+                    const auto panes = container->view()->findChildren<DolphinColumnPane *>();
+                    for (DolphinColumnPane *pane : panes) {
+                        if (pane->isDetailed()) {
+                            return header && header->parentWidget() == pane && header->isVisibleTo(container);
+                        }
+                    }
+                    return false;
+                }());
             }
             break;
         }
@@ -1820,6 +2452,9 @@ void DolphinCommanderFeaturesTest::testEveryLayoutIsOneCommanders()
             checkLayout(to);
         }
     }
+
+    // The layouts only show the folder in Miller columns; its own view mode stays as it was.
+    QVERIFY(ViewProperties(dir.url()).viewMode() != DolphinView::ColumnsView);
 
     // In the stacked sides the divider's arrows hide the top or the bottom side, and show both again.
     entries.at(2)->trigger();
@@ -2341,7 +2976,13 @@ void DolphinCommanderFeaturesTest::testTheSidebarAndHeaderAreOneCommanders()
     QVERIFY(window.findChild<QPushButton *>(QStringLiteral("commanderNewGroupButton")));
     auto *drives = window.findChild<DrivesCard *>();
     QVERIFY(drives);
+    // "Drive pane title display": the mount point (OneCommander's drive letter), or with the name.
+    QVERIFY(drives->names().contains(QStringLiteral("/")));
+    CommanderSettings::setValue(QStringLiteral("DrivePaneTitle"), QStringLiteral("name"));
     QVERIFY(drives->names().contains(QStringLiteral("Root")));
+    CommanderSettings::setValue(QStringLiteral("DrivePaneTitle"), QStringLiteral("name-mount"));
+    QVERIFY(drives->names().contains(QStringLiteral("Root (/)")));
+    CommanderSettings::remove(QStringLiteral("DrivePaneTitle"));
 
     // A group can be moved among the others.
     auto *favorites = window.findChild<FavoritesPanel *>(QStringLiteral("favoritesPanel"));
@@ -2479,19 +3120,29 @@ void DolphinCommanderFeaturesTest::testTheColumnsKeepTheWidthsOfTheSettings()
     QTRY_VERIFY(strip.count() >= 3);
     // The sizes are the labels, then the columns, then what is left over.
     const int columns = (strip.count() - 1) / 2;
-    QList<int> sizes = strip.sizes();
-    QCOMPARE(sizes.at(columns + columns - 1), 300);
-    QCOMPARE(sizes.at(columns + columns - 2), 120);
+    // New columns grow in over OneCommander's "Expand duration"; the widths are the final ones after it.
+    QTRY_COMPARE(strip.sizes().at(columns + columns - 1), 300);
+    QCOMPARE(strip.sizes().at(columns + columns - 2), 120);
     CommanderSettings::setValue(QStringLiteral("ColumnWidthOther"), 300);
     CommanderSettings::setValue(QStringLiteral("ColumnParentWidth"), 200);
     strip.setUrl(QUrl::fromLocalFile(m_testDir->path()));
     strip.setUrl(QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/subdir")));
-    sizes = strip.sizes();
-    QCOMPARE(sizes.at(columns + columns - 2), 200); // the parent has a width of its own
+    QTRY_COMPARE(strip.sizes().at(columns + columns - 2), 200); // the parent has a width of its own
+    // "Current (rightmost) column pane width in Standard layout": the column of the shown folder, in the pane over the list.
+    CommanderSettings::setValue(QStringLiteral("ColumnWidthCurrentStandardLayout"), 420);
+    strip.setUrl(QUrl::fromLocalFile(m_testDir->path()));
+    strip.setUrl(QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/subdir")));
+    QTRY_COMPARE(strip.sizes().at(columns + columns - 1), 420);
+    CommanderSettings::remove(QStringLiteral("ColumnWidthCurrentStandardLayout"));
 }
 
 void DolphinCommanderFeaturesTest::testLockedColumnDividersCannotBeDragged()
 {
+    // About the dividers: the widths go to their places at once.
+    CommanderSettings::setValue(QStringLiteral("ColumnAdvancedDuration"), 0);
+    const auto noAnimation = qScopeGuard([]() {
+        CommanderSettings::remove(QStringLiteral("ColumnAdvancedDuration"));
+    });
     ColumnsStrip strip;
     strip.resize(900, 300);
     strip.show();

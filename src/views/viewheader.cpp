@@ -51,6 +51,7 @@ ViewHeader::ViewHeader(DolphinView *view, DolphinUrlNavigator *navigator, QWidge
     titleRow->setSpacing(0);
     layout->addLayout(titleRow);
     m_title = new QLabel(this);
+    m_title->setObjectName(QStringLiteral("headerFolderName"));
     QFont titleFont = m_title->font();
     titleFont.setPointSizeF(titleFont.pointSizeF() * 1.6);
     m_title->setFont(titleFont);
@@ -278,6 +279,44 @@ void ViewHeader::addTitleButtons(QBoxLayout *row)
         }
         menu->addSeparator();
         addNamed(menu, QStringLiteral("new_menu"));
+    });
+    // OneCommander's "Show a single New Item button instead of 3 buttons for New File/Folder/Note": off, the three.
+    QList<QToolButton *> threeNew;
+    const struct {
+        const char *objectName;
+        const char *icon;
+        const char *tip;
+        const char *action;
+    } newButtons[] = {{"headerNewFile", "document-new", "New File", "new_file_from_template"},
+                      {"headerNewFolder", "folder-new", "New Folder", "new_folder_dialog"},
+                      {"headerNewNote", "note", "New Note", "new_note"}};
+    for (const auto &entry : newButtons) {
+        auto *button = createButton(this, QString::fromLatin1(entry.icon), i18nc("@info:tooltip", entry.tip));
+        button->setObjectName(QString::fromLatin1(entry.objectName));
+        const QString actionName = QString::fromLatin1(entry.action);
+        connect(button, &QToolButton::clicked, this, [this, actionName]() {
+            if (QAction *action = s_actionProvider(this, actionName)) {
+                action->trigger();
+            }
+        });
+        row->addWidget(button);
+        threeNew << button;
+    }
+    auto *singleNew = findChild<QToolButton *>(QStringLiteral("headerNew"));
+    const auto applyNewButtons = [singleNew, threeNew]() {
+        const bool single = CommanderSettings::boolValue(QStringLiteral("UseSingleNewItemButton"), true);
+        if (singleNew) {
+            singleNew->setVisible(single);
+        }
+        for (QToolButton *button : threeNew) {
+            button->setVisible(!single);
+        }
+    };
+    applyNewButtons();
+    connect(CommanderSettings::notifier(), &CommanderSettings::Notifier::changed, this, [applyNewButtons](const QString &key) {
+        if (key == QLatin1String("UseSingleNewItemButton")) {
+            applyNewButtons();
+        }
     });
     addMenuButton(QStringLiteral("headerClipboard"), QStringLiteral("edit-paste"), i18nc("@info:tooltip", "Clipboard"), [addNamed](QMenu *menu) {
         addNamed(menu, KStandardAction::name(KStandardAction::Paste));

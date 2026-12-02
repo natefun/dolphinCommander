@@ -709,6 +709,22 @@ void DolphinView::reload()
     restoreState(restoreStream);
 }
 
+void DolphinView::reloadKeepingPendingSelection()
+{
+    // A selection that waits for its items (a file just made, say) is not in the saved state of reload().
+    const QList<QUrl> pendingSelection = m_selectedUrls;
+    const QUrl pendingCurrent = m_currentItemUrl;
+    const bool clearBefore = m_clearSelectionBeforeSelectingNewItems;
+    reload();
+    if (!pendingSelection.isEmpty()) {
+        m_selectedUrls = pendingSelection;
+        m_clearSelectionBeforeSelectingNewItems = clearBefore;
+    }
+    if (pendingCurrent.isValid()) {
+        markUrlAsCurrent(pendingCurrent);
+    }
+}
+
 void DolphinView::readSettings()
 {
     const int oldZoomLevel = m_view->zoomLevel();
@@ -718,6 +734,10 @@ void DolphinView::readSettings()
     updateDefaultZoomLevel();
     m_view->readSettings();
     applyViewProperties();
+    // The grid's names may have moved under or beside the pictures (OneCommander's "File name position").
+    if (m_mode == IconsView) {
+        applyModeToView();
+    }
 
     m_container->controller()->setAutoActivationEnabled(GeneralSettings::autoExpandFolders());
 
@@ -2983,9 +3003,17 @@ void DolphinView::applyModeToView()
 {
     switch (m_mode) {
     case IconsView:
-        m_view->setItemLayout(KFileItemListView::IconsLayout);
+        // OneCommander's "File name position in Grid view": under the picture, or right of it (tiles in rows).
+        if (CommanderSettings::stringValue(QStringLiteral("GridViewFileNamePosition"), QStringLiteral("bottom")) == QLatin1String("right")) {
+            m_view->setCompactInRows(true);
+            m_view->setItemLayout(KFileItemListView::CompactLayout);
+        } else {
+            m_view->setCompactInRows(false);
+            m_view->setItemLayout(KFileItemListView::IconsLayout);
+        }
         break;
     case CompactView:
+        m_view->setCompactInRows(false);
         m_view->setItemLayout(KFileItemListView::CompactLayout);
         break;
     case DetailsView:

@@ -28,6 +28,8 @@ public:
 
     /** The title of the card: "Drives", or the alias that was set for it. */
     QString title() const;
+    /** The name of the first column pane, with the drives: OneCommander's "Root folder alias". */
+    static QString columnTitle();
 
     /** The mount points shown, in order. */
     QStringList mountPoints() const;
@@ -37,6 +39,16 @@ public:
 
     /** The names shown, in order. */
     QStringList names() const;
+
+    /**
+     * As the first column of OneCommander's column pane ("This PC"): no card, title or "…", and the drive of
+     * the current folder (see setCurrentPath()) highlighted.
+     */
+    void setColumnStyle(bool column);
+    /** The drive that holds @p path is the one highlighted in the column style. */
+    void setCurrentPath(const QString &path);
+    /** The mount point that holds @p path: the longest of the drives' mount points it is in, or empty. */
+    QString mountPointOf(const QString &path) const;
 
 Q_SIGNALS:
     void driveActivated(const QUrl &url);
@@ -64,12 +76,15 @@ private:
         QPersistentModelIndex device;
     };
     void refresh();
+    static QString displayName(const Drive &drive);
     QRect lineRect(int index) const;
     QRect menuRect() const;
     void activate(int index);
 
     QList<Drive> m_drives;
     QPersistentModelIndex m_pendingSetup;
+    bool m_columnStyle = false;
+    QString m_currentPath;
     QTimer *m_timer = nullptr;
 };
 

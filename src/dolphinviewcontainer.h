@@ -301,6 +301,13 @@ public Q_SLOTS:
 
     /** Shows or hides the Miller columns of this view only, and updates the arrow that does the same. */
     void setMillerColumnsShown(bool shown);
+    /**
+     * As OneCommander: while the column pane shows, its titles are where the path bar was, with the "≡" left of
+     * them; the path bar comes back to type a location.
+     */
+    void updatePathBarPlace();
+    /** Where the "≡" goes while the column titles are in the place of the path bar. */
+    QPoint pathMenuCorner() const;
 
     /** Shows or hides the pane under the list that describes the selected file (OneCommander's details pane). */
     void setDetailsPaneShown(bool shown);
@@ -635,6 +642,8 @@ private:
     bool m_columnsForLayout = false;
     /** Whether the strip of parent folders is hidden because of the Columns layout. */
     bool m_stripHiddenForLayout = false;
+    /** The "≡" in the corner of the column pane, while the column titles take the place of the path bar. */
+    QToolButton *m_stripMenuButton = nullptr;
     ViewHeader *m_viewHeader = nullptr;
 
     FilterBar *m_filterBar;
