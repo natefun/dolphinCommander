@@ -570,11 +570,18 @@ std::optional<int> KItemListView::itemAt(const QPointF &pos) const
 
 bool KItemListView::isAboveSelectionToggle(int index, const QPointF &pos) const
 {
+    const KItemListWidget *widget = m_visibleItems.value(index);
+    // OneCommander's checkbox at the end of the row selects and deselects as the toggle does.
+    if (widget) {
+        const QRectF checkbox = widget->checkboxRect();
+        if (!checkbox.isEmpty() && checkbox.contains(widget->mapFromItem(this, pos))) {
+            return true;
+        }
+    }
     if (!m_enabledSelectionToggles) {
         return false;
     }
 
-    const KItemListWidget *widget = m_visibleItems.value(index);
     if (widget) {
         const QRectF selectionToggleRect = widget->selectionToggleRect();
         if (!selectionToggleRect.isEmpty()) {

@@ -615,14 +615,11 @@ void DolphinTabWidget::tabUrlChanged(const QUrl &url)
     if (index >= 0) {
         updateTabName(index);
         tabBar()->setTabToolTip(index, url.toDisplayString(QUrl::PreferLocalFile));
-        if (tabBar()->isVisible()) {
-            // ensure the path url ends with a slash to have proper folder icon for remote folders
-            const QUrl pathUrl = QUrl(url.adjusted(QUrl::StripTrailingSlash).toString(QUrl::FullyEncoded).append("/"));
-            tabBar()->setTabIcon(index, QIcon::fromTheme(KIO::iconNameForUrl(pathUrl)));
-        } else {
-            // Mark as dirty, actually load once the tab bar actually gets shown
-            tabBar()->setTabIcon(index, QIcon());
-        }
+        // OneCommander's tabs always show the folder's icon. The tab bars of the two sides are always
+        // there, so waiting for one to be shown, as Dolphin does, would leave a single tab without it.
+        // ensure the path url ends with a slash to have proper folder icon for remote folders
+        const QUrl pathUrl = QUrl(url.adjusted(QUrl::StripTrailingSlash).toString(QUrl::FullyEncoded).append("/"));
+        tabBar()->setTabIcon(index, QIcon::fromTheme(KIO::iconNameForUrl(pathUrl)));
 
         // Emit the currentUrlChanged signal if the url of the current tab has been changed.
         if (index == currentIndex()) {
@@ -665,8 +662,8 @@ void DolphinTabWidget::tabInserted(int index)
 {
     QTabWidget::tabInserted(index);
 
-    if (tabBar()->isVisible()) {
-        // Resolve all pending tab icons
+    // Resolve all pending tab icons, also before the tab bar is shown (see tabUrlChanged()).
+    {
         for (int i = 0; i < count(); ++i) {
             const QUrl url = tabPageAt(i)->activeViewContainer()->url();
             if (tabBar()->tabIcon(i).isNull()) {

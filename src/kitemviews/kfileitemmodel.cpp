@@ -1770,9 +1770,33 @@ void KFileItemModel::slotItemsDeleted(const KFileItemList &items)
     Q_EMIT fileItemsChanged(dirsChanged);
 }
 
-void KFileItemModel::slotRefreshItems(const QList<std::pair<KFileItem, KFileItem>> &items)
+void KFileItemModel::slotRefreshItems(const QList<std::pair<KFileItem, KFileItem>> &allItems)
 {
-    Q_ASSERT(!items.isEmpty());
+    Q_ASSERT(!allItems.isEmpty());
+    // OneCommander's "Excluded watcher keywords": changes to files whose path holds one of these are not reported.
+    QStringList excluded = CommanderSettings::stringValue(QStringLiteral("ExcludedWatcherKeywords")).split(QLatin1Char(','), Qt::SkipEmptyParts);
+    for (QString &keyword : excluded) {
+        keyword = keyword.trimmed();
+    }
+    excluded.removeAll(QString());
+    QList<std::pair<KFileItem, KFileItem>> kept;
+    if (excluded.isEmpty()) {
+        kept = allItems;
+    } else {
+        for (const auto &change : allItems) {
+            const QString path = change.second.url().toString();
+            const bool skipped = std::any_of(excluded.cbegin(), excluded.cend(), [&path](const QString &keyword) {
+                return path.contains(keyword);
+            });
+            if (!skipped) {
+                kept.append(change);
+            }
+        }
+        if (kept.isEmpty()) {
+            return;
+        }
+    }
+    const QList<std::pair<KFileItem, KFileItem>> &items = kept;
 #ifdef KFILEITEMMODEL_DEBUG
     qCDebug(DolphinDebug) << "Refreshing" << items.count() << "items";
 #endif

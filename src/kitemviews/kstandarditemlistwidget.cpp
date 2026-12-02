@@ -23,6 +23,7 @@
 #include <klocalizedstring.h>
 
 #include <QApplication>
+#include <QDateTime>
 #include <QGraphicsScene>
 #include <QGraphicsSceneResizeEvent>
 #include <QGraphicsView>
@@ -338,37 +339,66 @@ bool KStandardItemListWidget::supportsItemExpanding() const
     return m_supportsItemExpanding;
 }
 
+QString KStandardItemListWidget::ageText(qint64 secondsAgo)
+{
+    const qint64 minutes = qMax<qint64>(secondsAgo, 0) / 60;
+    const qint64 days = minutes / (60 * 24);
+    if (minutes < 60) {
+        return QString::number(minutes) + QLatin1Char('\'');
+    } else if (days < 1) {
+        return QString::number(minutes / 60) + QLatin1Char('h');
+    } else if (days < 60) {
+        return QString::number(days) + QLatin1Char('d');
+    } else if (days < 365) {
+        return QString::number(days / 30) + QLatin1Char('M');
+    }
+    return QString::number(days / 365) + QLatin1Char('y');
+}
+
+QColor KStandardItemListWidget::ageColor(qint64 secondsAgo)
+{
+    const double days = qMax<qint64>(secondsAgo, 0) / 86400.0;
+    if (days >= 365) {
+        return QColor(228, 217, 249);
+    }
+    // The hues measured on OneCommander's badges, joined by straight lines.
+    static const std::pair<double, double> points[] = {{0, 0}, {7, 120}, {22, 165}, {43, 184}, {76, 194}, {365, 205}};
+    double hue = 205;
+    for (size_t i = 1; i < std::size(points); ++i) {
+        if (days <= points[i].first) {
+            const auto &[d0, h0] = points[i - 1];
+            const auto &[d1, h1] = points[i];
+            hue = h0 + (h1 - h0) * (days - d0) / (d1 - d0);
+            break;
+        }
+    }
+    return QColor::fromHsvF(hue / 360.0, 0.36, 0.965);
+}
+
+QString KStandardItemListWidget::ageBadgeRoom()
+{
+    // Four figure spaces hold the badge of up to three characters, the normal space keeps the date from it.
+    return QString(4, QChar(0x2007)) + QLatin1String("  ");
+}
+
 void KStandardItemListWidget::drawBadge(QPainter *painter, const QByteArray &role, const TextInfo *textInfo)
 {
-    // A date is on a badge whose hue is its age (red for today, blue for a year and more); a size is on one
-    // whose hue goes from green for the small to red for the large.
-    double hue = -1;
-    if (role == "modificationtime" || role == "creationtime" || role == "accesstime") {
-        const qlonglong seconds = data().value(role).toLongLong();
-        if (seconds <= 0) {
-            return;
-        }
-        const double days = (QDateTime::currentSecsSinceEpoch() - seconds) / 86400.0;
-        hue = 240.0 * qBound(0.0, std::log1p(qMax(days, 0.0)) / std::log1p(365.0), 1.0);
-    } else if (role == "size") {
-        const qlonglong bytes = data().value(role).toLongLong();
-        if (bytes <= 0) {
-            return;
-        }
-        // Green below a kilobyte, red from a gigabyte.
-        hue = 120.0 * (1.0 - qBound(0.0, (std::log10(double(bytes)) - 3.0) / 6.0, 1.0));
-    } else {
+    // OneCommander's age badge, painted in the room the date text keeps in front of it.
+    if (role != "modificationtime" && role != "creationtime" && role != "accesstime") {
         return;
     }
-    QColor fill = QColor::fromHsvF(hue / 360.0, 0.6, 0.85);
-    fill.setAlphaF(0.35);
-    const QSizeF textSize = textInfo->staticText.size();
-    const QRectF badge = QRectF(textInfo->pos, textSize).adjusted(-4, 1, 4, -1);
+    const qlonglong seconds = data().value(role).toLongLong();
+    if (seconds <= 0 || !textInfo->staticText.text().startsWith(QChar(0x2007))) {
+        return;
+    }
+    const qint64 ago = QDateTime::currentSecsSinceEpoch() - seconds;
+    const QFontMetricsF metrics(painter->font());
+    const qreal width = metrics.horizontalAdvance(QString(4, QChar(0x2007)));
+    const QRectF badge(textInfo->pos.x(), textInfo->pos.y(), width, textInfo->staticText.size().height());
     painter->save();
-    painter->setRenderHint(QPainter::Antialiasing);
-    painter->setPen(Qt::NoPen);
-    painter->setBrush(fill);
-    painter->drawRoundedRect(badge, 3, 3);
+    painter->fillRect(badge, ageColor(ago));
+    painter->setPen(QColor(20, 20, 22));
+    painter->drawText(badge.adjusted(0, 0, -2, 0), Qt::AlignRight | Qt::AlignVCenter, ageText(ago));
     painter->restore();
 }
 
@@ -482,6 +512,27 @@ void KStandardItemListWidget::paint(QPainter *painter, const QStyleOptionGraphic
 
     painter->setPen(m_additionalInfoTextColor);
     painter->setFont(m_customizedFont);
+
+    if (!m_linkIconRect.isEmpty()) {
+        QIcon::fromTheme(QStringLiteral("emblem-symbolic-link")).paint(painter, m_linkIconRect.toRect(), Qt::AlignCenter, QIcon::Disabled);
+    }
+
+    // OneCommander's checkbox at the end of the row, checked while the row is selected.
+    const QRectF checkbox = checkboxRect();
+    if (!checkbox.isEmpty()) {
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing, false);
+        painter->setPen(QPen(m_additionalInfoTextColor, 1));
+        painter->setBrush(Qt::NoBrush);
+        painter->drawRect(checkbox.adjusted(0.5, 0.5, -0.5, -0.5));
+        if (isSelected()) {
+            painter->setRenderHint(QPainter::Antialiasing, true);
+            painter->setPen(QPen(styleOption().palette.color(QPalette::HighlightedText), 1.6));
+            const QRectF r = checkbox.adjusted(2.5, 2.5, -2.5, -2.5);
+            painter->drawPolyline(QPolygonF{QPointF(r.left(), r.center().y()), QPointF(r.left() + r.width() * 0.4, r.bottom()), r.topRight()});
+        }
+        painter->restore();
+    }
 
     for (int i = 1; i < m_sortedVisibleRoles.count(); ++i) {
         const TextInfo *textInfo = m_textInfo.value(m_sortedVisibleRoles[i]);
@@ -625,6 +676,20 @@ QRectF KStandardItemListWidget::selectionToggleRect() const
     }
 
     return QRectF(pos, QSizeF(toggleSize, toggleSize));
+}
+
+QRectF KStandardItemListWidget::checkboxRect() const
+{
+    // Only in the details view, and not on a to-do, which has its own checkbox there.
+    if (!KItemListWidget::checkboxesShown() || m_layout != DetailsLayout || isToDoName(data().value("text").toString())) {
+        return QRectF();
+    }
+    // Not in a Miller column, which asks for none.
+    if (const QGraphicsObject *view = parentObject(); view && view->property("noRowCheckboxes").toBool()) {
+        return QRectF();
+    }
+    const qreal side = qMin<qreal>(11, size().height() - 4);
+    return QRectF(size().width() - side - 9, (size().height() - side) / 2, side, side);
 }
 
 QPixmap KStandardItemListWidget::createDragPixmap(const QStyleOptionGraphicsItem *option, QWidget *widget)
@@ -1578,6 +1643,10 @@ void KStandardItemListWidget::updateDetailsLayoutTextCache()
     qreal x = firstColumnInc;
     const qreal standardY = qMax(qreal(option.padding), (widgetHeight - fontHeight) / 2.0);
 
+    // OneCommander shows a link icon at the end of the name column of a link; the name keeps clear of it.
+    constexpr qreal linkIconSize = 12;
+    const bool showsLinkIcon = values.value("isLink").toBool();
+    m_linkIconRect = QRectF();
     for (const QByteArray &role : std::as_const(m_sortedVisibleRoles)) {
         QString text = roleText(role, values);
 
@@ -1590,6 +1659,9 @@ void KStandardItemListWidget::updateDetailsLayoutTextCache()
         if (isTextRole) {
             text = escapeString(text);
             availableTextWidth -= firstColumnInc - (isLeftToRight ? leftPadding() : rightPadding());
+            if (showsLinkIcon) {
+                availableTextWidth -= linkIconSize + 6;
+            }
         }
 
         if (requiredWidth > availableTextWidth) {
@@ -1622,6 +1694,10 @@ void KStandardItemListWidget::updateDetailsLayoutTextCache()
             // The column after the name should always be aligned on the same x-position independent
             // from the expansion-level shown in the name column
             x -= firstColumnInc - (isLeftToRight ? leftPadding() : rightPadding());
+            if (showsLinkIcon) {
+                const qreal iconX = isLeftToRight ? x - linkIconSize - 6 : size().width() - x + 6;
+                m_linkIconRect = QRectF(iconX, (size().height() - linkIconSize) / 2, linkIconSize, linkIconSize);
+            }
         } else if (isRoleRightAligned(role) && isLeftToRight) {
             textInfo->pos.rx() += roleWidth - requiredWidth - columnWidthInc;
         }

@@ -5,7 +5,9 @@
 #ifndef DRIVESCARD_H
 #define DRIVESCARD_H
 
+#include <QIcon>
 #include <QList>
+#include <QPersistentModelIndex>
 #include <QUrl>
 #include <QWidget>
 
@@ -33,10 +35,17 @@ public:
     /** "1,204 / 1,991 GB" for the used and total bytes. */
     static QString usageText(qint64 usedBytes, qint64 totalBytes);
 
+    /** The names shown, in order. */
+    QStringList names() const;
+
 Q_SIGNALS:
     void driveActivated(const QUrl &url);
     /** The "Hide drives from sidebar" entry of the context menu was chosen. */
     void hideRequested();
+    /** OneCommander's "…" button of the card was clicked. */
+    void menuRequested(const QPoint &globalPos);
+    /** A drive was clicked with the right mouse button; @p url is empty for a drive that is not mounted. */
+    void driveContextMenuRequested(const QUrl &url, const QPoint &globalPos);
 
 protected:
     void paintEvent(QPaintEvent *event) override;
@@ -48,13 +57,19 @@ private:
     struct Drive {
         QString path;
         QString name;
+        QIcon icon;
         qint64 total = 0;
         qint64 used = 0;
+        /** For a drive that is not mounted: its entry in the places, which mounts it. */
+        QPersistentModelIndex device;
     };
     void refresh();
     QRect lineRect(int index) const;
+    QRect menuRect() const;
+    void activate(int index);
 
     QList<Drive> m_drives;
+    QPersistentModelIndex m_pendingSetup;
     QTimer *m_timer = nullptr;
 };
 

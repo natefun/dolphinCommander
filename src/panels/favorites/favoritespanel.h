@@ -27,6 +27,10 @@ public:
     void removeFavorite(const QUrl &url, const QString &group);
     void removeGroup(const QString &group);
     void renameGroup(const QString &oldName, const QString &newName);
+    /** Moves @p group to @p position among the groups (OneCommander's Move up, down, to top and to bottom). */
+    void moveGroup(const QString &group, int position);
+    /** The alias of @p url, or its own name. */
+    QString displayName(const QUrl &url) const;
 
     /** Notes that @p url was opened: it goes to the top of the History group, which keeps the last 20 folders, each once. */
     void addHistory(const QUrl &url);
@@ -60,7 +64,6 @@ private:
     void populate(QTreeWidgetItem *group, const QList<QUrl> &urls);
 
     QTreeWidgetItem *historyItem();
-    QString displayName(const QUrl &url) const;
 
     bool m_loading = false;
 };

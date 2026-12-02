@@ -752,9 +752,11 @@ QList<QByteArray> ViewProperties::visibleRoles() const
     const bool useDefaultValues = roles.count() == 1 // "text"
         && (m_node->viewMode() == DolphinView::DetailsView) && !visibleRoles.contains(CustomizedDetailsString);
     if (useDefaultValues) {
-        roles.append("size");
+        // OneCommander's columns: the extension ([DIR] for a folder), the age and date, the size.
+        roles.append("extension");
         // OneCommander's "Date shown in list of files".
         roles.append(CommanderSettings::stringValue(QStringLiteral("DateShown")) == QLatin1String("created") ? "creationtime" : "modificationtime");
+        roles.append("size");
     }
 
     return roles;

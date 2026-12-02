@@ -5,10 +5,14 @@
 #include "drivescard.h"
 
 #include "commandersettings.h"
+#include "dolphinplacesmodelsingleton.h"
+
+#include <KFilePlacesModel>
 
 #include <KLocalizedString>
 
 #include <QContextMenuEvent>
+#include <QDir>
 #include <QIcon>
 #include <QLocale>
 #include <QMenu>
@@ -34,6 +38,18 @@ DrivesCard::DrivesCard(QWidget *parent)
     connect(m_timer, &QTimer::timeout, this, &DrivesCard::refresh);
     refresh();
     m_timer->start();
+    // The drives that are not mounted come from the places, which also mount them.
+    KFilePlacesModel *places = DolphinPlacesModelSingleton::instance().placesModel();
+    connect(places, &QAbstractItemModel::rowsInserted, this, &DrivesCard::refresh);
+    connect(places, &QAbstractItemModel::rowsRemoved, this, &DrivesCard::refresh);
+    connect(places, &QAbstractItemModel::dataChanged, this, &DrivesCard::refresh);
+    connect(places, &KFilePlacesModel::setupDone, this, [this, places](const QModelIndex &index, bool success) {
+        if (success && m_pendingSetup == QPersistentModelIndex(index)) {
+            m_pendingSetup = QPersistentModelIndex();
+            refresh();
+            Q_EMIT driveActivated(places->url(index));
+        }
+    });
     connect(CommanderSettings::notifier(), &CommanderSettings::Notifier::changed, this, [this](const QString &key) {
         if (key == QLatin1String("ComputerNameQuestion") || key == QLatin1String("ComputerNameCustom")) {
             update();
@@ -61,6 +77,15 @@ QString DrivesCard::usageText(qint64 usedBytes, qint64 totalBytes)
                  "%1 / %2 GB",
                  locale.toString(qRound64(usedBytes / gb)),
                  locale.toString(qRound64(totalBytes / gb)));
+}
+
+QStringList DrivesCard::names() const
+{
+    QStringList list;
+    for (const Drive &drive : m_drives) {
+        list << drive.name;
+    }
+    return list;
 }
 
 QStringList DrivesCard::mountPoints() const
@@ -100,8 +125,40 @@ void DrivesCard::refresh()
         drive.path = path;
         drive.name =
             path == QLatin1String("/") ? i18nc("@item the root folder as a drive", "Root") : (volume.name().isEmpty() ? volume.displayName() : volume.name());
+        drive.icon = QIcon::fromTheme(path == QLatin1String("/") ? QStringLiteral("drive-harddisk-root") : QStringLiteral("drive-harddisk"),
+                                      QIcon::fromTheme(QStringLiteral("drive-harddisk")));
         drive.total = volume.bytesTotal();
         drive.used = volume.bytesTotal() - volume.bytesAvailable();
+        drives << drive;
+    }
+    // Then the drives of the places (disks, partitions, sticks and phones), named and drawn as the places show them.
+    // OneCommander lists every drive, mounted or not; one that is not mounted is mounted by a click.
+    KFilePlacesModel *places = DolphinPlacesModelSingleton::instance().placesModel();
+    for (int row = 0; row < places->rowCount(); ++row) {
+        const QModelIndex index = places->index(row, 0);
+        const KFilePlacesModel::GroupType group = places->groupType(index);
+        if ((group != KFilePlacesModel::DevicesType && group != KFilePlacesModel::RemovableDevicesType) || places->isHidden(index)) {
+            continue;
+        }
+        const QUrl url = places->url(index);
+        const QString path = url.isLocalFile() ? QDir::cleanPath(url.toLocalFile()) : QString();
+        auto mounted = std::find_if(drives.begin(), drives.end(), [&path](const Drive &drive) {
+            return !path.isEmpty() && QDir::cleanPath(drive.path) == path;
+        });
+        if (mounted != drives.end()) {
+            if (mounted->path != QLatin1String("/")) {
+                mounted->name = places->text(index);
+                mounted->icon = places->icon(index);
+            }
+            continue;
+        }
+        if (!places->setupNeeded(index)) {
+            continue; // Mounted somewhere this card leaves out.
+        }
+        Drive drive;
+        drive.name = places->text(index);
+        drive.icon = places->icon(index);
+        drive.device = QPersistentModelIndex(index);
         drives << drive;
     }
     const bool changed = drives.size() != m_drives.size();
@@ -114,7 +171,8 @@ void DrivesCard::refresh()
 
 QSize DrivesCard::sizeHint() const
 {
-    return QSize(200, 2 * Margin + TitleHeight + LineHeight * int(m_drives.size()));
+    // OneCommander's left column is about 232 pixels wide.
+    return QSize(232, 2 * Margin + TitleHeight + LineHeight * int(m_drives.size()));
 }
 
 void DrivesCard::showEvent(QShowEvent *event)
@@ -147,17 +205,22 @@ void DrivesCard::paintEvent(QPaintEvent *)
     painter.setFont(titleFont);
     painter.setPen(colors.color(QPalette::WindowText));
     painter.drawText(QRect(Margin * 2, Margin, width() - Margin * 4, TitleHeight), Qt::AlignVCenter | Qt::AlignLeft, title());
+    painter.setFont(font());
+    painter.drawText(menuRect(), Qt::AlignCenter, QStringLiteral("\u22EF")); // OneCommander's "…" button
 
     painter.setFont(font());
     for (int i = 0; i < m_drives.size(); ++i) {
         const Drive &drive = m_drives.at(i);
-        const QRect line = lineRect(i);
+        const QRect fullLine = lineRect(i);
+        // The icon of the drive, then its name, as in OneCommander.
+        drive.icon.paint(&painter, QRect(fullLine.left(), fullLine.top() + (fullLine.height() - 8 - 16) / 2, 16, 16));
+        const QRect line = fullLine.adjusted(22, 0, 0, 0);
         const QRect top = QRect(line.left(), line.top(), line.width(), line.height() - 8);
         painter.setPen(colors.color(QPalette::WindowText));
         QFont bold = font();
         bold.setBold(true);
         painter.setFont(bold);
-        const QString usage = usageText(drive.used, drive.total);
+        const QString usage = drive.total > 0 ? usageText(drive.used, drive.total) : QString();
         painter.setFont(font());
         const int usageWidth = painter.fontMetrics().horizontalAdvance(usage);
         painter.drawText(top, Qt::AlignVCenter | Qt::AlignRight, usage);
@@ -166,6 +229,9 @@ void DrivesCard::paintEvent(QPaintEvent *)
         painter.drawText(top, Qt::AlignVCenter | Qt::AlignLeft, name);
         painter.setFont(font());
 
+        if (drive.total <= 0) {
+            continue; // Not mounted: no bar until it is.
+        }
         const QRect bar(line.left(), line.bottom() - 4, line.width(), 3);
         painter.setPen(Qt::NoPen);
         painter.setBrush(colors.color(QPalette::Mid));
@@ -176,19 +242,43 @@ void DrivesCard::paintEvent(QPaintEvent *)
     }
 }
 
+QRect DrivesCard::menuRect() const
+{
+    return QRect(width() - Margin * 2 - 22, Margin, 22, TitleHeight);
+}
+
+void DrivesCard::activate(int index)
+{
+    const Drive &drive = m_drives.at(index);
+    if (drive.device.isValid()) {
+        m_pendingSetup = drive.device;
+        DolphinPlacesModelSingleton::instance().placesModel()->requestSetup(drive.device);
+        return;
+    }
+    Q_EMIT driveActivated(QUrl::fromLocalFile(drive.path));
+}
+
 void DrivesCard::contextMenuEvent(QContextMenuEvent *event)
 {
-    QMenu menu(this);
-    menu.addAction(QIcon::fromTheme(QStringLiteral("view-hidden")), i18nc("@action:inmenu", "Hide Drives from Sidebar"), this, &DrivesCard::hideRequested);
-    menu.exec(event->globalPos());
+    for (int i = 0; i < m_drives.size(); ++i) {
+        if (lineRect(i).contains(event->pos())) {
+            Q_EMIT driveContextMenuRequested(m_drives.at(i).path.isEmpty() ? QUrl() : QUrl::fromLocalFile(m_drives.at(i).path), event->globalPos());
+            return;
+        }
+    }
+    Q_EMIT menuRequested(event->globalPos());
 }
 
 void DrivesCard::mousePressEvent(QMouseEvent *event)
 {
     if (event->button() == Qt::LeftButton) {
+        if (menuRect().contains(event->position().toPoint())) {
+            Q_EMIT menuRequested(mapToGlobal(menuRect().bottomLeft()));
+            return;
+        }
         for (int i = 0; i < m_drives.size(); ++i) {
             if (lineRect(i).contains(event->position().toPoint())) {
-                Q_EMIT driveActivated(QUrl::fromLocalFile(m_drives.at(i).path));
+                activate(i);
                 return;
             }
         }

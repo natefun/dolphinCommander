@@ -143,7 +143,8 @@
                 <choice name="Disabled" />
             </choices>
             <label>Statusbar</label>
-            <default>0</default>
+            <!-- OneCommander shows the number of items under the folder name, and has no status bar. -->
+            <default>2</default>
             <emit signal="showStatusBarChanged" />
         </entry>
         <entry name="ShowZoomSlider" type="Bool">

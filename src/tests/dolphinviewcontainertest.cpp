@@ -122,6 +122,8 @@ void DolphinViewContainerTest::initTestCase()
     // Use per-folder view properties so each test's fresh TestDir isolates
     // persistence (the global store would leak modes between tests).
     GeneralSettings::setGlobalViewProps(false);
+    // dolphinCommander has no status bar by default; these tests are about Dolphin's small one.
+    GeneralSettings::setShowStatusBar(GeneralSettings::EnumShowStatusBar::Small);
 }
 
 void DolphinViewContainerTest::init()

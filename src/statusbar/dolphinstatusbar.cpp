@@ -436,9 +436,11 @@ void DolphinStatusBar::paintEvent(QPaintEvent *paintEvent)
     // Draw statusbar only if there is text.
     if (GeneralSettings::showStatusBar() == GeneralSettings::EnumShowStatusBar::Small) {
         if (m_label && !m_label->fullText().isEmpty()) {
-            opt.palette.setColor(QPalette::ToolTipBase, palette().window().color());
+            // With OneCommander's colors the label shows in the color of the list it sits on.
+            const QColor pill = qApp->property("commanderPaneColors").toBool() ? palette().base().color() : palette().window().color();
+            opt.palette.setColor(QPalette::ToolTipBase, pill);
             opt.palette.setColor(QPalette::ToolTipText, palette().windowText().color());
-            opt.palette.setColor(QPalette::Base, palette().window().color());
+            opt.palette.setColor(QPalette::Base, pill);
             opt.palette.setColor(QPalette::Text, palette().windowText().color());
             style()->drawPrimitive(QStyle::PE_PanelTipLabel, &opt, &p, this);
         }

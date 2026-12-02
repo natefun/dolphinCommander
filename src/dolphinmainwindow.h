@@ -47,6 +47,7 @@ class DolphinDockWidget;
 class DolphinNavigatorsWidgetAction;
 class DolphinTabWidget;
 class SidesSplitter;
+class KDirWatch;
 class KFileItem;
 class KFileItemList;
 class KJob;
@@ -711,6 +712,8 @@ private Q_SLOTS:
     void fillScriptsMenu(QMenu *menu);
     /** Copies what is missing or older on the other side from the active side (one way, no deletions). */
     void syncToOtherSide();
+    /** OneCommander's menu of a folder in a card of the sidebar; @p group is the favorites group it is in, if any. */
+    void showSidebarFolderMenu(const QUrl &url, const QPoint &globalPos, const QString &group);
     /** Gives the selected local files the color label (a tag named like the color), or none when empty. */
     void setColorLabel(const QString &color);
     /** Asks for a wildcard pattern and (de)selects the matching items of the active view. */
@@ -937,12 +940,18 @@ private:
     SelectionMode::ActionTextHelper *m_actionTextHelper;
     DisabledActionNotifier *m_disabledActionNotifier;
 
+    /** Watches the folder while "Monitor Folder for Changes" is on. */
+    KDirWatch *m_folderMonitor = nullptr;
     KIO::OpenUrlJob *m_lastHandleUrlOpenJob;
 
     TerminalPanel *m_terminalPanel;
     PlacesPanel *m_placesPanel;
     FavoritesPanel *m_favoritesPanel = nullptr;
     CommanderLayout m_commanderLayout = CommanderLayout::Standard;
+    /** Puts the views of all tabs in Miller columns in the Columns layout, and back in their own mode after it. */
+    void followLayoutInAllViews();
+    /** The entries of the Layout menu, each with its layout as data. */
+    QList<QAction *> m_layoutActions;
     bool m_docked = false;
     /** The dock with the places and the button for the settings below them. */
     DolphinDockWidget *m_placesDock = nullptr;

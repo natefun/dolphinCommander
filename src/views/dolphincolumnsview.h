@@ -69,6 +69,14 @@ public:
     /// columns start at @p url instead of following the columns already open.
     void markNextUrlAsPlace(const QUrl &url);
 
+    /**
+     * Opens the folders above the first column as columns, from the home folder for a folder in it and from
+     * the root otherwise, as OneCommander's Columns layout shows them from the drive down.
+     */
+    void showParentColumns();
+    /** Keeps the folders above the first column open as columns, after every change of folder too. */
+    void setParentColumnsShown(bool shown);
+
 public Q_SLOTS:
     void paste() override;
 
@@ -189,6 +197,7 @@ private:
 
     QList<DolphinColumnPane *> m_columns;
     int m_activeColumn = -1;
+    bool m_parentColumnsShown = false;
 
     bool m_columnsInitialized = false;
     bool m_blockNavigation = false;

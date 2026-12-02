@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <!DOCTYPE gui SYSTEM "kpartgui.dtd">
-<gui name="dolphin" version="70">
+<gui name="dolphin" version="72">
     <MenuBar>
         <Menu name="file">
             <Action name="new_menu" />
@@ -85,6 +85,7 @@
                 <Action name="hide_columns_when_narrow" />
                 <Action name="age_stripes" />
                 <Action name="colored_badges" />
+                <Action name="row_checkboxes" />
                 <Action name="compact_rows" />
                 <Action name="folders_sorted_by_name" />
                 <Action name="item_scrolling" />
@@ -95,6 +96,7 @@
                 <Action name="dock_window" />
                 <Action name="thin_scrollbars" />
                 <Action name="show_drives_card" />
+                <Action name="show_places_list" />
                 <Action name="auto_thumbs_details" />
                 <Separator/>
                 <Action name="make_default_file_manager" />
@@ -137,6 +139,7 @@
             <Separator/>
             <Action name="browse_phone" />
             <Action name="scan_network" />
+            <Action name="monitor_folder" />
         </Menu>
         <Menu name="tools">
             <Action name="open_preferred_search_tool" />

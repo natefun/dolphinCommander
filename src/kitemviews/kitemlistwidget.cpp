@@ -116,6 +116,17 @@ bool KItemListWidget::isToDoName(const QString &name)
 
 static bool s_ageStripes = false;
 static bool s_badges = false;
+static bool s_checkboxes = false;
+
+void KItemListWidget::setCheckboxesShown(bool shown)
+{
+    s_checkboxes = shown;
+}
+
+bool KItemListWidget::checkboxesShown()
+{
+    return s_checkboxes;
+}
 
 void KItemListWidget::setBadgesShown(bool shown)
 {
@@ -159,8 +170,13 @@ void KItemListWidget::paint(QPainter *painter, const QStyleOptionGraphicsItem *o
     }
 
     // A color label is a tag named like the color: tint the row with it.
-    static const QStringList labelColors =
-        {QStringLiteral("red"), QStringLiteral("orange"), QStringLiteral("yellow"), QStringLiteral("green"), QStringLiteral("blue"), QStringLiteral("purple")};
+    static const QStringList labelColors = {QStringLiteral("red"),
+                                            QStringLiteral("orange"),
+                                            QStringLiteral("yellow"),
+                                            QStringLiteral("green"),
+                                            QStringLiteral("blue"),
+                                            QStringLiteral("purple"),
+                                            QStringLiteral("gray")};
     const QString tags = m_data.value("tags").toString();
     if (!tags.isEmpty()) {
         for (const QString &color : labelColors) {
@@ -481,7 +497,7 @@ bool KItemListWidget::contains(const QPointF &point) const
         return false;
     }
 
-    return selectionRectFull().contains(point) || expansionToggleRect().contains(point);
+    return selectionRectFull().contains(point) || expansionToggleRect().contains(point) || checkboxRect().contains(point);
 }
 
 QRectF KItemListWidget::textFocusRect() const
@@ -490,6 +506,11 @@ QRectF KItemListWidget::textFocusRect() const
 }
 
 QRectF KItemListWidget::selectionToggleRect() const
+{
+    return QRectF();
+}
+
+QRectF KItemListWidget::checkboxRect() const
 {
     return QRectF();
 }

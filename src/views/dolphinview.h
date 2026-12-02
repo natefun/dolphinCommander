@@ -198,6 +198,12 @@ public:
      */
     void markUrlAsCurrent(const QUrl &url);
 
+    /**
+     * Selects only the item at @p url, makes it the current item and scrolls to it: now if it is listed,
+     * or when the folder has been read.
+     */
+    void selectAndShowUrl(const QUrl &url);
+
     /// Gives the selection to the part of the view that shows url(), where marked and created items are selected.
     virtual void activateUrlFolder();
 

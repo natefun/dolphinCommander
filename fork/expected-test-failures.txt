@@ -32,6 +32,9 @@ DolphinMainWindowTest::testAutoSaveSession()
 DolphinMainWindowTest::testCreateDirectoryFocus(icons)
 DolphinMainWindowTest::testCreateSubdirectory()
 DolphinMainWindowTest::testInlineRename()
+# Waits 5 seconds for the file watcher to report a removed file, which it sometimes misses under load
+# (also before the changes of 2026-12-01: 1 of 3 runs of the suite at that commit).
+DolphinColumnsViewTest::testTheContentWidthFollowsInsertedAndRemovedNames()
 
 # The fork opens folders in the details view, the test expects Dolphin's icons view.
 DolphinViewContainerTest::testEachViewModeKeepsItsOwnZoomLevel()
@@ -44,9 +47,26 @@ DolphinViewContainerTest::testTheSmallStatusBarStaysOffTheScrollbars()
 DolphinViewContainerTest::testTheSmallStatusBarStaysLeftOfTheColumnScrollBar()
 DolphinViewContainerTest::testTheSmallStatusBarMovesDownWhenTheScrollbarHides()
 
+# Flaky since the merge of Dolphin master in PR #7, on a different row each run, also on 636c71dd0 (that merge's tip): the view sometimes reports its folder removed.
+DolphinViewContainerTest::testAFileTypedAsTheLocationOpensItsFolder(*)
+DolphinViewContainerTest::testARemovedFolderMovesTheViewToItsParent(*)
+DolphinViewContainerTest::testALocationThatRedirectsShowsItsTarget(*)
+
 # The fork's location bar goes back to its buttons on every change of folder; there is no setting
 # for an editable one.
 DolphinViewContainerTest::testTheEditableLocationFollowsASwitchToAndFromColumns()
 
 # The fork's own appdata file gets a warning from some versions of appstreamcli (Manjaro's), not from Arch's.
 suite:appstreamtest
+
+# The fork's lists start as OneCommander's: 16-pixel file type icons without thumbnails. These tests wait for a
+# thumbnail, or count on Dolphin's taller rows to have items out of sight.
+DolphinMainWindowTest::testRenameThatHidesItemDoesNotScroll()
+DolphinMainWindowTest::testRenameWithoutResortDoesNotScroll()
+DolphinMainWindowTest::testScrollToRenamedItem()
+DolphinMainWindowTest::testThumbnailAfterRename()
+
+# The sidebar is OneCommander's cards, and KDE's list of places in it is hidden until View > Places List in the
+# Sidebar shows it. These tests wait for that list to show up with the sidebar.
+DolphinMainWindowTest::testFocusPlacesPanel()
+DolphinMainWindowTest::testPlacesPanelWidthResistance()

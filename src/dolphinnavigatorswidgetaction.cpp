@@ -18,11 +18,20 @@
 #include <KIO/CommandLauncherJob>
 #include <KJob>
 
+#include <KIO/Global>
+
 #include <QApplication>
+#include <QClipboard>
 #include <QHBoxLayout>
+#include <QLabel>
+#include <QLineEdit>
+#include <QMenu>
 #include <QPushButton>
 #include <QStyle>
+#include <QTimer>
 #include <QToolBar>
+#include <QToolButton>
+#include <QWidgetAction>
 
 DolphinNavigatorsWidgetAction::DolphinNavigatorsWidgetAction(QWidget *parent)
     : QWidgetAction{parent}
@@ -203,6 +212,7 @@ QWidget *DolphinNavigatorsWidgetAction::createNavigatorWidget(Side side) const
         layout->addWidget(leadingSpacing);
     }
     auto urlNavigator = new DolphinUrlNavigator(navigatorWidget);
+    layout->addWidget(newPathMenuButton(urlNavigator, navigatorWidget));
     layout->addWidget(urlNavigator);
 
     auto emptyTrashButton = newEmptyTrashButton(urlNavigator, navigatorWidget);
@@ -241,6 +251,99 @@ QWidget *DolphinNavigatorsWidgetAction::createNavigatorWidget(Side side) const
     auto trailingSpacing = new QWidget{navigatorWidget};
     layout->addWidget(trailingSpacing);
     return navigatorWidget;
+}
+
+QToolButton *DolphinNavigatorsWidgetAction::newPathMenuButton(DolphinUrlNavigator *urlNavigator, QWidget *parent) const
+{
+    // OneCommander's "≡" at the left of the path: the path to edit or copy, the parent folders and the tab's history.
+    auto *button = new QToolButton(parent);
+    button->setObjectName(QStringLiteral("pathMenuButton"));
+    button->setIcon(QIcon::fromTheme(QStringLiteral("application-menu")));
+    button->setToolTip(i18nc("@info:tooltip", "Path, parent folders and history"));
+    button->setAutoRaise(true);
+    button->setFocusPolicy(Qt::NoFocus);
+    button->setPopupMode(QToolButton::InstantPopup);
+    auto *menu = new QMenu(button);
+    button->setMenu(menu);
+    connect(menu, &QMenu::aboutToShow, menu, [menu, urlNavigator]() {
+        menu->clear();
+        const QUrl current = urlNavigator->locationUrl();
+
+        // The path, selected, to type over or copy.
+        auto *pathRow = new QWidget(menu);
+        auto *pathLayout = new QHBoxLayout(pathRow);
+        pathLayout->setContentsMargins(6, 4, 6, 4);
+        auto *pathEdit = new QLineEdit(current.toDisplayString(QUrl::PreferLocalFile), pathRow);
+        pathEdit->setObjectName(QStringLiteral("pathMenuEdit"));
+        pathEdit->setMinimumWidth(360);
+        pathEdit->selectAll();
+        pathLayout->addWidget(pathEdit);
+        auto *copy = new QToolButton(pathRow);
+        copy->setIcon(QIcon::fromTheme(QStringLiteral("edit-copy")));
+        copy->setToolTip(i18nc("@info:tooltip", "Copy the path"));
+        copy->setAutoRaise(true);
+        pathLayout->addWidget(copy);
+        QObject::connect(copy, &QToolButton::clicked, menu, [pathEdit, menu]() {
+            QApplication::clipboard()->setText(pathEdit->text());
+            menu->close();
+        });
+        QObject::connect(pathEdit, &QLineEdit::returnPressed, menu, [pathEdit, menu, urlNavigator]() {
+            const QUrl url = QUrl::fromUserInput(pathEdit->text(), QString(), QUrl::AssumeLocalFile);
+            menu->close();
+            if (url.isValid()) {
+                urlNavigator->setLocationUrl(url);
+            }
+        });
+        auto *pathAction = new QWidgetAction(menu);
+        pathAction->setDefaultWidget(pathRow);
+        menu->addAction(pathAction);
+        QTimer::singleShot(0, pathEdit, [pathEdit]() {
+            pathEdit->setFocus();
+        });
+
+        const auto addFolder = [menu, urlNavigator](const QUrl &url) {
+            QString name = url.adjusted(QUrl::StripTrailingSlash).fileName();
+            if (name.isEmpty()) {
+                name = url.toDisplayString(QUrl::PreferLocalFile);
+            }
+            QAction *action = menu->addAction(QIcon::fromTheme(QStringLiteral("folder")), name);
+            action->setToolTip(url.toDisplayString(QUrl::PreferLocalFile));
+            QObject::connect(action, &QAction::triggered, urlNavigator, [urlNavigator, url]() {
+                urlNavigator->setLocationUrl(url);
+            });
+        };
+        // OneCommander's headings over the lists; a section of a menu is only a line with a style sheet.
+        const auto addHeading = [menu](const QString &text) {
+            auto *heading = new QLabel(text, menu);
+            QFont font = heading->font();
+            font.setPointSizeF(font.pointSizeF() * 1.2);
+            heading->setFont(font);
+            heading->setContentsMargins(10, 8, 10, 2);
+            auto *headingAction = new QWidgetAction(menu);
+            headingAction->setDefaultWidget(heading);
+            headingAction->setEnabled(false);
+            menu->addAction(headingAction);
+        };
+        addHeading(i18nc("@title:menu", "Parent folders"));
+        for (QUrl up = KIO::upUrl(current); up.isValid() && up != current && !up.path().isEmpty();) {
+            addFolder(up);
+            const QUrl next = KIO::upUrl(up);
+            if (next == up) {
+                break;
+            }
+            up = next;
+        }
+        addHeading(i18nc("@title:menu", "Tab's history"));
+        QList<QUrl> seen;
+        for (int i = 0; i < urlNavigator->historySize() && seen.size() < 15; ++i) {
+            const QUrl url = urlNavigator->locationUrl(i);
+            if (url.isValid() && !url.isEmpty() && !seen.contains(url)) {
+                seen << url;
+                addFolder(url);
+            }
+        }
+    });
+    return button;
 }
 
 QPushButton *DolphinNavigatorsWidgetAction::emptyTrashButton(DolphinNavigatorsWidgetAction::Side side)

@@ -120,13 +120,78 @@ First side-by-side look. Things the real window has that dolphincommander does n
 
 Whole-screen captures show other windows; only the OneCommander window was captured, with `import -window <id>`.
 
+## Second side-by-side look (2026-12-01)
+
+OneCommander was run in a rootful Xwayland of its own (`Xwayland :7 -geometry 1600x1000 -decorate`) with WPF's hardware
+acceleration off (`HKCU\Software\Microsoft\Avalon.Graphics\DisableHWAcceleration=1`, else every window paints white).
+There XTest clicks and keys reach it, so its menus could be opened and captured; dolphinCommander was run in the same server,
+at the same size, on the same folder, for the comparison.
+
+Done from it:
+
+- Right-click menus in OneCommander's order and captions: the row of tag colors (with gray), Rename, New folder from
+  selection, Create file template, Open in…, Compress (zip), Regenerate thumbnail; Open; Cut, Copy, Copy and Move to the
+  opposite pane, Copy as path; Create shortcut or link, Delete, Rename; Properties. Empty space: New… (Folder, File, Note),
+  Open in command shell, Copy as path, Paste, Properties.
+- Defaults as OneCommander starts: OneCommander's dark colors, 16-pixel file type icons without thumbnails, no folder tree
+  in the list, no details pane and no status bar, columns Name, extension ([DIR] for folders), age and date, size, and no
+  size for folders. The age is OneCommander's badge (0', 3h, 12d, 2M, 1y, in its pastel colors) in front of a
+  yyyy-MM-dd HH:mm date. Links are in the plain font.
+- Left column: the program's name at the top, Drives (with the drives that are not mounted, mounted by a click),
+  Network, a group named after the user with the usual folders, a "New group" button and History, each card with
+  OneCommander's "…" menu; KDE's list of places is hidden (View: Places List in the Sidebar shows it again).
+- Menus in OneCommander's lighter grey with a heavy black frame and compact rows; the path in the path bar is large.
+- Next to the folder name: sort, file views, "+", clipboard and scripts buttons, and the size of the selection and of all.
+
+- The "≡" at the left of the path bar: the path to type over or copy, the parent folders and the tab's history.
+- A checkbox at the end of each row of the details view, which selects and deselects the row (not in the Miller
+  columns); a link icon at the end of the name of a link; the folder's icon on every tab.
+
+Seen but not matched yet: the green dot on the "≡", backslash separators in the path (Linux paths use "/"), blue folder
+icons (the icon theme's), and "Mount folder as new drive letter" (Windows' subst; Add to Places stands in for it).
+
+## The three layouts (2026-12-02)
+
+OneCommander's Layout button (lower left) opens three layouts: Classic (single), Standard (dual) and Columns (dual).
+Captured from the real program and matched:
+
+- Standard: two sides next to each other, each with a list. The details pane is the Details Pane setting, under the list.
+- Columns: the two sides stacked, one above the other. Each is Miller columns from the drive (here the home folder,
+  or / for a folder outside it) down to the current folder, with the details of the folder or selection right of
+  the columns. The strip of parent folders above the list is not shown; the columns are the parents.
+- Classic: one side with a list, and the details on its right.
+- The Layout button opens the three to choose from; Change Layout goes through them in that order. The window opens
+  again in the layout it had.
+- In the Columns layout a view stays in Miller columns wherever it goes, without storing that in the folders' view
+  properties; after it, each view goes back to the mode of its folder.
+
+Not matched: OneCommander's last column in the Columns layout is a list with its columns (extension, age, date);
+ours is the columns view's own list of names.
+
+## The column pane, behavior (2026-12-02)
+
+Driven in the real program, then the same steps in ours:
+
+- The last column is the shown folder itself (OneCommander: This PC, C:, users, nate, with nate's contents last).
+  Ours had only the folders leading to it. That column now lists with the model of the list under it, so the
+  folder is read once, and its column always shows what the list shows.
+- A folder clicked in any column opens; the columns after it are replaced. Same in ours.
+- A file clicked in a column is selected in the list (and the list scrolls to it), not opened; in an earlier
+  column the list first goes to that folder. A second click on it (a double click) opens it.
+- An empty folder's column says "Empty".
+- The columns that have no room become narrow strips with the folder name written upwards, at the left. Same.
+
+Not matched: while the column pane shows, OneCommander puts the column titles where the path bar is and hides
+the path bar; ours keeps the path bar above the columns. Its first column is "This PC" with the drives and their
+usage bars; ours starts at the root folder.
+
 ## OneCommander's own menu captions (read from the strings in its installed program)
 
 Its English captions are in its resources, so the menu wording does not have to be guessed. Context menu entries it has, and what dolphincommander does with each:
 
 - Done now: Browse Phone and Scan Network (Go menu: opens mtp:/ and remote:/), Copy/Move to Recent Destination (File menu, remembers the last 10 copy and move folders), Hide drives from sidebar (View, Appearance and Behavior, or right-click the Drives card), Paste as Hard Links, Open shortcut destination (Open Link Destination), Run as different user, Regenerate thumbnail(s).
 - Already there: New tab / New window / New tab in other pane, Close other tabs, Close stale tabs, Reopen closed tab (Dolphin's recently closed tabs), Copy as path, Copy/Move to the opposite pane, New folder from selection, New note, create file template, Rename with File Automator, Tag (color), sort orders, Change alias, favorite group move/rename/delete, scripts open/remove, Open in command shell.
-- Not done: Map network drive and Mount folder as drive letter (Windows drive letters), Scan network (deep), Start/Stop monitoring a drive for changes.
+- Not done: Map network drive and Mount folder as drive letter (Windows drive letters), Scan network (deep). Done now: Monitor Folder for Changes (Go menu, watches the folder and what is below it).
 - Preview (from its settings strings): small pictures are shown "Scaled to fit preview pane" or at "Original size"; "Image scaling interpolation" is Pixelated or Smooth (Quick view now has a Pixelated scaling checkbox); preview has "Multimedia" and "Text/plain" tabs; Esc or Space closes the preview; there is an option for QuickLook instead of the built-in preview (Windows only).
 
 ## OneCommander's Settings captions, checked against dolphincommander

@@ -63,6 +63,7 @@
 #include <KConfig>
 #include <KConfigGui>
 #include <KDialogJobUiDelegate>
+#include <KDirWatch>
 #include <KDualAction>
 #include <KFileItemListProperties>
 #include <KFileMetaData/UserMetaData>
@@ -79,6 +80,7 @@
 #include <KJobWidgets>
 #include <KLocalizedString>
 #include <KMessageBox>
+#include <KPropertiesDialog>
 #include <KProtocolInfo>
 #include <KProtocolManager>
 #include <KRecentFilesAction>
@@ -207,6 +209,12 @@ DolphinMainWindow::DolphinMainWindow()
 
     setStateConfigGroup("State");
 
+    // The buttons next to the folder name of each pane show actions of the window the pane is in.
+    ViewHeader::setActionProvider([](QWidget *from, const QString &name) -> QAction * {
+        auto *window = qobject_cast<DolphinMainWindow *>(from->window());
+        return window ? window->actionCollection()->action(name) : nullptr;
+    });
+
 #if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
     new KColorSchemeManager(this); // Sets a sensible color scheme which fixes unreadable icons and text on Windows.
 #endif
@@ -246,6 +254,9 @@ DolphinMainWindow::DolphinMainWindow()
                                       Q_ARG(DolphinTabBar *, static_cast<DolphinTabBar *>(other->tabBar())),
                                       Q_ARG(int, -1));
         });
+        // A tab or a split view opened in a layout gets that layout's view and details.
+        connect(tabs, &DolphinTabWidget::tabCountChanged, this, &DolphinMainWindow::followLayoutInAllViews);
+        connect(tabs, &DolphinTabWidget::activeViewChanged, this, &DolphinMainWindow::followLayoutInAllViews);
         connect(tabs, &DolphinTabWidget::tabCopyToOtherSideRequested, this, [this, tabs](int index) {
             DolphinTabWidget *other = tabs == m_leftTabs ? m_rightTabs : m_leftTabs;
             if (DolphinTabPage *page = tabs->tabPageAt(index)) {
@@ -333,6 +344,16 @@ DolphinMainWindow::DolphinMainWindow()
     setupGUI(Save | Create, usePhoneUi ? QStringLiteral("dolphinuiforphones.rc") : QString() /* load the default dolphincommanderui.rc file */);
     stateChanged(QStringLiteral("new_file"));
 
+    // A first start has no saved layout: the sidebar gets the width of OneCommander's left column.
+    if (!KConfigGroup(KSharedConfig::openConfig(), QStringLiteral("State")).hasKey("State")
+        && !KConfigGroup(KSharedConfig::openConfig(), QStringLiteral("MainWindow")).hasKey("State")) {
+        QTimer::singleShot(0, this, [this]() {
+            if (m_placesDock) {
+                resizeDocks({m_placesDock}, {232}, Qt::Horizontal);
+            }
+        });
+    }
+
     // Entries that lead to KDE's websites are not wanted.
     for (const KStandardAction::StandardAction standardAction : {KStandardAction::AboutKDE, KStandardAction::ReportBug, KStandardAction::Donate}) {
         if (QAction *action = actionCollection()->action(KStandardAction::name(standardAction))) {
@@ -408,8 +429,11 @@ DolphinMainWindow::DolphinMainWindow()
 
     QAction *showMenuBarAction = actionCollection()->action(KStandardAction::name(KStandardAction::ShowMenubar));
     showMenuBarAction->setChecked(!menuBar()->isHidden()); // workaround for bug #171080
-    QTimer::singleShot(0, this, [this, showMenuBarAction]() {
-        menuBar()->setVisible(showMenuBarAction->isChecked());
+    // OneCommander has no menu bar: it is hidden at every start, whatever an earlier run left in the configuration.
+    // Ctrl+M still shows it until the window closes.
+    showMenuBarAction->setChecked(false);
+    QTimer::singleShot(0, this, [this]() {
+        menuBar()->setVisible(false);
     });
 
     // Each pane has a menu button, as in OneCommander, which has no menu bar: it shows every menu of the menu bar.
@@ -429,19 +453,6 @@ DolphinMainWindow::DolphinMainWindow()
             }
         }
     });
-
-    // OneCommander has no menu bar: hide it once. It stays hidden unless the user shows it again with Ctrl+M.
-    {
-        KConfigGroup commander(KSharedConfig::openConfig(), QStringLiteral("Commander"));
-        if (!commander.readEntry("MenuBarHiddenOnce", false)) {
-            commander.writeEntry("MenuBarHiddenOnce", true);
-            commander.sync();
-            showMenuBarAction->setChecked(false);
-            QTimer::singleShot(0, this, [this]() {
-                menuBar()->setVisible(false);
-            });
-        }
-    }
 
     auto hamburgerMenu = static_cast<KHamburgerMenu *>(actionCollection()->action(KStandardAction::name(KStandardAction::HamburgerMenu)));
     hamburgerMenu->setMenuBar(menuBar());
@@ -474,9 +485,16 @@ DolphinMainWindow::DolphinMainWindow()
     };
     addMainButton(QStringLiteral("configure"), i18nc("@info:tooltip", "Program settings"), QStringLiteral("commander_settings"));
     addMainButton(QStringLiteral("help-about"), i18nc("@info:tooltip", "About/Help"), KStandardAction::name(KStandardAction::AboutApp));
-    addMainButton(QStringLiteral("view-split-left-right"),
-                  i18nc("@info:tooltip", "Switch between Standard and Columns layouts"),
-                  QStringLiteral("cycle_layout"));
+    // OneCommander's Layout button opens its three layouts to choose from.
+    auto *layoutButton = addMainButton(QStringLiteral("view-split-left-right"),
+                                       i18nc("@info:tooltip", "Switch between Standard and Columns layouts"),
+                                       QStringLiteral("cycle_layout"));
+    layoutButton->disconnect(this);
+    connect(layoutButton, &QToolButton::clicked, this, [this, layoutButton]() {
+        if (auto *layoutMenu = qobject_cast<KActionMenu *>(actionCollection()->action(QStringLiteral("commander_layouts")))) {
+            layoutMenu->menu()->popup(layoutButton->mapToGlobal(QPoint(0, 0)) - QPoint(0, layoutMenu->menu()->sizeHint().height()));
+        }
+    });
     addMainButton(QStringLiteral("edit-find"), i18nc("@info:tooltip", "Search files starting from currently opened folder"), QStringLiteral("toggle_search"));
     addMainButton(QStringLiteral("system-run"), i18nc("@info:tooltip", "File Automator"), QStringLiteral("batch_rename"));
     // "Open new or saved window": a new window, the saved windows (the workspaces) and centering this window.
@@ -1361,7 +1379,7 @@ void DolphinMainWindow::reloadTheme()
 {
     const KConfigGroup group(KSharedConfig::openConfig(), QStringLiteral("Commander"));
     applyTextAndIcons(group.readEntry("FontPointSize", 0), group.readEntry("IconTheme", QString()));
-    applyColorTheme(group.readEntry("ColorTheme", QStringLiteral("system")));
+    applyColorTheme(group.readEntry("ColorTheme", QStringLiteral("dark")));
     applyStyleSheet(group.readEntry("StyleSheet", QString()));
 }
 
@@ -2097,6 +2115,9 @@ void DolphinMainWindow::applyCommanderSetting(const QString &key)
             if (QAction *action = actionCollection()->action(QStringLiteral("make_default_file_manager"))) {
                 action->trigger();
             }
+        } else if (button == QLatin1String("DownloadIconPacks")) {
+            // The desktop's own page for getting icon themes.
+            QProcess::startDetached(QStringLiteral("kcmshell6"), {QStringLiteral("icons")});
         } else if (button == QLatin1String("OpenSettingsFolder")) {
             QDesktopServices::openUrl(QUrl::fromLocalFile(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)));
         } else if (button == QLatin1String("CreateDefaultSidebarFolders")) {
@@ -2150,13 +2171,40 @@ void DolphinMainWindow::applyCommanderSetting(const QString &key)
             scripts->setVisible(on);
         }
     } else if (key == QLatin1String("Layout")) {
-        setCommanderLayout(static_cast<CommanderLayout>(qBound(0, CommanderSettings::intValue(key, 0), 2)));
+        const auto layout = static_cast<CommanderLayout>(qBound(0, CommanderSettings::intValue(key, 0), 2));
+        if (layout != m_commanderLayout) {
+            setCommanderLayout(layout);
+        }
     } else if (key == QLatin1String("HideLastWindow")) {
         CommanderSettings::setValue(QStringLiteral("KeepRunningWhenClosed"), on);
     } else if (key == QLatin1String("LogDetailedMessages")) {
         QLoggingCategory::setFilterRules(on ? QStringLiteral("*.debug=true\n*.info=true") : QStringLiteral("*.debug=false"));
-    } else if (key == QLatin1String("ColorTheme") || key == QLatin1String("FontFamily") || key == QLatin1String("FontPointSize")
-               || key == QLatin1String("FontStretch") || key == QLatin1String("AccentColor")) {
+    } else if (key == QLatin1String("AddToEnvironmentPath") || key == QLatin1String("CreatePSAlias")) {
+        // On Linux the command line names are links in ~/.local/bin: "dolphincommander" for the path, "oc" for the alias.
+        const QString link = QFileInfo(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)).dir().filePath(QStringLiteral("bin/"))
+            + (key == QLatin1String("CreatePSAlias") ? QStringLiteral("oc") : QStringLiteral("dolphincommander"));
+        QFile::remove(link);
+        if (on) {
+            QDir().mkpath(QFileInfo(link).absolutePath());
+            QFile::link(QCoreApplication::applicationFilePath(), link);
+        }
+    } else if (key == QLatin1String("RegistryAddOpenInOC")) {
+        // "Open in OneCommander" in the context menu of folders: a service menu entry.
+        const QString file =
+            QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/kio/servicemenus/dolphincommander-open.desktop");
+        if (on) {
+            QDir().mkpath(QFileInfo(file).absolutePath());
+            QFile desktop(file);
+            if (desktop.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+                desktop.write(
+                    "[Desktop Entry]\nType=Service\nMimeType=inode/directory;\nActions=openInCommander;\nX-KDE-Priority=TopLevel\n\n"
+                    "[Desktop Action openInCommander]\nName=Open in dolphinCommander\nIcon=system-file-manager\nExec=dolphincommander %u\n");
+            }
+        } else {
+            QFile::remove(file);
+        }
+    } else if (key == QLatin1String("ColorTheme") || key == QLatin1String("UseSystemAccentColor") || key == QLatin1String("FontFamily")
+               || key == QLatin1String("FontPointSize") || key == QLatin1String("FontStretch") || key == QLatin1String("AccentColor")) {
         reloadTheme();
     } else if (key == QLatin1String("OptUseThinScrollbar")) {
         setAction(QStringLiteral("thin_scrollbars"), on);
@@ -2539,8 +2587,13 @@ void DolphinMainWindow::swapSides()
 
 void DolphinMainWindow::setColorLabel(const QString &color)
 {
-    static const QStringList colors =
-        {QStringLiteral("red"), QStringLiteral("orange"), QStringLiteral("yellow"), QStringLiteral("green"), QStringLiteral("blue"), QStringLiteral("purple")};
+    static const QStringList colors = {QStringLiteral("red"),
+                                       QStringLiteral("orange"),
+                                       QStringLiteral("yellow"),
+                                       QStringLiteral("green"),
+                                       QStringLiteral("blue"),
+                                       QStringLiteral("purple"),
+                                       QStringLiteral("gray")};
     const KFileItemList items = m_activeViewContainer->view()->selectedItems();
     if (items.isEmpty()) {
         m_activeViewContainer->showMessage(i18nc("@info", "Select the items to label."), KMessageWidget::Information);
@@ -2569,6 +2622,51 @@ void DolphinMainWindow::setColorLabel(const QString &color)
     // Reloading shows the new color, and would forget the selection.
     m_activeViewContainer->view()->reload();
     m_activeViewContainer->view()->markUrlsAsSelected(items.urlList());
+}
+
+void DolphinMainWindow::showSidebarFolderMenu(const QUrl &url, const QPoint &globalPos, const QString &group)
+{
+    QMenu menu(this);
+    QMenu *openIn = menu.addMenu(QIcon::fromTheme(QStringLiteral("folder-open")), i18nc("@title:menu", "Open in…"));
+    openIn->addAction(QIcon::fromTheme(QStringLiteral("tab-new")), i18nc("@action:inmenu", "New Tab"), this, [this, url]() {
+        openNewTab(url);
+    });
+    openIn->addAction(QIcon::fromTheme(QStringLiteral("tab-new")), i18nc("@action:inmenu", "New Tab on the Other Side"), this, [this, url]() {
+        inactiveTabWidget()->openNewTab(url, QUrl());
+    });
+    openIn->addAction(QIcon::fromTheme(QStringLiteral("window-new")), i18nc("@action:inmenu", "New Window"), this, [this, url]() {
+        Dolphin::openNewWindow({url}, this);
+    });
+    if (!group.isEmpty()) {
+        menu.addAction(QIcon::fromTheme(QStringLiteral("list-remove")), i18nc("@action:inmenu", "Remove from Group"), this, [this, url, group]() {
+            m_favoritesPanel->removeFavorite(url, group);
+        });
+        menu.addAction(QIcon::fromTheme(QStringLiteral("edit-rename")), i18nc("@action:inmenu", "Change Alias"), this, [this, url]() {
+            bool ok = false;
+            const QString alias = QInputDialog::getText(this,
+                                                        i18nc("@title:window", "Change Alias"),
+                                                        i18nc("@label:textbox", "Name shown in the sidebar (empty for the folder's own name):"),
+                                                        QLineEdit::Normal,
+                                                        m_favoritesPanel->aliasOf(url),
+                                                        &ok);
+            if (ok) {
+                m_favoritesPanel->setAlias(url, alias.trimmed());
+            }
+        });
+    }
+    menu.addSeparator();
+    menu.addAction(QIcon::fromTheme(QStringLiteral("document-open")), i18nc("@action:inmenu", "Open"), this, [this, url]() {
+        changeUrl(url);
+    });
+    menu.addSeparator();
+    menu.addAction(QIcon::fromTheme(QStringLiteral("edit-copy-path")), i18nc("@action:inmenu", "Copy as Path"), this, [url]() {
+        QApplication::clipboard()->setText(url.isLocalFile() ? url.toLocalFile() : url.toDisplayString());
+    });
+    menu.addSeparator();
+    menu.addAction(QIcon::fromTheme(QStringLiteral("document-properties")), i18nc("@action:inmenu", "Properties"), this, [this, url]() {
+        KPropertiesDialog::showDialog(url, this);
+    });
+    menu.exec(globalPos);
 }
 
 void DolphinMainWindow::syncToOtherSide()
@@ -2729,34 +2827,64 @@ void DolphinMainWindow::showRecentNotifications()
     menu->popup(m_activeViewContainer->mapToGlobal(QPoint(24, 24)));
 }
 
+void DolphinMainWindow::followLayoutInAllViews()
+{
+    // Classic and Columns show the details of the folder or file right of each list; Standard leaves them to the
+    // Details Pane setting, under the list.
+    const bool detailsBeside = m_commanderLayout != CommanderLayout::Standard;
+    const QAction *detailsSetting = actionCollection()->action(QStringLiteral("show_details_pane"));
+    const bool detailsSettingOn = detailsSetting && detailsSetting->isChecked();
+    for (DolphinTabWidget *tabs : {m_leftTabs, m_rightTabs}) {
+        for (int i = 0; tabs && i < tabs->count(); ++i) {
+            for (DolphinViewContainer *container : {tabs->tabPageAt(i)->primaryViewContainer(), tabs->tabPageAt(i)->secondaryViewContainer()}) {
+                if (container) {
+                    container->followLayout();
+                    if (container->isDetailsPaneBeside() != detailsBeside) {
+                        container->setDetailsPaneBeside(detailsBeside);
+                        container->setDetailsPaneShown(detailsBeside || detailsSettingOn);
+                    }
+                }
+            }
+        }
+    }
+}
+
 void DolphinMainWindow::setCommanderLayout(CommanderLayout layout)
 {
+    const bool changed = layout != m_commanderLayout;
     m_commanderLayout = layout;
-    QAction *infoPanel = actionCollection()->action(QStringLiteral("show_information_panel"));
-    switch (layout) {
-    case CommanderLayout::Standard:
-        m_sidesSplitter->showBothSides();
-        if (infoPanel && infoPanel->isChecked()) {
-            infoPanel->trigger();
-        }
-        break;
-    case CommanderLayout::Columns:
-        m_sidesSplitter->showBothSides();
-        if (QAction *columns = actionCollection()->action(QStringLiteral("columns"))) {
-            columns->trigger();
-        }
-        break;
-    case CommanderLayout::Classic: {
-        m_sidesSplitter->showBothSides();
+    // As OneCommander's layouts: Standard has two sides next to each other with lists, Columns two sides above each
+    // other with Miller columns and the details pane, Classic one side with a list and the details pane.
+    const bool columns = layout == CommanderLayout::Columns;
+    m_sidesSplitter->setStacked(columns);
+    m_sidesSplitter->showBothSides();
+
+    // The views of all tabs follow: Miller columns in the Columns layout, back to their own mode after it.
+    setProperty("commanderColumnsLayout", columns);
+    followLayoutInAllViews();
+    QAction *columnsAction = actionCollection()->action(QStringLiteral("columns"));
+    if (columnsAction && m_activeViewContainer) {
+        columnsAction->setChecked(m_activeViewContainer->view()->viewMode() == DolphinView::ColumnsView);
+    }
+
+    if (layout == CommanderLayout::Classic) {
         QWidget *other = inactiveTabWidget();
         const bool otherIsLeft = m_sidesSplitter->widget(0) == other || m_sidesSplitter->widget(0)->isAncestorOf(other);
         m_sidesSplitter->moveDivider(otherIsLeft ? -1 : 1);
-        if (infoPanel && !infoPanel->isChecked()) {
-            infoPanel->trigger();
-        }
-        break;
     }
+
+    // The information panel goes with the details, where there is one (it needs Baloo).
+    const bool wantsDetails = layout != CommanderLayout::Standard;
+    QAction *infoPanel = actionCollection()->action(QStringLiteral("show_information_panel"));
+    // Standard again at the start leaves the panel as it was.
+    if (infoPanel && infoPanel->isChecked() != wantsDetails && (changed || wantsDetails)) {
+        infoPanel->trigger();
     }
+    for (QAction *action : m_layoutActions) {
+        action->setChecked(action->data().toInt() == int(layout));
+    }
+    // As OneCommander, the window opens again in the layout it had.
+    CommanderSettings::setValue(QStringLiteral("Layout"), int(layout));
 }
 
 void DolphinMainWindow::applyFileView(const QString &name)
@@ -2960,9 +3088,10 @@ void DolphinMainWindow::askFirstStartChoices()
     layout->addRow(i18nc("@label:listbox", "Layout:"), layoutChoice);
     auto *themeChoice = new QComboBox(&dialog);
     themeChoice->setObjectName(QStringLiteral("firstTheme"));
+    // OneCommander's dark look comes first: it is what the program starts with.
+    themeChoice->addItem(i18nc("@item:inlistbox", "Dark"), QStringLiteral("dark"));
     themeChoice->addItem(i18nc("@item:inlistbox", "Follow the desktop"), QStringLiteral("system"));
     themeChoice->addItem(i18nc("@item:inlistbox", "Light"), QStringLiteral("light"));
-    themeChoice->addItem(i18nc("@item:inlistbox", "Dark"), QStringLiteral("dark"));
     themeChoice->addItem(i18nc("@item:inlistbox", "Nord"), QStringLiteral("nord"));
     layout->addRow(i18nc("@label:listbox", "Colors:"), themeChoice);
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok, &dialog);
@@ -3169,6 +3298,9 @@ void DolphinMainWindow::applyColorTheme(const QString &theme)
         const QColor accent(CommanderSettings::stringValue(QStringLiteral("AccentColor")).trimmed());
         if (accent.isValid()) {
             highlight = accent;
+        } else if (CommanderSettings::boolValue(QStringLiteral("UseSystemAccentColor"), false)) {
+            // "Use system accent color": the desktop's own highlight.
+            highlight = systemPalette.color(QPalette::Highlight);
         }
         if (theme == QLatin1String("custom")) {
             // window, base, text, highlight: the colors the user chose
@@ -3188,6 +3320,9 @@ void DolphinMainWindow::applyColorTheme(const QString &theme)
         // The panels (path bar, cards, the tab in front) are one step lighter than the window that shows between them.
         palette.setColor(QPalette::Button, dark ? QColor(43, 41, 46) : window);
         palette.setColor(QPalette::Mid, dark ? QColor(70, 68, 74) : QColor(190, 192, 198));
+        // OneCommander's menus are this lighter grey, with lighter lines between their sections.
+        palette.setColor(QPalette::Light, dark ? QColor(61, 59, 64) : QColor(250, 250, 252));
+        palette.setColor(QPalette::Midlight, dark ? QColor(92, 90, 96) : QColor(214, 216, 220));
         palette.setColor(QPalette::ButtonText, text);
         palette.setColor(QPalette::ToolTipBase, base);
         palette.setColor(QPalette::ToolTipText, text);
@@ -3291,6 +3426,8 @@ void DolphinMainWindow::applyStyleSheet(const QString &styleSheet)
     static const QString flatLook = QStringLiteral(
         "QTabBar { background: palette(window); }"
         "KUrlNavigator { background: palette(button); }"
+        // OneCommander's path: large and not bold. The sheet sets it, as a sheet keeps the navigator's own font from its buttons.
+        "KDEPrivate--KUrlNavigatorButton { font-size: 13.5pt; }"
         "QTabBar::tab { background: transparent; border: none; padding: 4px 12px; min-height: 18px; border-top-left-radius: 4px; border-top-right-radius: 4px; "
         "}"
         "QTabBar::tab:selected { background: palette(button); }"
@@ -3298,10 +3435,16 @@ void DolphinMainWindow::applyStyleSheet(const QString &styleSheet)
         "QToolButton { border: none; background: transparent; border-radius: 2px; padding: 2px; }"
         "QToolButton:hover { background: rgba(255, 255, 255, 24); }"
         "QToolButton:checked, QToolButton:pressed { background: palette(highlight); }"
-        "QMenu { background: palette(button); border: 1px solid palette(mid); padding: 2px; }"
-        "QMenu::item { padding: 4px 22px; }"
+        // OneCommander's buttons that open a menu have no arrow.
+        "QToolButton[popupMode=\"2\"]::menu-indicator { image: none; width: 0; }"
+        "QToolButton[popupMode=\"2\"] { padding-right: 2px; }"
+        // OneCommander's menus: lighter than the panels, in a heavy black frame, with compact rows.
+        "QMenu { background: palette(light); border: 6px solid black; border-radius: 10px; padding: 4px 2px; }"
+        "QMenu::item { padding: 2px 22px 2px 26px; }"
+        "QMenu::icon { padding-left: 6px; }"
         "QMenu::item:selected { background: palette(highlight); }"
-        "QMenu::separator { height: 1px; background: palette(mid); margin: 3px 6px; }"
+        "QMenu::item:disabled { color: palette(mid); }"
+        "QMenu::separator { height: 1px; background: palette(midlight); margin: 4px 8px; }"
         "QToolTip { background: palette(button); color: palette(window-text); border: 1px solid palette(mid); }"
         "QSplitter::handle { background: palette(window); }"
         "QAbstractItemView, QGraphicsView { border: none; }"
@@ -3311,7 +3454,7 @@ void DolphinMainWindow::applyStyleSheet(const QString &styleSheet)
         "QScrollBar::handle:horizontal { background: palette(mid); border-radius: 3px; min-width: 24px; }"
         "QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }"
         "QScrollBar::add-page, QScrollBar::sub-page { background: none; }");
-    const QString theme = KConfigGroup(KSharedConfig::openConfig(), QStringLiteral("Commander")).readEntry("ColorTheme", QStringLiteral("system"));
+    const QString theme = KConfigGroup(KSharedConfig::openConfig(), QStringLiteral("Commander")).readEntry("ColorTheme", QStringLiteral("dark"));
     const bool ownLook = theme == QLatin1String("dark") || theme == QLatin1String("nord") || theme == QLatin1String("custom");
     QString sheet = ownLook ? flatLook + QLatin1Char('\n') + styleSheet : styleSheet;
     if (thin) {
@@ -3350,7 +3493,7 @@ bool DolphinMainWindow::exportTheme(const QString &path)
     const KConfigGroup current(KSharedConfig::openConfig(), QStringLiteral("Commander"));
     KConfig file(path, KConfig::SimpleConfig);
     KConfigGroup theme(&file, QStringLiteral("Theme"));
-    theme.writeEntry("ColorTheme", current.readEntry("ColorTheme", QStringLiteral("system")));
+    theme.writeEntry("ColorTheme", current.readEntry("ColorTheme", QStringLiteral("dark")));
     theme.writeEntry("CustomTheme", current.readEntry("CustomTheme", QStringList()));
     theme.writeEntry("FontPointSize", current.readEntry("FontPointSize", 0));
     theme.writeEntry("IconTheme", current.readEntry("IconTheme", QString()));
@@ -3371,7 +3514,7 @@ bool DolphinMainWindow::importTheme(const QString &path)
     KConfigGroup current(KSharedConfig::openConfig(), QStringLiteral("Commander"));
     current.writeEntry("CustomTheme", theme.readEntry("CustomTheme", QStringList()));
     applyTextAndIcons(theme.readEntry("FontPointSize", 0), theme.readEntry("IconTheme", QString()));
-    applyColorTheme(theme.readEntry("ColorTheme", QStringLiteral("system")));
+    applyColorTheme(theme.readEntry("ColorTheme", QStringLiteral("dark")));
     applyStyleSheet(theme.readEntry("StyleSheet", QString()));
     return true;
 }
@@ -3938,26 +4081,26 @@ void DolphinMainWindow::setupActions()
                         + cutCopyPastePara);
 
     QAction *copyToOtherViewAction = actionCollection()->addAction(QStringLiteral("copy_to_inactive_split_view"));
-    copyToOtherViewAction->setText(i18nc("@action:inmenu", "Copy to Other View"));
-    m_actionTextHelper->registerTextWhenNothingIsSelected(copyToOtherViewAction, i18nc("@action:inmenu", "Copy to Other View…"));
+    copyToOtherViewAction->setText(i18nc("@action:inmenu", "Copy to the Opposite Pane"));
+    m_actionTextHelper->registerTextWhenNothingIsSelected(copyToOtherViewAction, i18nc("@action:inmenu", "Copy to the Opposite Pane…"));
     copyToOtherViewAction->setWhatsThis(xi18nc("@info:whatsthis Copy",
                                                "This copies the selected items from "
                                                "the view in focus to the other view. "
                                                "(Only available while in Split View mode.)"));
     copyToOtherViewAction->setIcon(QIcon::fromTheme(QStringLiteral("edit-copy")));
-    copyToOtherViewAction->setIconText(i18nc("@action:inmenu Edit", "Copy to Other View"));
+    copyToOtherViewAction->setIconText(i18nc("@action:inmenu Edit", "Copy to the Opposite Pane"));
     actionCollection()->setDefaultShortcuts(copyToOtherViewAction, {QKeySequence(Qt::Key_F5), QKeySequence(Qt::ALT | Qt::Key_C)});
     connect(copyToOtherViewAction, &QAction::triggered, this, &DolphinMainWindow::copyToInactiveSplitView);
 
     QAction *moveToOtherViewAction = actionCollection()->addAction(QStringLiteral("move_to_inactive_split_view"));
-    moveToOtherViewAction->setText(i18nc("@action:inmenu", "Move to Other View"));
-    m_actionTextHelper->registerTextWhenNothingIsSelected(moveToOtherViewAction, i18nc("@action:inmenu", "Move to Other View…"));
+    moveToOtherViewAction->setText(i18nc("@action:inmenu", "Move to the Opposite Pane"));
+    m_actionTextHelper->registerTextWhenNothingIsSelected(moveToOtherViewAction, i18nc("@action:inmenu", "Move to the Opposite Pane…"));
     moveToOtherViewAction->setWhatsThis(xi18nc("@info:whatsthis Move",
                                                "This moves the selected items from "
                                                "the view in focus to the other view. "
                                                "(Only available while in Split View mode.)"));
     moveToOtherViewAction->setIcon(QIcon::fromTheme(QStringLiteral("edit-cut")));
-    moveToOtherViewAction->setIconText(i18nc("@action:inmenu Edit", "Move to Other View"));
+    moveToOtherViewAction->setIconText(i18nc("@action:inmenu Edit", "Move to the Opposite Pane"));
     actionCollection()->setDefaultShortcuts(moveToOtherViewAction, {QKeySequence(Qt::Key_F6), QKeySequence(Qt::ALT | Qt::Key_M)});
     connect(moveToOtherViewAction, &QAction::triggered, this, &DolphinMainWindow::moveToInactiveSplitView);
 
@@ -4034,14 +4177,16 @@ void DolphinMainWindow::setupActions()
     const struct {
         const char *name;
         const char *label;
-    } labelColors[] = {{"red", "Red"}, {"orange", "Orange"}, {"yellow", "Yellow"}, {"green", "Green"}, {"blue", "Blue"}, {"purple", "Purple"}};
+    } labelColors[] =
+        {{"red", "Red"}, {"orange", "Orange"}, {"yellow", "Yellow"}, {"green", "Green"}, {"blue", "Blue"}, {"purple", "Purple"}, {"gray", "Gray"}};
     int labelNumber = 0;
     for (const auto &entry : labelColors) {
         const QString name = QString::fromLatin1(entry.name);
         QPixmap swatch(16, 16);
         swatch.fill(QColor(name));
-        // The colors have the numbers 1 to 6 as accelerators: Ctrl+Alt+T, then the number (OneCommander's tag popup).
+        // The colors have the numbers 1 to 7 as accelerators: Ctrl+Alt+T, then the number (OneCommander's tag popup).
         auto *colorAction = new QAction(QIcon(swatch), QStringLiteral("&%1 ").arg(++labelNumber) + i18nc("@action:inmenu color label", entry.label), labelMenu);
+        colorAction->setData(name); // The swatch row of the context menu finds the colors by it.
         labelMenu->addAction(colorAction);
         connect(colorAction, &QAction::triggered, this, [this, name]() {
             setColorLabel(name);
@@ -4049,6 +4194,7 @@ void DolphinMainWindow::setupActions()
     }
     labelMenu->addSeparator();
     auto *noLabel = new QAction(i18nc("@action:inmenu", "No Color Label"), labelMenu);
+    noLabel->setData(QStringLiteral("none"));
     labelMenu->addAction(noLabel);
     connect(noLabel, &QAction::triggered, this, [this]() {
         setColorLabel(QString());
@@ -4128,8 +4274,8 @@ void DolphinMainWindow::setupActions()
     });
 
     QAction *badges = actionCollection()->addAction(QStringLiteral("colored_badges"));
-    badges->setText(i18nc("@action:inmenu", "Colored Badges for Dates and Sizes"));
-    badges->setToolTip(i18nc("@info:tooltip", "Draw the dates on a badge by age (red today, blue a year ago) and the sizes on one from green to red."));
+    badges->setText(i18nc("@action:inmenu", "Age Badges"));
+    badges->setToolTip(i18nc("@info:tooltip", "Show OneCommander's age of each date on a colored badge in front of it: 5', 3h, 12d, 2M, 1y."));
     badges->setIcon(QIcon::fromTheme(QStringLiteral("color-management")));
     badges->setCheckable(true);
     const bool badgesOn = KConfigGroup(KSharedConfig::openConfig(), QStringLiteral("Commander")).readEntry("ColoredBadges", true);
@@ -4143,18 +4289,40 @@ void DolphinMainWindow::setupActions()
         }
     });
 
+    QAction *checkboxes = actionCollection()->addAction(QStringLiteral("row_checkboxes"));
+    checkboxes->setText(i18nc("@action:inmenu", "Checkboxes at the End of the Rows"));
+    checkboxes->setToolTip(
+        i18nc("@info:tooltip", "OneCommander's checkbox at the right of each row of the details view: a click selects or deselects the row."));
+    checkboxes->setIcon(QIcon::fromTheme(QStringLiteral("checkbox")));
+    checkboxes->setCheckable(true);
+    const bool checkboxesOn = CommanderSettings::boolValue(QStringLiteral("ShowRowCheckboxes"), true);
+    checkboxes->setChecked(checkboxesOn);
+    KItemListWidget::setCheckboxesShown(checkboxesOn);
+    connect(checkboxes, &QAction::toggled, this, [this](bool on) {
+        KItemListWidget::setCheckboxesShown(on);
+        CommanderSettings::setValue(QStringLiteral("ShowRowCheckboxes"), on);
+        for (QWidget *w : findChildren<QWidget *>()) {
+            w->update();
+        }
+    });
+
     auto *layoutMenu = actionCollection()->add<KActionMenu>(QStringLiteral("commander_layouts"));
     layoutMenu->setText(i18nc("@action:inmenu", "Layout"));
     layoutMenu->setIcon(QIcon::fromTheme(QStringLiteral("view-split-left-right")));
+    // In OneCommander's order and words: Classic (one side), Standard (two sides), Columns (two sides).
     const struct {
         const char *label;
         CommanderLayout layout;
-    } layouts[] = {{"Standard: Two Sides", CommanderLayout::Standard},
-                   {"Columns: Miller Columns", CommanderLayout::Columns},
-                   {"Classic: One Side with Information", CommanderLayout::Classic}};
+    } layouts[] = {{"Classic: Single", CommanderLayout::Classic}, {"Standard: Dual", CommanderLayout::Standard}, {"Columns: Dual", CommanderLayout::Columns}};
+    auto *layoutGroup = new QActionGroup(layoutMenu);
     for (const auto &entry : layouts) {
         auto *layoutAction = new QAction(i18nc("@action:inmenu", entry.label), layoutMenu);
+        layoutAction->setCheckable(true);
+        layoutAction->setData(int(entry.layout));
+        layoutAction->setChecked(entry.layout == m_commanderLayout);
+        layoutGroup->addAction(layoutAction);
         layoutMenu->addAction(layoutAction);
+        m_layoutActions.append(layoutAction);
         const CommanderLayout chosen = entry.layout;
         connect(layoutAction, &QAction::triggered, this, [this, chosen]() {
             setCommanderLayout(chosen);
@@ -4163,10 +4331,16 @@ void DolphinMainWindow::setupActions()
 
     QAction *cycleLayout = actionCollection()->addAction(QStringLiteral("cycle_layout"));
     cycleLayout->setText(i18nc("@action:inmenu", "Change Layout"));
-    cycleLayout->setToolTip(i18nc("@info:tooltip", "Switch to the next layout: Standard, Columns, Classic."));
+    cycleLayout->setToolTip(i18nc("@info:tooltip", "Switch to the next layout: Classic, Standard, Columns."));
     cycleLayout->setIcon(QIcon::fromTheme(QStringLiteral("view-split-left-right")));
     connect(cycleLayout, &QAction::triggered, this, [this]() {
-        setCommanderLayout(CommanderLayout((int(m_commanderLayout) + 1) % 3));
+        // Through the layouts in the order of the menu: Classic, Standard, Columns.
+        static const CommanderLayout order[] = {CommanderLayout::Classic, CommanderLayout::Standard, CommanderLayout::Columns};
+        int at = 0;
+        while (order[at] != m_commanderLayout) {
+            ++at;
+        }
+        setCommanderLayout(order[(at + 1) % 3]);
     });
 
     auto *designFileSave = actionCollection()->addAction(QStringLiteral("export_view_design"));
@@ -4353,7 +4527,7 @@ void DolphinMainWindow::setupActions()
     detailsPane->setIcon(QIcon::fromTheme(QStringLiteral("view-right-close")));
     detailsPane->setCheckable(true);
     actionCollection()->setDefaultShortcut(detailsPane, Qt::ALT | Qt::Key_P);
-    detailsPane->setChecked(KConfigGroup(KSharedConfig::openConfig(), QStringLiteral("Commander")).readEntry("ShowDetailsPane", true));
+    detailsPane->setChecked(KConfigGroup(KSharedConfig::openConfig(), QStringLiteral("Commander")).readEntry("ShowDetailsPane", false));
     connect(detailsPane, &QAction::toggled, this, [this](bool on) {
         KConfigGroup(KSharedConfig::openConfig(), QStringLiteral("Commander")).writeEntry("ShowDetailsPane", on);
         for (DolphinTabWidget *tabs : {m_leftTabs, m_rightTabs}) {
@@ -4481,7 +4655,7 @@ void DolphinMainWindow::setupActions()
     });
 
     QAction *copySelectedPath = actionCollection()->addAction(QStringLiteral("copy_selected_path"));
-    copySelectedPath->setText(i18nc("@action:inmenu", "Copy Path of the Selected File"));
+    copySelectedPath->setText(i18nc("@action:inmenu", "Copy as Path"));
     copySelectedPath->setIcon(QIcon::fromTheme(QStringLiteral("edit-copy-path")));
     actionCollection()->setDefaultShortcut(copySelectedPath, Qt::CTRL | Qt::SHIFT | Qt::Key_C);
     connect(copySelectedPath, &QAction::triggered, this, [this]() {
@@ -4530,6 +4704,113 @@ void DolphinMainWindow::setupActions()
             return;
         }
         m_activeViewContainer->view()->markUrlsAsSelected({created});
+    });
+
+    QAction *folderFromSelection = actionCollection()->addAction(QStringLiteral("new_folder_from_selection"));
+    folderFromSelection->setText(i18nc("@action:inmenu", "New Folder from Selection…"));
+    folderFromSelection->setToolTip(i18nc("@info:tooltip", "Make a folder here and move the selected items into it."));
+    folderFromSelection->setIcon(QIcon::fromTheme(QStringLiteral("folder-new")));
+    connect(folderFromSelection, &QAction::triggered, this, [this]() {
+        const QUrl folder = m_activeViewContainer->url();
+        const KFileItemList selected = m_activeViewContainer->view()->selectedItems();
+        if (!folder.isLocalFile() || selected.isEmpty()) {
+            m_activeViewContainer->showMessage(i18nc("@info", "Select the items to put in the new folder first."), KMessageWidget::Information);
+            return;
+        }
+        // A single file suggests its own name without the extension.
+        const QString suggestion = (selected.count() == 1 && !selected.first().isDir()) ? QFileInfo(selected.first().name()).completeBaseName()
+                                                                                        : i18nc("@item:intext default name of a new folder", "New Folder");
+        bool accepted = false;
+        const QString name =
+            QInputDialog::getText(this,
+                                  i18nc("@title:window", "New Folder from Selection"),
+                                  i18ncp("@label:textbox", "Folder for the selected item:", "Folder for the %1 selected items:", selected.count()),
+                                  QLineEdit::Normal,
+                                  suggestion,
+                                  &accepted)
+                .trimmed();
+        if (!accepted || name.isEmpty()) {
+            return;
+        }
+        const QString path = folder.toLocalFile() + QLatin1Char('/') + name;
+        if (name.contains(QLatin1Char('/')) || QFileInfo::exists(path) || !QDir().mkdir(path)) {
+            m_activeViewContainer->showMessage(i18nc("@info", "The folder could not be made: the name is already used or not allowed."), KMessageWidget::Error);
+            return;
+        }
+        KIO::CopyJob *job = KIO::move(selected.urlList(), QUrl::fromLocalFile(path));
+        KJobWidgets::setWindow(job, this);
+        job->uiDelegate()->setAutoErrorHandlingEnabled(true);
+        m_activeViewContainer->view()->markUrlsAsSelected({QUrl::fromLocalFile(path)});
+    });
+
+    QAction *compressZip = actionCollection()->addAction(QStringLiteral("compress_zip"));
+    compressZip->setText(i18nc("@action:inmenu", "Compress (zip)"));
+    compressZip->setToolTip(i18nc("@info:tooltip", "Pack the selected items into a zip archive next to them, named after them."));
+    compressZip->setIcon(QIcon::fromTheme(QStringLiteral("archive-insert")));
+    connect(compressZip, &QAction::triggered, this, [this]() {
+        const KFileItemList items = m_activeViewContainer->view()->selectedItems();
+        if (items.isEmpty()) {
+            m_activeViewContainer->showMessage(i18nc("@info", "Select the items first."), KMessageWidget::Information);
+            return;
+        }
+        const QString ark = QStandardPaths::findExecutable(QStringLiteral("ark"));
+        if (ark.isEmpty()) {
+            m_activeViewContainer->showMessage(i18nc("@info", "Ark is needed to pack and unpack, and it is not installed."), KMessageWidget::Warning);
+            return;
+        }
+        // The same call as the "Compress to zip" entry Ark puts in file managers.
+        QStringList arguments{QStringLiteral("--changetofirstpath"), QStringLiteral("--add"), QStringLiteral("--autofilename"), QStringLiteral("zip")};
+        for (const KFileItem &item : items) {
+            arguments << item.url().toString(QUrl::PreferLocalFile);
+        }
+        QProcess::startDetached(ark, arguments);
+    });
+
+    QAction *createLink = actionCollection()->addAction(QStringLiteral("create_link"));
+    createLink->setText(i18nc("@action:inmenu", "Create Shortcut or Link"));
+    createLink->setToolTip(i18nc("@info:tooltip", "Make a symbolic link to each selected item, next to it."));
+    createLink->setIcon(QIcon::fromTheme(QStringLiteral("insert-link")));
+    connect(createLink, &QAction::triggered, this, [this]() {
+        QList<QUrl> made;
+        for (const KFileItem &item : m_activeViewContainer->view()->selectedItems()) {
+            if (!item.isLocalFile()) {
+                continue;
+            }
+            const QFileInfo target(item.localPath());
+            const QString base = target.absolutePath() + QLatin1Char('/')
+                + i18nc("@item:intext name of a new link, %1 is the name of what it links to", "%1 - Link", target.fileName());
+            QString linkPath = base;
+            for (int number = 2; QFileInfo(linkPath).exists() || QFileInfo(linkPath).isSymLink(); ++number) {
+                linkPath = base + QStringLiteral(" (%1)").arg(number);
+            }
+            if (QFile::link(target.fileName(), linkPath)) {
+                made << QUrl::fromLocalFile(linkPath);
+            }
+        }
+        if (made.isEmpty()) {
+            m_activeViewContainer->showMessage(i18nc("@info", "Select items on this computer to link to."), KMessageWidget::Information);
+            return;
+        }
+        m_activeViewContainer->view()->markUrlsAsSelected(made);
+    });
+
+    QAction *otherPaneTab = actionCollection()->addAction(QStringLiteral("open_in_other_pane_tab"));
+    otherPaneTab->setText(i18nc("@action:inmenu", "Open in New Tab on the Other Side"));
+    otherPaneTab->setIcon(QIcon::fromTheme(QStringLiteral("tab-new")));
+    connect(otherPaneTab, &QAction::triggered, this, [this]() {
+        QList<QUrl> folders;
+        for (const KFileItem &item : m_activeViewContainer->view()->selectedItems()) {
+            const QUrl url = DolphinView::openItemAsFolderUrl(item);
+            if (!url.isEmpty()) {
+                folders << url;
+            }
+        }
+        if (folders.isEmpty()) {
+            folders << m_activeViewContainer->url();
+        }
+        for (const QUrl &url : std::as_const(folders)) {
+            inactiveTabWidget()->openNewTab(url, QUrl());
+        }
     });
 
     QAction *newFromTemplate = actionCollection()->addAction(QStringLiteral("new_file_from_template"));
@@ -4673,7 +4954,7 @@ void DolphinMainWindow::setupActions()
         const char *id;
         const char *label;
     } themes[] = {{"system", "Follow the Desktop"}, {"light", "Light"}, {"dark", "Dark"}, {"nord", "Nord"}};
-    const QString savedTheme = KConfigGroup(KSharedConfig::openConfig(), QStringLiteral("Commander")).readEntry("ColorTheme", QStringLiteral("system"));
+    const QString savedTheme = KConfigGroup(KSharedConfig::openConfig(), QStringLiteral("Commander")).readEntry("ColorTheme", QStringLiteral("dark"));
     for (const auto &entry : themes) {
         auto *themeAction = new QAction(i18nc("@action:inmenu", entry.label), themeGroup);
         themeAction->setCheckable(true);
@@ -4831,6 +5112,12 @@ void DolphinMainWindow::setupActions()
     connect(CommanderSettings::notifier(), &CommanderSettings::Notifier::changed, this, &DolphinMainWindow::applyCommanderSetting);
     QApplication::setDoubleClickInterval(CommanderSettings::intValue(QStringLiteral("MouseDebounceTime"), QApplication::doubleClickInterval()));
     QTimer::singleShot(0, this, &DolphinMainWindow::applyPreviewShortcut); // the quick view action is made after this
+    // The layout the window had last time, once the views of both sides are there.
+    QTimer::singleShot(0, this, [this]() {
+        // Always, Standard too: a folder last seen in the Columns layout keeps that view mode in its properties.
+        const int saved = CommanderSettings::intValue(QStringLiteral("Layout"), int(CommanderLayout::Standard));
+        setCommanderLayout(static_cast<CommanderLayout>(qBound(0, saved, 2)));
+    });
 
     // OneCommander's "Browse phone" and "Scan network".
     QAction *browsePhone = actionCollection()->addAction(QStringLiteral("browse_phone"));
@@ -4846,6 +5133,33 @@ void DolphinMainWindow::setupActions()
     scanNetwork->setIcon(QIcon::fromTheme(QStringLiteral("network-workgroup")));
     connect(scanNetwork, &QAction::triggered, this, [this]() {
         changeUrl(QUrl(QStringLiteral("remote:/")));
+    });
+
+    // OneCommander's "Start/Stop monitoring a drive for changes": the folder and what is below it are watched, and every change is told.
+    QAction *monitor = actionCollection()->addAction(QStringLiteral("monitor_folder"));
+    monitor->setText(i18nc("@action:inmenu", "Monitor Folder for Changes"));
+    monitor->setToolTip(i18nc("@info:tooltip", "Tell about every change in this folder and below it, until switched off."));
+    monitor->setIcon(QIcon::fromTheme(QStringLiteral("view-refresh")));
+    monitor->setCheckable(true);
+    connect(monitor, &QAction::toggled, this, [this](bool on) {
+        delete m_folderMonitor;
+        m_folderMonitor = nullptr;
+        setProperty("monitoredChanges", 0);
+        if (!on || !m_activeViewContainer || !m_activeViewContainer->url().isLocalFile()) {
+            return;
+        }
+        m_folderMonitor = new KDirWatch(this);
+        const QString path = m_activeViewContainer->url().toLocalFile();
+        m_folderMonitor->addDir(path, KDirWatch::WatchSubDirs | KDirWatch::WatchFiles);
+        const auto told = [this, path](const QString &changed) {
+            setProperty("monitoredChanges", property("monitoredChanges").toInt() + 1);
+            if (m_activeViewContainer) {
+                m_activeViewContainer->showMessage(i18nc("@info", "Changed: %1", QDir(path).relativeFilePath(changed)), KMessageWidget::Information);
+            }
+        };
+        connect(m_folderMonitor, &KDirWatch::created, this, told);
+        connect(m_folderMonitor, &KDirWatch::deleted, this, told);
+        connect(m_folderMonitor, &KDirWatch::dirty, this, told);
     });
 
     // OneCommander's "Show drives in sidebar" / "Hide drives from sidebar".
@@ -5550,6 +5864,18 @@ void DolphinMainWindow::setupDockWidgets()
     placesLayout->setContentsMargins(0, 0, 0, 0);
     placesLayout->setSpacing(0);
 
+    // OneCommander's strip with the program's icon and name, at the top of the left column.
+    auto *appStrip = new QWidget(placesContainer);
+    appStrip->setObjectName(QStringLiteral("commanderAppStrip"));
+    auto *appStripLayout = new QHBoxLayout(appStrip);
+    appStripLayout->setContentsMargins(10, 6, 8, 2);
+    appStripLayout->setSpacing(6);
+    auto *appIcon = new QLabel(appStrip);
+    appIcon->setPixmap(QApplication::windowIcon().pixmap(16, 16));
+    appStripLayout->addWidget(appIcon);
+    appStripLayout->addWidget(new QLabel(QGuiApplication::applicationDisplayName(), appStrip), 1);
+    placesLayout->addWidget(appStrip);
+
     // OneCommander's Drives card, above the places.
     auto *drivesCard = new DrivesCard(placesContainer);
     drivesCard->setObjectName(QStringLiteral("commanderDrivesCard"));
@@ -5570,6 +5896,38 @@ void DolphinMainWindow::setupDockWidgets()
     connect(drivesCard, &DrivesCard::hideRequested, this, [this]() {
         if (QAction *action = actionCollection()->action(QStringLiteral("show_drives_card"))) {
             action->setChecked(false);
+        }
+    });
+    // OneCommander's menu of the Drives card.
+    connect(drivesCard, &DrivesCard::menuRequested, this, [this, drivesCard](const QPoint &globalPos) {
+        QMenu menu(this);
+        if (QAction *refresh = actionCollection()->action(KStandardAction::name(KStandardAction::Redisplay))) {
+            QAction *refreshAll = menu.addAction(refresh->icon(), i18nc("@action:inmenu", "Refresh Everything"), this, [this, drivesCard]() {
+                drivesCard->update();
+                for (DolphinTabWidget *tabs : {m_leftTabs, m_rightTabs}) {
+                    if (DolphinTabPage *page = tabs->currentTabPage()) {
+                        page->activeViewContainer()->reload();
+                    }
+                }
+            });
+            refreshAll->setShortcut(refresh->shortcut());
+        }
+        menu.addAction(QIcon::fromTheme(QStringLiteral("folder-network")), i18nc("@action:inmenu", "Map Network Drive"), this, [this]() {
+            changeUrl(QUrl(QStringLiteral("remote:/")));
+        });
+        if (QAction *phone = actionCollection()->action(QStringLiteral("browse_phone"))) {
+            menu.addAction(phone);
+        }
+        menu.addSeparator();
+        menu.addAction(QIcon::fromTheme(QStringLiteral("view-hidden")),
+                       i18nc("@action:inmenu", "Hide Drives from Sidebar"),
+                       drivesCard,
+                       &DrivesCard::hideRequested);
+        menu.exec(globalPos);
+    });
+    connect(drivesCard, &DrivesCard::driveContextMenuRequested, this, [this](const QUrl &url, const QPoint &globalPos) {
+        if (url.isValid()) {
+            showSidebarFolderMenu(url, globalPos, QString());
         }
     });
 
@@ -5622,6 +5980,38 @@ void DolphinMainWindow::setupDockWidgets()
     connect(m_favoritesPanel, &FavoritesPanel::urlActivated, this, &DolphinMainWindow::slotPlaceActivated);
     connect(this, &DolphinMainWindow::urlChanged, m_favoritesPanel, &FavoritesPanel::addHistory);
 
+    // OneCommander starts with one group, named after the user, of the usual folders.
+    KConfigGroup commanderGroup(KSharedConfig::openConfig(), QStringLiteral("Commander"));
+    if (!commanderGroup.readEntry("DefaultGroupMade", false)) {
+        commanderGroup.writeEntry("DefaultGroupMade", true);
+        if (m_favoritesPanel->groups().isEmpty()) {
+            QString user = qEnvironmentVariable("USER");
+            if (user.isEmpty()) {
+                user = QDir::home().dirName();
+            }
+            const QList<QStandardPaths::StandardLocation> locations = {QStandardPaths::HomeLocation,
+                                                                       QStandardPaths::DesktopLocation,
+                                                                       QStandardPaths::DocumentsLocation,
+                                                                       QStandardPaths::PicturesLocation,
+                                                                       QStandardPaths::MoviesLocation,
+                                                                       QStandardPaths::MusicLocation,
+                                                                       QStandardPaths::DownloadLocation};
+            m_favoritesPanel->addFavorite(QUrl::fromLocalFile(QStringLiteral("/")), user);
+            m_favoritesPanel->setAlias(QUrl::fromLocalFile(QStringLiteral("/")), i18nc("@item the root folder as a drive", "Root"));
+            QStringList added;
+            for (const auto location : locations) {
+                const QString path = QStandardPaths::writableLocation(location);
+                if (!path.isEmpty() && QFileInfo(path).isDir() && !added.contains(path)) {
+                    added << path;
+                    m_favoritesPanel->addFavorite(QUrl::fromLocalFile(path), user);
+                }
+            }
+            m_favoritesPanel->addFavorite(QUrl(QStringLiteral("recentlyused:/locations/")), user);
+            m_favoritesPanel->setAlias(QUrl(QStringLiteral("recentlyused:/locations/")), i18nc("@item the folders used lately", "Recent"));
+            m_favoritesPanel->addFavorite(QUrl(QStringLiteral("trash:/")), user);
+        }
+    }
+
     // OneCommander's favorite groups, a card for each, under the places. The "+" adds the current folder to the group.
     auto *groupCards = new QWidget(m_placesDock->widget());
     groupCards->setObjectName(QStringLiteral("commanderGroupCards"));
@@ -5633,37 +6023,157 @@ void DolphinMainWindow::setupDockWidgets()
     }
     auto rebuildGroupCards = [this, groupCards, groupCardsLayout]() {
         while (QLayoutItem *item = groupCardsLayout->takeAt(0)) {
-            delete item->widget();
+            // Later: the click that changed the groups may still be on its way through one of these widgets.
+            if (QWidget *widget = item->widget()) {
+                widget->hide();
+                widget->setParent(nullptr);
+                widget->deleteLater();
+            }
             delete item;
         }
         const QStringList groups = m_favoritesPanel->groups();
-        for (const QString &name : groups) {
+        for (int position = 0; position < groups.size(); ++position) {
+            const QString name = groups.at(position);
             auto *card = new FolderCard(groupCards);
-            card->setMaxEntries(12);
+            card->setObjectName(QStringLiteral("commanderGroupCard"));
+            card->setMaxEntries(30);
             card->setTitle(name);
             card->setPlusShown(true);
-            card->setUrls(m_favoritesPanel->favorites(name));
+            card->setMenuShown(true);
+            const QList<QUrl> urls = m_favoritesPanel->favorites(name);
+            QStringList names;
+            for (const QUrl &url : urls) {
+                names << m_favoritesPanel->aliasOf(url);
+            }
+            card->setUrls(urls);
+            card->setNames(names);
             card->setVisible(true);
             connect(card, &FolderCard::urlActivated, this, &DolphinMainWindow::changeUrl);
             connect(card, &FolderCard::plusClicked, this, [this, name]() {
                 m_favoritesPanel->addFavorite(m_activeViewContainer->url(), name);
             });
+            // OneCommander's menu of a group: rename, move and delete it.
+            connect(card, &FolderCard::menuRequested, this, [this, name, position, count = int(groups.size())](const QPoint &globalPos) {
+                QMenu menu(this);
+                menu.addAction(QIcon::fromTheme(QStringLiteral("edit-rename")), i18nc("@action:inmenu", "Rename Group"), this, [this, name]() {
+                    bool ok = false;
+                    const QString newName =
+                        QInputDialog::getText(this, i18nc("@title:window", "Rename Group"), i18nc("@label:textbox", "Name:"), QLineEdit::Normal, name, &ok)
+                            .trimmed();
+                    if (ok && !newName.isEmpty()) {
+                        m_favoritesPanel->renameGroup(name, newName);
+                    }
+                });
+                menu.addSeparator();
+                const struct {
+                    const char *icon;
+                    QString text;
+                    int to;
+                } moves[] = {{"go-up", i18nc("@action:inmenu", "Move Up"), position - 1},
+                             {"go-down", i18nc("@action:inmenu", "Move Down"), position + 1},
+                             {"go-top", i18nc("@action:inmenu", "Move to Top"), 0},
+                             {"go-bottom", i18nc("@action:inmenu", "Move to Bottom"), count - 1}};
+                for (const auto &move : moves) {
+                    QAction *action = menu.addAction(QIcon::fromTheme(QString::fromLatin1(move.icon)), move.text, this, [this, name, to = move.to]() {
+                        m_favoritesPanel->moveGroup(name, to);
+                    });
+                    action->setEnabled(move.to >= 0 && move.to < count && move.to != position);
+                }
+                menu.addSeparator();
+                menu.addAction(QIcon::fromTheme(QStringLiteral("edit-delete")), i18nc("@action:inmenu", "Delete Group"), this, [this, name]() {
+                    m_favoritesPanel->removeGroup(name);
+                });
+                menu.exec(globalPos);
+            });
+            connect(card, &FolderCard::urlContextMenuRequested, this, [this, name](const QUrl &url, const QPoint &globalPos) {
+                showSidebarFolderMenu(url, globalPos, name);
+            });
             groupCardsLayout->addWidget(card);
         }
+        // OneCommander's "New group" button under the groups.
+        auto *newGroup = new QPushButton(i18nc("@action:button", "New group"), groupCards);
+        newGroup->setObjectName(QStringLiteral("commanderNewGroupButton"));
+        newGroup->setFlat(true);
+        newGroup->setCursor(Qt::PointingHandCursor);
+        newGroup->setMinimumHeight(36);
+        newGroup->setStyleSheet(QStringLiteral("QPushButton { background: palette(button); border-radius: 8px; margin: 4px; }"));
+        connect(newGroup, &QPushButton::clicked, this, [this]() {
+            bool ok = false;
+            const QString name =
+                QInputDialog::getText(this, i18nc("@title:window", "New Group"), i18nc("@label:textbox", "Name:"), QLineEdit::Normal, QString(), &ok).trimmed();
+            if (ok && !name.isEmpty()) {
+                m_favoritesPanel->addGroup(name);
+            }
+        });
+        groupCardsLayout->addWidget(newGroup);
     };
     rebuildGroupCards();
     connect(m_favoritesPanel, &FavoritesPanel::changed, this, rebuildGroupCards);
 
     // OneCommander's History card, under the places: the folders opened last.
     auto *historyCard = new FolderCard(m_placesDock->widget());
-    historyCard->setObjectName(QStringLiteral("commanderFolderCard"));
+    historyCard->setObjectName(QStringLiteral("commanderHistoryCard"));
+    historyCard->setMenuShown(true);
     if (auto *placesBox = qobject_cast<QBoxLayout *>(m_placesDock->widget()->layout())) {
-        placesBox->insertWidget(placesBox->indexOf(m_placesPanel) + 1, historyCard);
+        placesBox->insertWidget(placesBox->indexOf(groupCards) + 1, historyCard);
     }
     historyCard->setUrls(m_favoritesPanel->history());
     connect(historyCard, &FolderCard::urlActivated, this, &DolphinMainWindow::changeUrl);
     connect(this, &DolphinMainWindow::urlChanged, historyCard, [this, historyCard]() {
         historyCard->setUrls(m_favoritesPanel->history());
+        historyCard->setVisible(CommanderSettings::boolValue(QStringLiteral("ShowHistoryInSidebar"), true) && !historyCard->urls().isEmpty());
+    });
+    // OneCommander's menu of the History: clear it, or take the pane away.
+    connect(historyCard, &FolderCard::menuRequested, this, [this, historyCard](const QPoint &globalPos) {
+        QMenu menu(this);
+        menu.addAction(QIcon::fromTheme(QStringLiteral("edit-clear-history")), i18nc("@action:inmenu", "Clear"), this, [this, historyCard]() {
+            m_favoritesPanel->clearHistory();
+            historyCard->setUrls({});
+        });
+        menu.addAction(QIcon::fromTheme(QStringLiteral("view-hidden")), i18nc("@action:inmenu", "Remove History Pane"), this, []() {
+            CommanderSettings::setValue(QStringLiteral("ShowHistoryInSidebar"), false);
+        });
+        menu.exec(globalPos);
+    });
+    connect(historyCard, &FolderCard::urlContextMenuRequested, this, [this](const QUrl &url, const QPoint &globalPos) {
+        showSidebarFolderMenu(url, globalPos, QString());
+    });
+    historyCard->setVisible(CommanderSettings::boolValue(QStringLiteral("ShowHistoryInSidebar"), true) && !historyCard->urls().isEmpty());
+
+    // OneCommander has no list of places: the drives, the groups and the history take its room. It can be shown again.
+    auto *sidebarStretch = new QWidget(m_placesDock->widget());
+    sidebarStretch->setObjectName(QStringLiteral("commanderSidebarStretch"));
+    sidebarStretch->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
+    if (auto *placesBox = qobject_cast<QBoxLayout *>(m_placesDock->widget()->layout())) {
+        placesBox->insertWidget(placesBox->indexOf(historyCard) + 1, sidebarStretch);
+    }
+    QAction *placesList = actionCollection()->addAction(QStringLiteral("show_places_list"));
+    placesList->setText(i18nc("@action:inmenu", "Places List in the Sidebar"));
+    placesList->setToolTip(i18nc("@info:tooltip", "Show KDE's list of places in the sidebar, between the drives and the groups."));
+    placesList->setIcon(QIcon::fromTheme(QStringLiteral("compass")));
+    placesList->setCheckable(true);
+    const auto showPlacesList = [this, sidebarStretch](bool on) {
+        m_placesPanel->setVisible(on);
+        sidebarStretch->setVisible(!on);
+    };
+    placesList->setChecked(CommanderSettings::boolValue(QStringLiteral("ShowPlacesList"), false));
+    showPlacesList(placesList->isChecked());
+    connect(placesList, &QAction::toggled, this, [showPlacesList](bool on) {
+        CommanderSettings::setValue(QStringLiteral("ShowPlacesList"), on);
+        showPlacesList(on);
+    });
+
+    // OneCommander's menu of the Network card.
+    networkCard->setMenuShown(true);
+    connect(networkCard, &FolderCard::menuRequested, this, [this](const QPoint &globalPos) {
+        QMenu menu(this);
+        if (QAction *scan = actionCollection()->action(QStringLiteral("scan_network"))) {
+            menu.addAction(scan);
+        }
+        menu.addAction(QIcon::fromTheme(QStringLiteral("view-hidden")), i18nc("@action:inmenu", "Hide Networks Group from Sidebar"), this, []() {
+            CommanderSettings::setValue(QStringLiteral("ShowNetworksInSidebar"), false);
+        });
+        menu.exec(globalPos);
     });
     connect(m_favoritesPanel, &FavoritesPanel::urlActivatedInNewTab, this, &DolphinMainWindow::openNewTab);
     createPanelAction(QIcon::fromTheme(QStringLiteral("folder-favorites")),

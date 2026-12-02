@@ -314,12 +314,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              {{QStringLiteral("ascending"), i18nc("@item:inlistbox", "Ascending")}, {QStringLiteral("descending"), i18nc("@item:inlistbox", "Descending")}},
              live);
         flag(view, sorting, QStringLiteral("SortKeepFoldersOnTop"), i18nc("@option:check", "Keep folders above files"), true, live);
-        flag(view,
-             sorting,
-             QStringLiteral("ShowKeepFoldersOnTopToggle"),
-             i18nc("@option:check", "Show toggle for listing folders above files"),
-             false,
-             not_yet);
+        flag(view, sorting, QStringLiteral("ShowKeepFoldersOnTopToggle"), i18nc("@option:check", "Show toggle for listing folders above files"), false, live);
         flag(view,
              sorting,
              QStringLiteral("FoldersSortedByName"),
@@ -396,7 +391,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              QStringLiteral("ExcludedWatcherKeywords"),
              i18nc("@label", "Excluded watcher keywords"),
              QString(),
-             not_yet,
+             live,
              i18nc("@info", "Changes in files with full paths containing these strings won't be reported."));
 
         const QString itemProps = i18nc("@title:group", "Item properties");
@@ -410,16 +405,16 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              itemProps,
              QStringLiteral("DateFormat"),
              i18nc("@label", "Date format"),
-             {{QStringLiteral("system"), i18nc("@item:inlistbox", "Default")},
-              {QStringLiteral("iso"), QStringLiteral("2026-11-24")},
+             {{QStringLiteral("iso"), QStringLiteral("2026-11-24")},
+              {QStringLiteral("system"), i18nc("@item:inlistbox", "As the system shows dates")},
               {QStringLiteral("long"), i18nc("@item:inlistbox", "Long date")}},
              live);
         pick(view,
              itemProps,
              QStringLiteral("TimeFormat"),
              i18nc("@label", "Time format"),
-             {{QStringLiteral("system"), i18nc("@item:inlistbox", "Default")},
-              {QStringLiteral("24h"), QStringLiteral("24h")},
+             {{QStringLiteral("24h"), QStringLiteral("24h")},
+              {QStringLiteral("system"), i18nc("@item:inlistbox", "As the system shows times")},
               {QStringLiteral("12h"), i18nc("@item:inlistbox", "12h with AM/PM")}},
              live);
         pick(view,
@@ -536,7 +531,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
         text(view, icons, QStringLiteral("FileIconsPack"), i18nc("@label", "File icons pack"), QString(), not_yet);
         text(view, icons, QStringLiteral("FolderIconsPack"), i18nc("@label", "Folder icons pack"), QString(), not_yet);
         text(view, icons, QStringLiteral("FolderIconOverride"), i18nc("@label", "Override all folder icons with:"), QString(), live);
-        button(view, icons, QStringLiteral("DownloadIconPacks"), i18nc("@action:button", "Download icon packs"), win);
+        button(view, icons, QStringLiteral("DownloadIconPacks"), i18nc("@action:button", "Download icon packs"), live);
 
         // ---- Columns ----
         const QString widths = i18nc("@title:group", "Pane sizes");
@@ -722,9 +717,9 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              themeHeader,
              QStringLiteral("ColorTheme"),
              i18nc("@label", "Theme"),
-             {{QStringLiteral("system"), i18nc("@item:inlistbox", "Use system theme")},
+             {{QStringLiteral("dark"), i18nc("@item:inlistbox", "Dark")},
+              {QStringLiteral("system"), i18nc("@item:inlistbox", "Use system theme")},
               {QStringLiteral("light"), i18nc("@item:inlistbox", "Light")},
-              {QStringLiteral("dark"), i18nc("@item:inlistbox", "Dark")},
               {QStringLiteral("nord"), i18nc("@item:inlistbox", "Nord")}},
              live);
         text(theme,
@@ -734,7 +729,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              QString(),
              live,
              i18nc("@info", "(HEX value in #RRGGBB format)"));
-        flag(theme, themeHeader, QStringLiteral("UseSystemAccentColor"), i18nc("@option:check", "Use system accent color"), false, win);
+        flag(theme, themeHeader, QStringLiteral("UseSystemAccentColor"), i18nc("@option:check", "Use system accent color"), false, live);
         flag(theme, themeHeader, QStringLiteral("OptUseThinScrollbar"), i18nc("@option:check", "Use thin scrollbar"), false, live);
         const QString ui = i18nc("@title:group", "UI properties");
         text(theme, ui, QStringLiteral("FontFamily"), i18nc("@label", "Font"), QString(), live, i18nc("@info", "Leave empty for the font of the desktop."));
@@ -964,9 +959,14 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              i18nc("@option:check", "Use external updater program instead of PowerShell script"),
              false,
              win);
-        flag(other, misc, QStringLiteral("AddToEnvironmentPath"), i18nc("@option:check", "Add to user PATH variable"), false, win);
-        flag(other, misc, QStringLiteral("CreatePSAlias"), i18nc("@option:check", "Create PowerShell alias 'oc'"), false, win);
-        flag(other, misc, QStringLiteral("RegistryAddOpenInOC"), i18nc("@option:check", "Add \"Open in OneCommander\" context menu"), false, win);
+        flag(other, misc, QStringLiteral("AddToEnvironmentPath"), i18nc("@option:check", "Add to user PATH variable (a link in ~/.local/bin)"), false, live);
+        flag(other, misc, QStringLiteral("CreatePSAlias"), i18nc("@option:check", "Create the command 'oc' (a link in ~/.local/bin)"), false, live);
+        flag(other,
+             misc,
+             QStringLiteral("RegistryAddOpenInOC"),
+             i18nc("@option:check", "Add \"Open in dolphinCommander\" to the context menu of folders"),
+             false,
+             live);
         text(other, misc, QStringLiteral("EmailNamingFormat"), i18nc("@label", "Email naming format (drag from Outlook)"), QString(), win);
         text(other, misc, QStringLiteral("OneDriveFolderPath"), i18nc("@label", "Path to OneDrive folder"), QString(), win);
         return rows;

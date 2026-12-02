@@ -33,6 +33,12 @@ public:
     ~KFileItemListView() override;
 
     void setPreviewsShown(bool show);
+
+    /**
+     * For a second view of a model that another view keeps up to date: this view then neither sets the roles
+     * of the model nor fetches their values. Set it before the model.
+     */
+    void setOnlyShowsModel(bool onlyShows);
     bool previewsShown() const;
 
     /**
@@ -123,6 +129,7 @@ private:
     void updateSelectedWidgets();
 
     KFileItemModelRolesUpdater *m_modelRolesUpdater;
+    bool m_onlyShowsModel = false;
     QTimer *m_updateVisibleIndexRangeTimer;
     QTimer *m_updateIconSizeTimer;
 

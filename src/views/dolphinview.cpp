@@ -303,6 +303,12 @@ DolphinView::~DolphinView()
         m_statJobForStatusBarText->kill(KJob::Quietly);
     }
     disconnect(m_container->controller(), &KItemListController::modelChanged, this, &DolphinView::slotModelChanged);
+    // The style of the selection mode is a member, which goes before the children: with a style sheet
+    // (OneCommander's look) they style themselves with it, and would use it after it is gone.
+    if (m_proxyStyle) {
+        setStyle(nullptr);
+        m_view->setStyle(nullptr);
+    }
 }
 
 QUrl DolphinView::url() const
@@ -512,6 +518,20 @@ void DolphinView::markUrlAsCurrent(const QUrl &url)
 {
     m_currentItemUrl = url;
     m_scrollToCurrentItem = true;
+}
+
+void DolphinView::selectAndShowUrl(const QUrl &url)
+{
+    const int index = m_model->index(url);
+    if (index < 0) {
+        forceUrlsSelection(url, {url});
+        return;
+    }
+    KItemListSelectionManager *selectionManager = activeSelectionManager();
+    selectionManager->clearSelection();
+    selectionManager->setCurrentItem(index);
+    selectionManager->setSelected(index);
+    activeItemListView()->scrollToItem(index, KItemListView::ViewItemPosition::Middle);
 }
 
 void DolphinView::selectItems(const QRegularExpression &regexp, bool enabled)

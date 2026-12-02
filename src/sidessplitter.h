@@ -28,10 +28,16 @@ public:
     /** Returns whether the side at @p index (0 for the left, 1 for the right) is hidden. */
     bool isSideHidden(int index) const;
 
+    /** Returns whether the sides are stacked, one above the other, instead of next to each other. */
+    bool isStacked() const;
+
+    /** Puts the sides one above the other (the first on top), or next to each other. */
+    void setStacked(bool stacked);
+
     /** Shows both sides, in the widths they had before one of them was hidden. */
     void showBothSides();
 
-    /** Moves the divider one step: -1 to the left, +1 to the right. */
+    /** Moves the divider one step: -1 to the left (or up), +1 to the right (or down). */
     void moveDivider(int direction);
 
 Q_SIGNALS:
@@ -46,6 +52,9 @@ protected:
 private:
     /** Emits hiddenSidesChanged() if a side got hidden or shown since the last time. */
     void updateHiddenSides();
+
+    /** The room the two sides share: the width, or the height when they are stacked. */
+    int length() const;
 
     QList<int> m_widthsBeforeHiding;
     bool m_leftWasHidden = false;
