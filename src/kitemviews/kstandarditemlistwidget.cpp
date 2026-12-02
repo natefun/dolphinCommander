@@ -27,7 +27,9 @@
 #include <QGraphicsScene>
 #include <QGraphicsSceneResizeEvent>
 #include <QGraphicsView>
+#include <QListWidget>
 #include <QPixmapCache>
+#include <QPointer>
 #include <QStyleOption>
 #include <QTextBoundaryFinder>
 #include <QVariantAnimation>
@@ -1013,6 +1015,31 @@ void KStandardItemListWidget::editedRoleChanged(const QByteArray &current, const
     m_roleEditor->setFocus();
     setHovered(false);
     update();
+
+    // OneCommander's "Show rename suggestions popup": a list under the name that does not take the focus from it; a
+    // click puts the suggestion in the editor.
+    if (CommanderSettings::boolValue(QStringLiteral("ShowRenameSuggestions"), false)) {
+        const QStringList suggestions = KItemListRoleEditor::renameSuggestions(text, QDate::currentDate());
+        if (!suggestions.isEmpty()) {
+            auto *list = new QListWidget(parent);
+            list->setObjectName(QStringLiteral("renameSuggestions"));
+            list->setFocusPolicy(Qt::NoFocus);
+            list->addItems(suggestions);
+            const int rowHeight = list->sizeHintForRow(0);
+            list->setFixedSize(qMax(m_roleEditor->width(), list->sizeHintForColumn(0) + 12), rowHeight * int(suggestions.size()) + 4);
+            list->move(m_roleEditor->geometry().bottomLeft() + QPoint(0, 2));
+            QPointer<KItemListRoleEditor> editor = m_roleEditor;
+            connect(list, &QListWidget::itemClicked, list, [editor](QListWidgetItem *item) {
+                if (editor) {
+                    editor->setPlainText(item->text());
+                    editor->setFocus();
+                }
+            });
+            connect(m_roleEditor, &QObject::destroyed, list, &QObject::deleteLater);
+            list->show();
+            list->raise();
+        }
+    }
 }
 
 void KStandardItemListWidget::iconSizeChanged(int current, int previous)

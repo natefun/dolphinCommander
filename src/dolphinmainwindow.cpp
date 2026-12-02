@@ -2174,6 +2174,10 @@ void DolphinMainWindow::applyCommanderSetting(const QString &key)
         if (auto *scripts = findChild<QWidget *>(QStringLiteral("scripts_menu"))) {
             scripts->setVisible(on);
         }
+    } else if (key == QLatin1String("HotkeyVizor")) {
+        if (QAction *dock = actionCollection()->action(QStringLiteral("dock_window"))) {
+            KGlobalAccel::self()->setShortcut(dock, dockWindowShortcuts(), KGlobalAccel::NoAutoloading);
+        }
     } else if (key == QLatin1String("ContextMenuItemPadding")) {
         applyStyleSheet(KConfigGroup(KSharedConfig::openConfig(), QStringLiteral("Commander")).readEntry("StyleSheet", QString()));
     } else if (key == QLatin1String("Layout")) {
@@ -2854,6 +2858,16 @@ void DolphinMainWindow::followLayoutInAllViews()
             }
         }
     }
+}
+
+QList<QKeySequence> DolphinMainWindow::dockWindowShortcuts()
+{
+    // OneCommander's "Use global hotkey Ctrl+` to show docked program window" adds its key to the fork's own.
+    QList<QKeySequence> keys = {QKeySequence(Qt::META | Qt::ALT | Qt::Key_QuoteLeft)};
+    if (CommanderSettings::boolValue(QStringLiteral("HotkeyVizor"), false)) {
+        keys << QKeySequence(Qt::CTRL | Qt::Key_QuoteLeft);
+    }
+    return keys;
 }
 
 void DolphinMainWindow::setCommanderLayout(CommanderLayout layout)
@@ -5086,7 +5100,7 @@ void DolphinMainWindow::setupActions()
     dockAction->setToolTip(i18nc("@info:tooltip", "From any program: brings the window to the lower half of the screen; once more, it is minimized."));
     dockAction->setIcon(QIcon::fromTheme(QStringLiteral("window-duplicate")));
     KGlobalAccel::self()->setDefaultShortcut(dockAction, {QKeySequence(Qt::META | Qt::ALT | Qt::Key_QuoteLeft)});
-    KGlobalAccel::self()->setShortcut(dockAction, {QKeySequence(Qt::META | Qt::ALT | Qt::Key_QuoteLeft)});
+    KGlobalAccel::self()->setShortcut(dockAction, dockWindowShortcuts());
     connect(dockAction, &QAction::triggered, this, &DolphinMainWindow::dockToBottomHalf);
 
     QAction *autoThumbs = actionCollection()->addAction(QStringLiteral("auto_thumbs_details"));

@@ -11,6 +11,8 @@
 
 #include <KTextEdit>
 
+#include <QDate>
+
 enum EditResultDirection {
     EditDone,
     EditNext,
@@ -38,6 +40,12 @@ class DOLPHIN_EXPORT KItemListRoleEditor : public KTextEdit
     Q_OBJECT
 
 public:
+    /**
+     * OneCommander's rename suggestions for @p name: other casings, spaces and underscores or dashes swapped, and
+     * today's date in front, each with the extension kept. Without @p name itself and without repeats.
+     */
+    static QStringList renameSuggestions(const QString &name, const QDate &today);
+
     explicit KItemListRoleEditor(QWidget *parent);
     ~KItemListRoleEditor() override;
 

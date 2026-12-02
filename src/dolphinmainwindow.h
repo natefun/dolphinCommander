@@ -91,6 +91,8 @@ class DolphinMainWindow : public KXmlGuiWindow
     Q_CLASSINFO("D-Bus Interface", "org.kde.dolphin.MainWindow")
 
 public:
+    /** The global keys of the docked window: Meta+Alt+`, and Ctrl+` with OneCommander's "HotkeyVizor". */
+    static QList<QKeySequence> dockWindowShortcuts();
     DolphinMainWindow();
     ~DolphinMainWindow() override;
 

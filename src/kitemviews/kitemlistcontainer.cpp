@@ -215,11 +215,7 @@ void KItemListContainer::wheelEvent(QWheelEvent *event)
         return;
     }
 
-#ifdef Q_OS_MACOS
-    const QPoint scrollDelta = event->hasPixelDelta() ? event->pixelDelta() : event->angleDelta();
-#else
-    const QPoint scrollDelta = event->angleDelta();
-#endif
+    const QPoint scrollDelta = KItemListSmoothScroller::highResolutionScrolling() && event->hasPixelDelta() ? event->pixelDelta() : event->angleDelta();
     // Shift + vertical wheel scrolls horizontally, if there is something to scroll.
     if (event->modifiers().testFlag(Qt::ShiftModifier) && scrollDelta.x() == 0 && scrollDelta.y() != 0 && horizontalScrollBar()->isVisible()) {
         // Swap the axes and drop Shift, as QScrollBar would otherwise scroll by pages.

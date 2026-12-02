@@ -68,6 +68,9 @@ public:
      */
     void handleWheelEvent(QWheelEvent *event);
 
+    /** Whether a touchpad's pixel steps scroll by pixels (always on macOS; OneCommander's setting elsewhere). */
+    static bool highResolutionScrolling();
+
     bool isAnimating();
 Q_SIGNALS:
     /**

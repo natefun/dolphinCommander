@@ -154,7 +154,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              i18nc("@option:check", "Show warning dialog when changing extension during rename"),
              true,
              live);
-        flag(general, interaction, QStringLiteral("ShowRenameSuggestions"), i18nc("@option:check", "Show rename suggestions popup"), false, not_yet);
+        flag(general, interaction, QStringLiteral("ShowRenameSuggestions"), i18nc("@option:check", "Show rename suggestions popup"), false, live);
         pick(general,
              interaction,
              QStringLiteral("RenameOnLostFocus"),
@@ -193,7 +193,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
                live,
                i18nc("@info", "Reduces mouse button noise by setting a delay to ignore rapid, unintended clicks."));
         flag(general, interaction, QStringLiteral("UseSmoothScrolling"), i18nc("@option:check", "Smooth scrolling with mouse wheel"), true, live);
-        flag(general, interaction, QStringLiteral("UseHighResScrolling"), i18nc("@option:check", "Use high-resolution touchpad scrolling"), true, not_yet);
+        flag(general, interaction, QStringLiteral("UseHighResScrolling"), i18nc("@option:check", "Use high-resolution touchpad scrolling"), true, live);
         pick(general,
              interaction,
              QStringLiteral("ScrollingBehavior"),
@@ -292,8 +292,8 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              files,
              QStringLiteral("UseSingleNewItemButton"),
              i18nc("@option:check", "Show a single New Item button instead of 3 buttons for New File/Folder/Note"),
-             false,
-             not_yet);
+             true,
+             live);
 
         const QString sorting = i18nc("@title:group", "Sorting");
         pick(view,
@@ -370,15 +370,15 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              QStringLiteral("ShowFolderSizeOnNetwork"),
              i18nc("@option:check", "Show Folder size on network folders"),
              false,
-             not_yet,
+             live,
              i18nc("@info", "Off by default as it makes browsing network folders slower."));
         flag(view,
              visibility,
              QStringLiteral("ShowMetadataOnNetwork"),
              i18nc("@option:check", "Show Metadata on network files"),
-             false,
-             not_yet,
-             i18nc("@info", "Off by default as it makes browsing network folders slower."));
+             true,
+             live,
+             i18nc("@info", "Turn it off if browsing network folders is slow."));
         flag(view,
              visibility,
              QStringLiteral("ShowFileAttributes"),
@@ -528,8 +528,8 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              win);
 
         const QString icons = i18nc("@title:group", "Icons");
-        text(view, icons, QStringLiteral("FileIconsPack"), i18nc("@label", "File icons pack"), QString(), not_yet);
-        text(view, icons, QStringLiteral("FolderIconsPack"), i18nc("@label", "Folder icons pack"), QString(), not_yet);
+        text(view, icons, QStringLiteral("FileIconsPack"), i18nc("@label", "File icons pack"), QString(), live);
+        text(view, icons, QStringLiteral("FolderIconsPack"), i18nc("@label", "Folder icons pack"), QString(), live);
         flag(view, icons, QStringLiteral("BlueFolderIcons"), i18nc("@option:check", "Blue folder icons, as OneCommander's"), true, live);
         text(view, icons, QStringLiteral("FolderIconOverride"), i18nc("@label", "Override all folder icons with:"), QString(), live);
         button(view, icons, QStringLiteral("DownloadIconPacks"), i18nc("@action:button", "Download icon packs"), live);
@@ -929,7 +929,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              QStringLiteral("HotkeyVizor"),
              i18nc("@option:check", "Use global hotkey Ctrl+` to show docked program window"),
              true,
-             not_yet);
+             live);
         flag(advanced, experimental, QStringLiteral("DialogConnector"), i18nc("@option:check", "Dialog connector"), false, win);
 
         // ---- Other ----
@@ -945,8 +945,8 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              misc,
              QStringLiteral("ExtensionsExecutable"),
              i18nc("@label", "File types (executable)"),
-             QString(),
-             not_yet,
+             QStringLiteral("sh,py"),
+             live,
              i18nc("@info", "File types that will accept a file to be dropped onto."));
         flag(other, misc, QStringLiteral("UpdateToVersionAhead"), i18nc("@option:check", "Update to version ahead (less stable)"), false, win);
         flag(other,

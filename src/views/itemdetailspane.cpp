@@ -316,7 +316,9 @@ void ItemDetailsPane::setContents(const KFileItem &folder, int itemCount, const 
     // text file of those types, or what the file says about itself.
     const int lines = qBound(0, CommanderSettings::intValue(QStringLiteral("MetadataLineCount"), 2), 6);
     QString metadata;
-    if (item.isFile() && item.isLocalFile() && lines > 0) {
+    // OneCommander's "Show Metadata on network files" (on by default): off, a file on a network mount says nothing more.
+    const bool onNetwork = item.isSlow();
+    if (item.isFile() && item.isLocalFile() && lines > 0 && (!onNetwork || CommanderSettings::boolValue(QStringLiteral("ShowMetadataOnNetwork"), true))) {
         metadata = textExcerpt(item.localPath(), lines);
         if (metadata.isEmpty()) {
             metadata = metadataSummary(item.localPath()).join(QString::fromUtf8(" · "));

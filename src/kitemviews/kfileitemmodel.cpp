@@ -17,11 +17,13 @@
 #include "private/kfileitemmodelsortalgorithm.h"
 #include "views/draganddrophelper.h"
 
+#include <KConfigGroup>
 #include <KDirLister>
 #include <KFileMetaData/UserMetaData>
 #include <KIO/Job>
 #include <KIO/ListJob>
 #include <KLocalizedString>
+#include <KSharedConfig>
 #include <KUrlMimeData>
 
 #if HAVE_BALOO
@@ -349,13 +351,65 @@ QString KFileItemModel::customIcon(const KFileItem &item)
             pictures.insert(file.completeBaseName().toLower(), file.absoluteFilePath());
         }
     }
+    // OneCommander's "Folder icons pack" and "File icons pack": an installed icon theme for the icons of folders, or of
+    // files; the user's own pictures come first, the pack before the blue folders.
+    const QString pack = CommanderSettings::stringValue(item.isDir() ? QStringLiteral("FolderIconsPack") : QStringLiteral("FileIconsPack")).trimmed();
+    QString packed;
+    if (!pack.isEmpty()) {
+        packed = iconFromPack(pack, item.iconName());
+        if (packed.isEmpty() && item.isDir()) {
+            packed = iconFromPack(pack, QStringLiteral("folder"));
+        }
+    }
+    const QString fallback = packed.isEmpty() ? plainFolder : packed;
     if (pictures.isEmpty() || !item.isLocalFile()) {
-        return plainFolder;
+        return fallback;
     }
     if (item.isDir()) {
-        return pictures.value(item.name().toLower(), pictures.value(QStringLiteral("folder"), plainFolder));
+        return pictures.value(item.name().toLower(), pictures.value(QStringLiteral("folder"), fallback));
     }
-    return pictures.value(QFileInfo(item.name()).suffix().toLower());
+    return pictures.value(QFileInfo(item.name()).suffix().toLower(), fallback);
+}
+
+QString KFileItemModel::iconFromPack(const QString &theme, const QString &iconName)
+{
+    static QHash<QString, QString> found; // "theme/icon" -> path, or empty for none
+    const QString key = theme + QLatin1Char('/') + iconName;
+    const auto known = found.constFind(key);
+    if (known != found.constEnd()) {
+        return known.value();
+    }
+    QString path;
+    QStringList roots = QStandardPaths::locateAll(QStandardPaths::GenericDataLocation, QStringLiteral("icons/") + theme, QStandardPaths::LocateDirectory);
+    roots << QDir::homePath() + QStringLiteral("/.icons/") + theme;
+    for (const QString &root : std::as_const(roots)) {
+        // The sub folders the theme lists, the larger fixed sizes and scalable ones first.
+        const KConfigGroup index(KSharedConfig::openConfig(root + QStringLiteral("/index.theme"), KConfig::SimpleConfig), QStringLiteral("Icon Theme"));
+        QStringList dirs = index.readEntry("Directories", QStringList()) + index.readEntry("ScaledDirectories", QStringList());
+        std::stable_sort(dirs.begin(), dirs.end(), [](const QString &a, const QString &b) {
+            const auto rank = [](const QString &dir) {
+                return dir.contains(QLatin1String("scalable")) ? 0 : (dir.contains(QLatin1String("48")) ? 1 : (dir.contains(QLatin1String("32")) ? 2 : 3));
+            };
+            return rank(a) < rank(b);
+        });
+        for (const QString &dir : std::as_const(dirs)) {
+            for (const char *suffix : {".svg", ".png"}) {
+                const QString candidate = root + QLatin1Char('/') + dir + QLatin1Char('/') + iconName + QLatin1String(suffix);
+                if (QFileInfo::exists(candidate)) {
+                    path = candidate;
+                    break;
+                }
+            }
+            if (!path.isEmpty()) {
+                break;
+            }
+        }
+        if (!path.isEmpty()) {
+            break;
+        }
+    }
+    found.insert(key, path);
+    return path;
 }
 
 KFileItemModel::KFileItemModel(QObject *parent)

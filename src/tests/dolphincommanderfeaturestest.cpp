@@ -30,6 +30,7 @@
 #include "kitemviews/kitemlistwidget.h"
 #include "kitemviews/private/kfileitemmodelfilter.h"
 #include "kitemviews/private/kitemlistroleeditor.h"
+#include "kitemviews/private/kitemlistsmoothscroller.h"
 #include "panels/favorites/favoritespanel.h"
 #include "panels/places/drivescard.h"
 #include "panels/places/foldercard.h"
@@ -143,6 +144,7 @@ private Q_SLOTS:
     void testTheColumnPaneExpandsAndAligns();
     void testTheColumnsLayoutExpandsAndAligns();
     void testItemColoringFocusAndFolderThumbnails();
+    void testTheLastOfOneCommandersSettings();
     void testTheMillerColumnsFollowASwappedView();
     void testTypingFiltersAndEscapeClosesTheFilter_data();
     void testTypingFiltersAndEscapeClosesTheFilter();
@@ -1293,6 +1295,88 @@ void DolphinCommanderFeaturesTest::testItemColoringFocusAndFolderThumbnails()
     m_container->setViewMode(DolphinView::CompactView);
     QTRY_COMPARE(itemView->itemLayout(), KFileItemListView::CompactLayout);
     QVERIFY(!itemView->isCompactInRows());
+}
+
+void DolphinCommanderFeaturesTest::testTheLastOfOneCommandersSettings()
+{
+    const auto cleanUp = qScopeGuard([]() {
+        for (const char *key : {"UseSingleNewItemButton", "ExtensionsExecutable", "UseHighResScrolling", "FolderIconsPack", "HotkeyVizor"}) {
+            CommanderSettings::remove(QString::fromLatin1(key));
+        }
+    });
+    // "Show a single New Item button instead of 3 buttons": on as in OneCommander, the "+"; off, New File, Folder and Note.
+    QTimer closer;
+    closer.setInterval(200);
+    connect(&closer, &QTimer::timeout, this, [&]() {
+        if (QWidget *modal = QApplication::activeModalWidget()) {
+            modal->close();
+        }
+    });
+    closer.start();
+    DolphinMainWindow window;
+    closer.stop();
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    window.openDirectories({m_testDir->url()}, false);
+    QTRY_VERIFY(window.activeViewContainer());
+    auto *header = window.activeViewContainer()->findChild<ViewHeader *>();
+    QVERIFY(header);
+    auto *single = header->findChild<QToolButton *>(QStringLiteral("headerNew"));
+    auto *newFolder = header->findChild<QToolButton *>(QStringLiteral("headerNewFolder"));
+    QVERIFY(single && newFolder);
+    QVERIFY(!single->isHidden() && newFolder->isHidden());
+    CommanderSettings::setValue(QStringLiteral("UseSingleNewItemButton"), false);
+    QVERIFY(single->isHidden() && !newFolder->isHidden());
+    QVERIFY(!header->findChild<QToolButton *>(QStringLiteral("headerNewFile"))->isHidden());
+    QVERIFY(!header->findChild<QToolButton *>(QStringLiteral("headerNewNote"))->isHidden());
+
+    // "File types (executable)": a file can be dropped onto a program of these types only.
+    m_testDir->createFile("tool.sh", "#!/bin/sh\n");
+    m_testDir->createFile("tool.bin", "x");
+    for (const char *name : {"/tool.sh", "/tool.bin"}) {
+        QFile(m_testDir->path() + QString::fromLatin1(name)).setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+    }
+    const KFileItem script(QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/tool.sh")));
+    const KFileItem binary(QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/tool.bin")));
+    QVERIFY(DragAndDropHelper::supportsDropping(script));
+    QVERIFY(!DragAndDropHelper::supportsDropping(binary));
+    CommanderSettings::setValue(QStringLiteral("ExtensionsExecutable"), QStringLiteral("bin"));
+    QVERIFY(!DragAndDropHelper::supportsDropping(script));
+    QVERIFY(DragAndDropHelper::supportsDropping(binary));
+    CommanderSettings::setValue(QStringLiteral("ExtensionsExecutable"), QString());
+    QVERIFY(DragAndDropHelper::supportsDropping(script) && DragAndDropHelper::supportsDropping(binary));
+
+    // "Use high-resolution touchpad scrolling": a touchpad's pixel steps move the list by pixels, or not.
+    QVERIFY(KItemListSmoothScroller::highResolutionScrolling());
+    CommanderSettings::setValue(QStringLiteral("UseHighResScrolling"), false);
+#ifndef Q_OS_MACOS
+    QVERIFY(!KItemListSmoothScroller::highResolutionScrolling());
+#endif
+    CommanderSettings::setValue(QStringLiteral("UseHighResScrolling"), true);
+
+    // "Folder icons pack": the folders' icon from an installed icon theme.
+    const QString breezeFolder = KFileItemModel::iconFromPack(QStringLiteral("breeze"), QStringLiteral("folder"));
+    if (!breezeFolder.isEmpty()) {
+        QVERIFY(breezeFolder.contains(QStringLiteral("/icons/breeze/")));
+        KFileItem folder(QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/subdir")), QStringLiteral("inode/directory"), S_IFDIR);
+        folder.determineMimeType();
+        CommanderSettings::setValue(QStringLiteral("FolderIconsPack"), QStringLiteral("breeze"));
+        QVERIFY(KFileItemModel::customIcon(folder).contains(QStringLiteral("/icons/breeze/")));
+    }
+    QVERIFY(KFileItemModel::iconFromPack(QStringLiteral("no-such-theme"), QStringLiteral("folder")).isEmpty());
+
+    // "Show rename suggestions popup": casings, separators and the date, with the extension kept.
+    const QStringList suggestions = KItemListRoleEditor::renameSuggestions(QStringLiteral("my_holiday photo.jpg"), QDate(2026, 12, 2));
+    QVERIFY(suggestions.contains(QStringLiteral("My Holiday Photo.jpg")));
+    QVERIFY(suggestions.contains(QStringLiteral("MY_HOLIDAY PHOTO.jpg")));
+    QVERIFY(suggestions.contains(QStringLiteral("my-holiday-photo.jpg")));
+    QVERIFY(suggestions.contains(QStringLiteral("2026-12-02 my_holiday photo.jpg")));
+    QVERIFY(!suggestions.contains(QStringLiteral("my_holiday photo.jpg")));
+
+    // "Use global hotkey Ctrl+` to show docked program window".
+    QVERIFY(!DolphinMainWindow::dockWindowShortcuts().contains(QKeySequence(Qt::CTRL | Qt::Key_QuoteLeft)));
+    CommanderSettings::setValue(QStringLiteral("HotkeyVizor"), true);
+    QVERIFY(DolphinMainWindow::dockWindowShortcuts().contains(QKeySequence(Qt::CTRL | Qt::Key_QuoteLeft)));
 }
 
 void DolphinCommanderFeaturesTest::testTheHeaderSwitchesToColumnsAndBack()

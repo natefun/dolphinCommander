@@ -17,6 +17,7 @@
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDropEvent>
+#include <QFileInfo>
 #include <QMimeData>
 
 QHash<QUrl, bool> DragAndDropHelper::m_urlListMatchesUrlCache;
@@ -102,7 +103,26 @@ Qt::DropAction DragAndDropHelper::defaultActionFor(const QList<QUrl> &sources, c
 
 bool DragAndDropHelper::supportsDropping(const KFileItem &destItem)
 {
-    return (destItem.isDir() && destItem.isWritable()) || destItem.isDesktopFile() || (destItem.isFile() && destItem.isLocalFile() && destItem.isExecutable());
+    if ((destItem.isDir() && destItem.isWritable()) || destItem.isDesktopFile()) {
+        return true;
+    }
+    if (!destItem.isFile() || !destItem.isLocalFile() || !destItem.isExecutable()) {
+        return false;
+    }
+    // OneCommander's "File types (executable)": the types of program that a file can be dropped onto, which then runs
+    // with it. An empty list lets every program take files.
+    const QStringList types =
+        CommanderSettings::stringValue(QStringLiteral("ExtensionsExecutable"), QStringLiteral("sh,py")).split(QLatin1Char(','), Qt::SkipEmptyParts);
+    if (types.isEmpty()) {
+        return true;
+    }
+    const QString suffix = QFileInfo(destItem.name()).suffix().toLower();
+    for (const QString &type : types) {
+        if (type.trimmed().toLower() == suffix) {
+            return true;
+        }
+    }
+    return false;
 }
 
 void DragAndDropHelper::updateDropAction(QDropEvent *event, const QUrl &destUrl)

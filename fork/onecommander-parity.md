@@ -293,3 +293,22 @@ Each setting is one of three kinds, and the table in `src/settings/commandersett
 - FocusedElementStyle: Keyboard-focused element display style
 - HotkeyVizor: Use global hotkey Ctrl+` to show docked program window
 - ExtensionsExecutable: File types (executable)
+
+## The settings that were "not yet" (2026-12-02)
+
+All 27 settings that the settings window showed as not yet applied now work, with tests:
+- Menus and history: Context Menu Item padding, Remove duplicates from tab's path history.
+- Files view: Show a single New Item button (on, as in OneCommander's own config; off shows New File, Folder
+  and Note), After renaming or updating file (sort, or keep the place), Item coloring (color tag or none),
+  Keyboard-focused element display style, File name position in Grid view (under, or right in rows of tiles),
+  Lines of text and Show text excerpts (in the details pane), Folder thumbnail style (icon, or the pictures of
+  the folder), File and Folder icons pack (an installed icon theme), Show folder size and metadata on network
+  folders (OneCommander's defaults: size off, metadata on).
+- Column pane: Current column width in Standard layout, alignment in both layouts, Expand Column when cursor
+  enters it in both layouts with its trigger width, delay and duration, Create New Columns without animating.
+- Interaction: Show rename suggestions popup (casings, separators, the date in front), Use high-resolution
+  touchpad scrolling (pixel steps of a touchpad), File types (executable) that accept a dropped file (sh,py for
+  Linux, as bat,ps1,py there), Use global hotkey Ctrl+` for the docked window (added to the fork's Meta+Alt+`).
+
+Not checked by eye: the grid with names on the right and the rename suggestions list; both are covered by tests
+of what they set, not by a look at the window. The network settings are not tested against a real network mount.
