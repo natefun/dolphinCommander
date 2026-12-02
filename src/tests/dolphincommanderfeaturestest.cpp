@@ -34,9 +34,11 @@
 #include "panels/places/foldercard.h"
 #include "panels/places/placespanel.h"
 #include "settings/commandersettingsdialog.h"
+#include "sidessplitter.h"
 #include "statusbar/dolphinstatusbar.h"
 #include "testdir.h"
 #include "views/columnsstrip.h"
+#include "views/dolphincolumnpane.h"
 #include "views/dolphincolumnsview.h"
 #include "views/dolphinview.h"
 #include "views/draganddrophelper.h"
@@ -54,6 +56,7 @@
 #include <KZip>
 
 #include <KIO/CopyJob>
+#include <KIO/Global>
 #include <QAbstractButton>
 #include <QApplication>
 #include <QCheckBox>
@@ -96,6 +99,7 @@
 #include <QToolButton>
 #include <QTreeWidget>
 #include <QWidgetAction>
+#include <memory>
 
 class DolphinCommanderFeaturesTest : public QObject
 {
@@ -132,6 +136,7 @@ private Q_SLOTS:
     void testTheHeaderHasAMenuButton();
     void testDetailsIsTheDefaultViewMode();
     void testTheHeaderSwitchesToColumnsAndBack();
+    void testTheMillerColumnsWorkAsOneCommanders();
     void testTheMillerColumnsFollowASwappedView();
     void testTypingFiltersAndEscapeClosesTheFilter_data();
     void testTypingFiltersAndEscapeClosesTheFilter();
@@ -198,6 +203,7 @@ private Q_SLOTS:
     void testLinksAreMadeFromTheClipboard();
     void testAFileTellsItsMetadata();
     void testAWorkspaceRemembersTheLayoutAndPosition();
+    void testEveryLayoutIsOneCommanders();
     void testTheDetailsPaneHasItsButtons();
     void testTheRichFileViewShowsPreviewsInTallRows();
     void testUserIconsReplaceTheIconsOfAKind();
@@ -229,6 +235,8 @@ void DolphinCommanderFeaturesTest::initTestCase()
 
 void DolphinCommanderFeaturesTest::init()
 {
+    // A window opens in the layout the last one had; each test starts in the Standard layout.
+    CommanderSettings::remove(QStringLiteral("Layout"));
     QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/view_properties")).removeRecursively();
 
     m_testDir = new TestDir();
@@ -844,6 +852,82 @@ void DolphinCommanderFeaturesTest::testDetailsIsTheDefaultViewMode()
 {
     // A folder without view properties of its own opens in the details view.
     QCOMPARE(m_container->view()->viewMode(), DolphinView::DetailsView);
+}
+
+void DolphinCommanderFeaturesTest::testTheMillerColumnsWorkAsOneCommanders()
+{
+    m_testDir->createDir("empty");
+    m_testDir->createFile("subdir/second.txt");
+    m_container->setMillerColumnsShown(true);
+    auto *strip = m_container->findChild<ColumnsStrip *>();
+    QVERIFY(strip && strip->isVisibleTo(m_container));
+    DolphinView *view = m_container->view();
+    auto *viewModel = view->findChild<KItemListContainer *>()->controller()->model();
+
+    // The controllers of the columns shown, and the column that lists a folder.
+    const auto columnControllers = [strip]() {
+        QList<KItemListController *> controllers;
+        for (KItemListContainer *container : strip->findChildren<KItemListContainer *>()) {
+            if (container->isVisibleTo(strip)) {
+                controllers.prepend(container->controller());
+            }
+        }
+        return controllers;
+    };
+    const auto columnOf = [&](const QUrl &folder) -> KItemListController * {
+        for (KItemListController *controller : columnControllers()) {
+            auto *model = static_cast<KFileItemModel *>(controller->model());
+            if (model && model->directory().matches(folder, QUrl::StripTrailingSlash)) {
+                return controller;
+            }
+        }
+        return nullptr;
+    };
+    const auto pick = [](KItemListController *controller, const QUrl &url) {
+        const int index = static_cast<KFileItemModel *>(controller->model())->index(url);
+        if (index >= 0) {
+            Q_EMIT controller->itemActivated(index);
+        }
+        return index >= 0;
+    };
+
+    // As OneCommander's column pane, the last column is the shown folder itself, listed with the list's own model.
+    QTRY_VERIFY(std::any_of(columnControllers().cbegin(), columnControllers().cend(), [viewModel](KItemListController *controller) {
+        return controller->model() == viewModel;
+    }));
+    QVERIFY(columnOf(KIO::upUrl(m_testDir->url())));
+
+    // A folder clicked in a column opens.
+    const QUrl subdir = QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/subdir"));
+    QTRY_VERIFY(pick(columnOf(m_testDir->url()), subdir));
+    QTRY_COMPARE(view->url().adjusted(QUrl::StripTrailingSlash), subdir);
+    QTRY_VERIFY(columnOf(subdir));
+
+    // A file clicked in the last column is selected in the list and not opened; the folder stays.
+    const QUrl second = QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/subdir/second.txt"));
+    QTRY_VERIFY(pick(columnOf(subdir), second));
+    QTRY_COMPARE(view->selectedItems().count(), 1);
+    QCOMPARE(view->selectedItems().constFirst().url(), second);
+    QCOMPARE(view->url().adjusted(QUrl::StripTrailingSlash), subdir);
+
+    // A file clicked in an earlier column: the list goes to its folder and selects it.
+    const QUrl file1 = QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/file1.txt"));
+    QTRY_VERIFY(pick(columnOf(m_testDir->url()), file1));
+    QTRY_COMPARE(view->url().adjusted(QUrl::StripTrailingSlash), m_testDir->url().adjusted(QUrl::StripTrailingSlash));
+    QTRY_VERIFY(view->selectedItems().count() == 1 && view->selectedItems().constFirst().url() == file1);
+
+    // The column of a folder with nothing in it says so.
+    const QUrl empty = QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/empty"));
+    QTRY_VERIFY(pick(columnOf(m_testDir->url()), empty));
+    QTRY_COMPARE(view->url().adjusted(QUrl::StripTrailingSlash), empty);
+    QTRY_VERIFY([strip]() {
+        for (QLabel *label : strip->findChildren<QLabel *>(QStringLiteral("columnEmptyLabel"))) {
+            if (label->isVisibleTo(strip)) {
+                return true;
+            }
+        }
+        return false;
+    }());
 }
 
 void DolphinCommanderFeaturesTest::testTheHeaderSwitchesToColumnsAndBack()
@@ -1611,6 +1695,192 @@ void DolphinCommanderFeaturesTest::testAWorkspaceRemembersTheLayoutAndPosition()
     QMetaObject::invokeMethod(&window, "openWorkspace", Qt::DirectConnection, Q_ARG(QString, QStringLiteral("layout-test")));
     QTRY_COMPARE_WITH_TIMEOUT(window.size(), before.size(), 3000);
     KConfigGroup(KSharedConfig::openConfig(), QStringLiteral("Workspaces")).deleteGroup(QStringLiteral("layout-test"));
+}
+
+void DolphinCommanderFeaturesTest::testEveryLayoutIsOneCommanders()
+{
+    TestDir dir;
+    dir.createDir("inner");
+    dir.createFile("file.txt");
+    QTimer closer;
+    closer.setInterval(200);
+    connect(&closer, &QTimer::timeout, this, [&]() {
+        if (QWidget *modal = QApplication::activeModalWidget()) {
+            modal->close();
+        }
+    });
+    closer.start();
+    auto window = std::make_unique<DolphinMainWindow>();
+    closer.stop();
+    window->resize(1300, 900);
+    window->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+    window->openDirectories({dir.url().toString()}, false);
+    QTRY_VERIFY(window->activeViewContainer());
+    QTRY_COMPARE(window->activeViewContainer()->view()->itemsCount(), 2);
+
+    auto *splitter = window->findChild<SidesSplitter *>();
+    QVERIFY(splitter);
+    const QList<DolphinTabWidget *> sides = window->findChildren<DolphinTabWidget *>();
+    QCOMPARE(sides.size(), 2);
+    KActionCollection *actions = window->actionCollection();
+    // Without Baloo there is no information panel; the layouts then only differ in the sides and the views.
+    QAction *infoPanel = actions->action(QStringLiteral("show_information_panel"));
+    // Where a side is in the window: the two sides can sit in different parents.
+    const auto placeOf = [&](DolphinTabWidget *side) {
+        return QRect(side->mapTo(window.get(), QPoint(0, 0)), side->size());
+    };
+    const auto nextToEachOther = [&]() {
+        const QRect a = placeOf(sides.at(0)), b = placeOf(sides.at(1));
+        return a.width() > 100 && b.width() > 100 && (a.right() < b.left() || b.right() < a.left()) && a.top() == b.top();
+    };
+    const auto aboveEachOther = [&]() {
+        const QRect a = placeOf(sides.at(0)), b = placeOf(sides.at(1));
+        return a.height() > 100 && b.height() > 100 && (a.bottom() < b.top() || b.bottom() < a.top()) && a.left() == b.left();
+    };
+    const auto inColumns = [&](DolphinTabWidget *side) {
+        return qobject_cast<DolphinColumnsView *>(side->currentTabPage()->activeViewContainer()->view()) != nullptr;
+    };
+
+    // The Layout menu has OneCommander's three layouts in its order, the current one checked.
+    auto *layoutMenu = qobject_cast<KActionMenu *>(actions->action(QStringLiteral("commander_layouts")));
+    QVERIFY(layoutMenu);
+    const QList<QAction *> entries = layoutMenu->menu()->actions();
+    QCOMPARE(entries.size(), 3);
+    QVERIFY(entries.at(0)->text().contains(QStringLiteral("Classic")));
+    QVERIFY(entries.at(1)->text().contains(QStringLiteral("Standard")));
+    QVERIFY(entries.at(2)->text().contains(QStringLiteral("Columns")));
+    QVERIFY(entries.at(1)->isChecked());
+
+    const auto checkLayout = [&](int entry) {
+        for (int i = 0; i < 3; ++i) {
+            QCOMPARE(entries.at(i)->isChecked(), i == entry);
+        }
+        // Classic and Columns show the details right of each list; Standard puts the pane back under the list, hidden.
+        for (DolphinTabWidget *side : sides) {
+            DolphinViewContainer *container = side->currentTabPage()->activeViewContainer();
+            QCOMPARE(container->isDetailsPaneBeside(), entry != 1);
+            QCOMPARE(container->isDetailsPaneShown(), entry != 1);
+        }
+        switch (entry) {
+        case 0: // Classic: one side with a list, and the details
+            QVERIFY(!splitter->isStacked());
+            QTRY_VERIFY(splitter->isSideHidden(0) != splitter->isSideHidden(1));
+            // The side that stays is the active one.
+            QTRY_VERIFY(window->activeViewContainer()->width() > 300);
+            QVERIFY(!inColumns(sides.at(0)) && !inColumns(sides.at(1)));
+            QVERIFY(!infoPanel || infoPanel->isChecked());
+            break;
+        case 1: // Standard: two sides next to each other with lists
+            QVERIFY(!splitter->isStacked());
+            QVERIFY(!splitter->isSideHidden(0) && !splitter->isSideHidden(1));
+            QTRY_VERIFY(nextToEachOther());
+            QVERIFY(!inColumns(sides.at(0)) && !inColumns(sides.at(1)));
+            QVERIFY(!infoPanel || !infoPanel->isChecked());
+            break;
+        case 2: // Columns: two sides above each other in Miller columns, and the details
+            QVERIFY(splitter->isStacked());
+            QVERIFY(!splitter->isSideHidden(0) && !splitter->isSideHidden(1));
+            QTRY_VERIFY(aboveEachOther());
+            QTRY_VERIFY(inColumns(sides.at(0)) && inColumns(sides.at(1)));
+            QVERIFY(!infoPanel || infoPanel->isChecked());
+            {
+                // The columns go from the root down to the folder, which stays the view's folder; the strip of
+                // parent folders above the list is not needed.
+                DolphinViewContainer *container = window->activeViewContainer();
+                const QString folder = container->url().adjusted(QUrl::StripTrailingSlash).toLocalFile();
+                QVERIFY(folder.startsWith(dir.path()));
+                // The columns of the parents show once their widths are known.
+                const auto shownColumns = [container]() {
+                    QStringList folders;
+                    for (DolphinColumnPane *pane : container->view()->findChildren<DolphinColumnPane *>()) {
+                        if (pane->isVisibleTo(container) && pane->width() > 0) {
+                            folders << pane->dirUrl().adjusted(QUrl::StripTrailingSlash).toLocalFile();
+                        }
+                    }
+                    return folders;
+                };
+                QTRY_VERIFY(shownColumns().contains(QStringLiteral("/")));
+                QTRY_VERIFY(shownColumns().contains(folder));
+                QVERIFY(!container->findChild<ColumnsStrip *>()->isVisibleTo(container));
+            }
+            break;
+        }
+    };
+
+    // From every layout to every other one, through the menu.
+    for (int from = 0; from < 3; ++from) {
+        for (int to = 0; to < 3; ++to) {
+            if (from == to) {
+                continue;
+            }
+            entries.at(from)->trigger();
+            checkLayout(from);
+            entries.at(to)->trigger();
+            checkLayout(to);
+        }
+    }
+
+    // In the stacked sides the divider's arrows hide the top or the bottom side, and show both again.
+    entries.at(2)->trigger();
+    splitter->moveDivider(-1);
+    QVERIFY(splitter->isSideHidden(0) && !splitter->isSideHidden(1));
+    splitter->moveDivider(1);
+    QVERIFY(!splitter->isSideHidden(0) && !splitter->isSideHidden(1));
+    splitter->moveDivider(1);
+    QVERIFY(!splitter->isSideHidden(0) && splitter->isSideHidden(1));
+    entries.at(1)->trigger();
+    checkLayout(1);
+
+    // A tab opened in the Columns layout is in Miller columns with the details beside, and back in a list after.
+    entries.at(2)->trigger();
+    actions->action(QStringLiteral("new_tab"))->trigger();
+    QTRY_VERIFY(inColumns(sides.at(0)) || inColumns(sides.at(1)));
+    QVERIFY(window->activeViewContainer()->isDetailsPaneBeside());
+    QVERIFY(window->activeViewContainer()->isDetailsPaneShown());
+    // A folder saved with another view mode opens in the Columns layout in Miller columns too, and the
+    // layout leaves that saved mode as it was.
+    const QUrl inner = QUrl::fromLocalFile(dir.path() + QStringLiteral("/inner"));
+    ViewProperties(inner).setViewMode(DolphinView::IconsView);
+    window->activeViewContainer()->setUrl(inner);
+    QTRY_COMPARE(window->activeViewContainer()->url().adjusted(QUrl::StripTrailingSlash), inner);
+    QTRY_VERIFY(qobject_cast<DolphinColumnsView *>(window->activeViewContainer()->view()));
+    QCOMPARE(ViewProperties(inner).viewMode(), DolphinView::IconsView);
+    entries.at(1)->trigger();
+    checkLayout(1);
+    QVERIFY(!qobject_cast<DolphinColumnsView *>(window->activeViewContainer()->view()));
+
+    // Change Layout goes through them in the menu's order.
+    QAction *cycle = actions->action(QStringLiteral("cycle_layout"));
+    cycle->trigger();
+    checkLayout(2);
+    cycle->trigger();
+    checkLayout(0);
+    cycle->trigger();
+    checkLayout(1);
+
+    // The Layout button in the lower left corner opens the three layouts to choose from.
+    auto *layoutButton = window->findChild<QToolButton *>(QStringLiteral("cycle_layout"));
+    QVERIFY(layoutButton);
+    layoutButton->click();
+    QTRY_VERIFY(layoutMenu->menu()->isVisible());
+    layoutMenu->menu()->hide();
+    checkLayout(1);
+
+    // The next window opens in the layout this one had.
+    entries.at(2)->trigger();
+    checkLayout(2);
+    window.reset();
+    DolphinMainWindow second;
+    second.resize(1300, 900);
+    second.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&second));
+    auto *secondSplitter = second.findChild<SidesSplitter *>();
+    QTRY_VERIFY(secondSplitter->isStacked());
+    auto *secondMenu = qobject_cast<KActionMenu *>(second.actionCollection()->action(QStringLiteral("commander_layouts")));
+    QTRY_VERIFY(secondMenu->menu()->actions().at(2)->isChecked());
+    secondMenu->menu()->actions().at(1)->trigger();
+    QVERIFY(!secondSplitter->isStacked());
 }
 
 void DolphinCommanderFeaturesTest::testTheDetailsPaneHasItsButtons()
@@ -2610,11 +2880,11 @@ void DolphinCommanderFeaturesTest::testToDosFileViewsAndLayoutsWork()
     QAction *infoPanel = actions->action(QStringLiteral("show_information_panel"));
     const QList<QAction *> layoutActions = layouts->menu()->actions();
     QCOMPARE(layoutActions.size(), 3);
-    layoutActions.at(2)->trigger(); // Classic
+    layoutActions.at(0)->trigger(); // Classic
     QVERIFY(!infoPanel || infoPanel->isChecked());
-    layoutActions.at(0)->trigger(); // Standard
+    layoutActions.at(1)->trigger(); // Standard
     QVERIFY(!infoPanel || !infoPanel->isChecked());
-    layoutActions.at(1)->trigger(); // Columns
+    layoutActions.at(2)->trigger(); // Columns
     QTRY_VERIFY(qobject_cast<DolphinColumnsView *>(window.activeViewContainer()->view()));
 }
 
@@ -3950,13 +4220,13 @@ void DolphinCommanderFeaturesTest::testTakeScreenshots()
 
     // The other layouts.
     auto *layoutMenu = qobject_cast<KActionMenu *>(window.actionCollection()->action(QStringLiteral("commander_layouts")));
-    layoutMenu->menu()->actions().at(1)->trigger(); // Columns
+    layoutMenu->menu()->actions().at(2)->trigger(); // Columns
     QTest::qWait(1200); // UNAVOIDABLE: the screenshots are taken of what is painted; no signal says that painting is done
     QVERIFY(window.grab().save(outDir + QStringLiteral("/layout-columns.png")));
-    layoutMenu->menu()->actions().at(2)->trigger(); // Classic
+    layoutMenu->menu()->actions().at(0)->trigger(); // Classic
     QTest::qWait(1200); // UNAVOIDABLE: the screenshots are taken of what is painted; no signal says that painting is done
     QVERIFY(window.grab().save(outDir + QStringLiteral("/layout-classic.png")));
-    layoutMenu->menu()->actions().at(0)->trigger(); // Standard
+    layoutMenu->menu()->actions().at(1)->trigger(); // Standard
     QTest::qWait(500); // UNAVOIDABLE: the screenshots are taken of what is painted; no signal says that painting is done
 
     // The windows of the tools.

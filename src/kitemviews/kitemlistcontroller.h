@@ -80,6 +80,11 @@ public:
     ~KItemListController() override;
 
     void setModel(KItemModelBase *model);
+    /**
+     * Uses @p model without owning it: it stays with the controller of another view, which keeps it up to
+     * date and deletes it. This controller then only shows it and handles the input.
+     */
+    void setSharedModel(KItemModelBase *model);
     KItemModelBase *model() const;
 
     void setView(KItemListView *view);
@@ -403,6 +408,8 @@ private:
     AutoActivationBehavior m_autoActivationBehavior;
     MouseDoubleClickAction m_mouseDoubleClickAction;
     KItemModelBase *m_model;
+    /** Whether m_model belongs to this controller (see setSharedModel()). */
+    bool m_ownsModel = true;
     KItemListView *m_view;
     KItemListSelectionManager *m_selectionManager;
     KItemListKeyboardSearchManager *m_keyboardManager;

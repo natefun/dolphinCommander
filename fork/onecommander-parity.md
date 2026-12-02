@@ -150,6 +150,41 @@ Done from it:
 Seen but not matched yet: the green dot on the "≡", backslash separators in the path (Linux paths use "/"), blue folder
 icons (the icon theme's), and "Mount folder as new drive letter" (Windows' subst; Add to Places stands in for it).
 
+## The three layouts (2026-12-02)
+
+OneCommander's Layout button (lower left) opens three layouts: Classic (single), Standard (dual) and Columns (dual).
+Captured from the real program and matched:
+
+- Standard: two sides next to each other, each with a list. The details pane is the Details Pane setting, under the list.
+- Columns: the two sides stacked, one above the other. Each is Miller columns from the drive (here the home folder,
+  or / for a folder outside it) down to the current folder, with the details of the folder or selection right of
+  the columns. The strip of parent folders above the list is not shown; the columns are the parents.
+- Classic: one side with a list, and the details on its right.
+- The Layout button opens the three to choose from; Change Layout goes through them in that order. The window opens
+  again in the layout it had.
+- In the Columns layout a view stays in Miller columns wherever it goes, without storing that in the folders' view
+  properties; after it, each view goes back to the mode of its folder.
+
+Not matched: OneCommander's last column in the Columns layout is a list with its columns (extension, age, date);
+ours is the columns view's own list of names.
+
+## The column pane, behavior (2026-12-02)
+
+Driven in the real program, then the same steps in ours:
+
+- The last column is the shown folder itself (OneCommander: This PC, C:, users, nate, with nate's contents last).
+  Ours had only the folders leading to it. That column now lists with the model of the list under it, so the
+  folder is read once, and its column always shows what the list shows.
+- A folder clicked in any column opens; the columns after it are replaced. Same in ours.
+- A file clicked in a column is selected in the list (and the list scrolls to it), not opened; in an earlier
+  column the list first goes to that folder. A second click on it (a double click) opens it.
+- An empty folder's column says "Empty".
+- The columns that have no room become narrow strips with the folder name written upwards, at the left. Same.
+
+Not matched: while the column pane shows, OneCommander puts the column titles where the path bar is and hides
+the path bar; ours keeps the path bar above the columns. Its first column is "This PC" with the drives and their
+usage bars; ours starts at the root folder.
+
 ## OneCommander's own menu captions (read from the strings in its installed program)
 
 Its English captions are in its resources, so the menu wording does not have to be guessed. Context menu entries it has, and what dolphincommander does with each:

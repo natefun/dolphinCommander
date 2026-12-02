@@ -43,7 +43,16 @@ public:
 
     QSize sizeHint() const override;
 
+    /** Lays the pane out upright, the picture over one column of rows, for its place right of the list. */
+    void setUpright(bool upright);
+    bool isUpright() const;
+
 private:
+    void placeRows();
+
+    class QBoxLayout *m_outer = nullptr;
+    class QGridLayout *m_grid = nullptr;
+    bool m_upright = false;
     QLabel *m_picture;
     QLabel *m_summary;
     QLabel *m_metadata;

@@ -239,13 +239,19 @@ void KFileItemListView::onModelChanged(KItemModelBase *current, KItemModelBase *
     delete m_modelRolesUpdater;
     m_modelRolesUpdater = nullptr;
 
-    if (current) {
+    // A view that only shows the model of another view leaves its roles and their updating to that view.
+    if (current && !m_onlyShowsModel) {
         m_modelRolesUpdater = new KFileItemModelRolesUpdater(static_cast<KFileItemModel *>(current), this);
         m_modelRolesUpdater->setIconSize(availableIconSize());
         m_modelRolesUpdater->setDevicePixelRatio(KItemViewsUtils::devicePixelRatio(this));
 
         applyRolesToModel();
     }
+}
+
+void KFileItemListView::setOnlyShowsModel(bool onlyShows)
+{
+    m_onlyShowsModel = onlyShows;
 }
 
 void KFileItemListView::onScrollOrientationChanged(Qt::Orientation current, Qt::Orientation previous)
@@ -328,7 +334,7 @@ void KFileItemListView::focusOutEvent(QFocusEvent *event)
 
 void KFileItemListView::changeEvent(QEvent *event)
 {
-    if (event->type() == QEvent::PaletteChange) {
+    if (event->type() == QEvent::PaletteChange && m_modelRolesUpdater) {
         // Folder thumbnails might need to be reset here,
         // given the icon used as background can be rendered based on the app color palette.
         m_modelRolesUpdater->resetFolderPreviews();
@@ -376,7 +382,7 @@ void KFileItemListView::slotGroupRoleChanged(const QByteArray &current, const QB
 
 void KFileItemListView::triggerVisibleIndexRangeUpdate()
 {
-    if (!model()) {
+    if (!model() || !m_modelRolesUpdater) {
         return;
     }
     m_modelRolesUpdater->setPaused(true);
@@ -403,7 +409,7 @@ void KFileItemListView::updateVisibleIndexRange()
 
 void KFileItemListView::triggerIconSizeUpdate()
 {
-    if (!model()) {
+    if (!model() || !m_modelRolesUpdater) {
         return;
     }
     m_modelRolesUpdater->setPaused(true);
@@ -435,7 +441,7 @@ void KFileItemListView::updateIconSize()
 
 void KFileItemListView::applyRolesToModel()
 {
-    if (!model()) {
+    if (!model() || !m_modelRolesUpdater) {
         return;
     }
 

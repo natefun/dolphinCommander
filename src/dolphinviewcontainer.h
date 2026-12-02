@@ -305,6 +305,19 @@ public Q_SLOTS:
     /** Shows or hides the pane under the list that describes the selected file (OneCommander's details pane). */
     void setDetailsPaneShown(bool shown);
 
+    /** Puts the details pane right of the list, as OneCommander's Classic and Columns layouts do, or under it. */
+    void setDetailsPaneBeside(bool beside);
+    bool isDetailsPaneBeside() const;
+
+    /**
+     * In OneCommander's Columns layout every view shows Miller columns, whatever mode its folders were saved with.
+     * The window says so with its property "commanderColumnsLayout". The switches this makes are not stored in the
+     * folders' view properties.
+     */
+    bool isInColumnsLayout() const;
+    /** Puts the view in Miller columns in the Columns layout, and back in the folder's own mode after it. */
+    void followLayout();
+
     /** While on, a folder with a style of its own not yet chosen that holds mostly pictures is shown as Thumbs + Details when it has been read. */
     static void setAutoThumbsDetails(bool enabled);
     static bool autoThumbsDetails();
@@ -617,6 +630,11 @@ private:
     ColumnsStrip *m_columnsStrip = nullptr;
     QToolButton *m_columnsToggle = nullptr;
     ItemDetailsPane *m_detailsPane = nullptr;
+    bool m_detailsPaneBeside = false;
+    /** Whether the view is in Miller columns because of the Columns layout, not by a choice of its own. */
+    bool m_columnsForLayout = false;
+    /** Whether the strip of parent folders is hidden because of the Columns layout. */
+    bool m_stripHiddenForLayout = false;
     ViewHeader *m_viewHeader = nullptr;
 
     FilterBar *m_filterBar;

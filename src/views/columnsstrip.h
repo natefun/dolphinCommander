@@ -7,7 +7,9 @@
 
 #include "dolphin_export.h"
 
+#include <QElapsedTimer>
 #include <QList>
+#include <QPointer>
 #include <QSplitter>
 #include <QUrl>
 
@@ -17,7 +19,7 @@ class KItemListController;
 class QResizeEvent;
 
 /**
- * @brief Miller columns: a horizontal strip with one column per folder of the current path.
+ * @brief Miller columns: a horizontal strip with one column per folder of the current path, the current folder last.
  *
  * The columns share the width of the strip and can be resized by dragging the dividers
  * between them. If there is not enough room for all of them, the columns that are farthest
@@ -41,6 +43,12 @@ public:
 
     void setShowHiddenFiles(bool show);
 
+    /**
+     * The model of the list under the strip. The column of the shown folder uses it instead of reading the
+     * folder a second time, so it lists what the list lists.
+     */
+    void setCurrentFolderModel(KFileItemModel *model);
+
     /** While locked, the dividers between the columns cannot be dragged (OneCommander's F8). Applies to every strip. */
     static void setResizingLocked(bool locked);
     static bool isResizingLocked();
@@ -48,6 +56,8 @@ public:
 Q_SIGNALS:
     /** Emitted when the user picks a folder in any column. */
     void urlRequested(const QUrl &url);
+    /** Emitted when the user clicks a file in a column: OneCommander selects it in the list, in its folder. */
+    void fileSelectionRequested(const QUrl &folder, const QUrl &file);
 
 protected:
     QSplitterHandle *createHandle() override;
@@ -62,9 +72,14 @@ private:
         QWidget *label = nullptr;
         KFileItemModel *model = nullptr;
         KItemListController *controller = nullptr;
+        /** "Empty", over the list of a folder that has nothing in it. */
+        QWidget *emptyLabel = nullptr;
+        /** Whether the column lists with the model of the list under the strip, which it does not own. */
+        bool sharesModel = false;
     };
 
-    Column createColumn(const QUrl &url);
+    Column createColumn(const QUrl &url, KFileItemModel *sharedModel = nullptr);
+    void removeLastColumn();
     void selectChild(Column &column, const QUrl &childUrl);
     void slotItemActivated(const Column &column, int index);
     /** Hides the columns that do not fit and distributes the width among the others. */
@@ -79,6 +94,10 @@ private:
     int m_firstVisibleColumn = 0;
     QUrl m_url;
     bool m_showHiddenFiles = false;
+    /** The file clicked last and when, so that a second click on it opens it. */
+    QUrl m_lastClickedFile;
+    QPointer<KFileItemModel> m_currentFolderModel;
+    QElapsedTimer m_lastClickTime;
 };
 
 #endif

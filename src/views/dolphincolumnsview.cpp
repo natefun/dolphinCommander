@@ -20,6 +20,7 @@
 #include "tooltips/tooltipmanager.h"
 #include <KIO/Global>
 #include <QApplication>
+#include <QDir>
 #include <QGraphicsSceneDragDropEvent>
 #include <QGuiApplication>
 #include <QHBoxLayout>
@@ -603,6 +604,38 @@ void DolphinColumnsView::markNextUrlAsPlace(const QUrl &url)
     }
 }
 
+void DolphinColumnsView::setParentColumnsShown(bool shown)
+{
+    m_parentColumnsShown = shown;
+    if (shown) {
+        showParentColumns();
+    }
+}
+
+void DolphinColumnsView::showParentColumns()
+{
+    if (m_columns.isEmpty()) {
+        return;
+    }
+    const QUrl first = m_columns.constFirst()->dirUrl().adjusted(QUrl::StripTrailingSlash);
+    if (!first.isLocalFile()) {
+        return;
+    }
+    const QUrl home = QUrl::fromLocalFile(QDir::homePath()).adjusted(QUrl::StripTrailingSlash);
+    const QUrl root = home.isParentOf(first) ? home : QUrl::fromLocalFile(QStringLiteral("/"));
+    if (root.matches(first, QUrl::StripTrailingSlash) || !root.isParentOf(first)) {
+        return;
+    }
+    QScopedValueRollback<bool> settingUrl(m_settingUrl, true);
+    const int active = m_activeColumn;
+    const int columnsBefore = m_columns.size();
+    prependColumnsUpTo(root.adjusted(QUrl::StripTrailingSlash));
+    // The folder that was active stays active and in sight, the parents open to its left.
+    const int stillActive = active + m_columns.size() - columnsBefore;
+    setActiveColumn(stillActive);
+    scrollToColumnWhenLaidOut(stillActive);
+}
+
 QSet<QUrl> DolphinColumnsView::openFolders() const
 {
     QSet<QUrl> folders;
@@ -676,6 +709,9 @@ void DolphinColumnsView::rebuildColumnsForUrl(const QUrl &url)
         m_columns.constFirst()->container()->setFocus();
     }
     setActiveColumn(0);
+    if (m_parentColumnsShown) {
+        showParentColumns();
+    }
 }
 
 void DolphinColumnsView::prependColumnsUpTo(const QUrl &target)

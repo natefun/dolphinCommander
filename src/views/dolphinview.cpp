@@ -520,6 +520,20 @@ void DolphinView::markUrlAsCurrent(const QUrl &url)
     m_scrollToCurrentItem = true;
 }
 
+void DolphinView::selectAndShowUrl(const QUrl &url)
+{
+    const int index = m_model->index(url);
+    if (index < 0) {
+        forceUrlsSelection(url, {url});
+        return;
+    }
+    KItemListSelectionManager *selectionManager = activeSelectionManager();
+    selectionManager->clearSelection();
+    selectionManager->setCurrentItem(index);
+    selectionManager->setSelected(index);
+    activeItemListView()->scrollToItem(index, KItemListView::ViewItemPosition::Middle);
+}
+
 void DolphinView::selectItems(const QRegularExpression &regexp, bool enabled)
 {
     const KItemListSelectionManager::SelectionMode mode = enabled ? KItemListSelectionManager::Select : KItemListSelectionManager::Deselect;

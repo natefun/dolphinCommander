@@ -254,6 +254,9 @@ DolphinMainWindow::DolphinMainWindow()
                                       Q_ARG(DolphinTabBar *, static_cast<DolphinTabBar *>(other->tabBar())),
                                       Q_ARG(int, -1));
         });
+        // A tab or a split view opened in a layout gets that layout's view and details.
+        connect(tabs, &DolphinTabWidget::tabCountChanged, this, &DolphinMainWindow::followLayoutInAllViews);
+        connect(tabs, &DolphinTabWidget::activeViewChanged, this, &DolphinMainWindow::followLayoutInAllViews);
         connect(tabs, &DolphinTabWidget::tabCopyToOtherSideRequested, this, [this, tabs](int index) {
             DolphinTabWidget *other = tabs == m_leftTabs ? m_rightTabs : m_leftTabs;
             if (DolphinTabPage *page = tabs->tabPageAt(index)) {
@@ -482,9 +485,16 @@ DolphinMainWindow::DolphinMainWindow()
     };
     addMainButton(QStringLiteral("configure"), i18nc("@info:tooltip", "Program settings"), QStringLiteral("commander_settings"));
     addMainButton(QStringLiteral("help-about"), i18nc("@info:tooltip", "About/Help"), KStandardAction::name(KStandardAction::AboutApp));
-    addMainButton(QStringLiteral("view-split-left-right"),
-                  i18nc("@info:tooltip", "Switch between Standard and Columns layouts"),
-                  QStringLiteral("cycle_layout"));
+    // OneCommander's Layout button opens its three layouts to choose from.
+    auto *layoutButton = addMainButton(QStringLiteral("view-split-left-right"),
+                                       i18nc("@info:tooltip", "Switch between Standard and Columns layouts"),
+                                       QStringLiteral("cycle_layout"));
+    layoutButton->disconnect(this);
+    connect(layoutButton, &QToolButton::clicked, this, [this, layoutButton]() {
+        if (auto *layoutMenu = qobject_cast<KActionMenu *>(actionCollection()->action(QStringLiteral("commander_layouts")))) {
+            layoutMenu->menu()->popup(layoutButton->mapToGlobal(QPoint(0, 0)) - QPoint(0, layoutMenu->menu()->sizeHint().height()));
+        }
+    });
     addMainButton(QStringLiteral("edit-find"), i18nc("@info:tooltip", "Search files starting from currently opened folder"), QStringLiteral("toggle_search"));
     addMainButton(QStringLiteral("system-run"), i18nc("@info:tooltip", "File Automator"), QStringLiteral("batch_rename"));
     // "Open new or saved window": a new window, the saved windows (the workspaces) and centering this window.
@@ -2161,7 +2171,10 @@ void DolphinMainWindow::applyCommanderSetting(const QString &key)
             scripts->setVisible(on);
         }
     } else if (key == QLatin1String("Layout")) {
-        setCommanderLayout(static_cast<CommanderLayout>(qBound(0, CommanderSettings::intValue(key, 0), 2)));
+        const auto layout = static_cast<CommanderLayout>(qBound(0, CommanderSettings::intValue(key, 0), 2));
+        if (layout != m_commanderLayout) {
+            setCommanderLayout(layout);
+        }
     } else if (key == QLatin1String("HideLastWindow")) {
         CommanderSettings::setValue(QStringLiteral("KeepRunningWhenClosed"), on);
     } else if (key == QLatin1String("LogDetailedMessages")) {
@@ -2814,34 +2827,64 @@ void DolphinMainWindow::showRecentNotifications()
     menu->popup(m_activeViewContainer->mapToGlobal(QPoint(24, 24)));
 }
 
+void DolphinMainWindow::followLayoutInAllViews()
+{
+    // Classic and Columns show the details of the folder or file right of each list; Standard leaves them to the
+    // Details Pane setting, under the list.
+    const bool detailsBeside = m_commanderLayout != CommanderLayout::Standard;
+    const QAction *detailsSetting = actionCollection()->action(QStringLiteral("show_details_pane"));
+    const bool detailsSettingOn = detailsSetting && detailsSetting->isChecked();
+    for (DolphinTabWidget *tabs : {m_leftTabs, m_rightTabs}) {
+        for (int i = 0; tabs && i < tabs->count(); ++i) {
+            for (DolphinViewContainer *container : {tabs->tabPageAt(i)->primaryViewContainer(), tabs->tabPageAt(i)->secondaryViewContainer()}) {
+                if (container) {
+                    container->followLayout();
+                    if (container->isDetailsPaneBeside() != detailsBeside) {
+                        container->setDetailsPaneBeside(detailsBeside);
+                        container->setDetailsPaneShown(detailsBeside || detailsSettingOn);
+                    }
+                }
+            }
+        }
+    }
+}
+
 void DolphinMainWindow::setCommanderLayout(CommanderLayout layout)
 {
+    const bool changed = layout != m_commanderLayout;
     m_commanderLayout = layout;
-    QAction *infoPanel = actionCollection()->action(QStringLiteral("show_information_panel"));
-    switch (layout) {
-    case CommanderLayout::Standard:
-        m_sidesSplitter->showBothSides();
-        if (infoPanel && infoPanel->isChecked()) {
-            infoPanel->trigger();
-        }
-        break;
-    case CommanderLayout::Columns:
-        m_sidesSplitter->showBothSides();
-        if (QAction *columns = actionCollection()->action(QStringLiteral("columns"))) {
-            columns->trigger();
-        }
-        break;
-    case CommanderLayout::Classic: {
-        m_sidesSplitter->showBothSides();
+    // As OneCommander's layouts: Standard has two sides next to each other with lists, Columns two sides above each
+    // other with Miller columns and the details pane, Classic one side with a list and the details pane.
+    const bool columns = layout == CommanderLayout::Columns;
+    m_sidesSplitter->setStacked(columns);
+    m_sidesSplitter->showBothSides();
+
+    // The views of all tabs follow: Miller columns in the Columns layout, back to their own mode after it.
+    setProperty("commanderColumnsLayout", columns);
+    followLayoutInAllViews();
+    QAction *columnsAction = actionCollection()->action(QStringLiteral("columns"));
+    if (columnsAction && m_activeViewContainer) {
+        columnsAction->setChecked(m_activeViewContainer->view()->viewMode() == DolphinView::ColumnsView);
+    }
+
+    if (layout == CommanderLayout::Classic) {
         QWidget *other = inactiveTabWidget();
         const bool otherIsLeft = m_sidesSplitter->widget(0) == other || m_sidesSplitter->widget(0)->isAncestorOf(other);
         m_sidesSplitter->moveDivider(otherIsLeft ? -1 : 1);
-        if (infoPanel && !infoPanel->isChecked()) {
-            infoPanel->trigger();
-        }
-        break;
     }
+
+    // The information panel goes with the details, where there is one (it needs Baloo).
+    const bool wantsDetails = layout != CommanderLayout::Standard;
+    QAction *infoPanel = actionCollection()->action(QStringLiteral("show_information_panel"));
+    // Standard again at the start leaves the panel as it was.
+    if (infoPanel && infoPanel->isChecked() != wantsDetails && (changed || wantsDetails)) {
+        infoPanel->trigger();
     }
+    for (QAction *action : m_layoutActions) {
+        action->setChecked(action->data().toInt() == int(layout));
+    }
+    // As OneCommander, the window opens again in the layout it had.
+    CommanderSettings::setValue(QStringLiteral("Layout"), int(layout));
 }
 
 void DolphinMainWindow::applyFileView(const QString &name)
@@ -4266,15 +4309,20 @@ void DolphinMainWindow::setupActions()
     auto *layoutMenu = actionCollection()->add<KActionMenu>(QStringLiteral("commander_layouts"));
     layoutMenu->setText(i18nc("@action:inmenu", "Layout"));
     layoutMenu->setIcon(QIcon::fromTheme(QStringLiteral("view-split-left-right")));
+    // In OneCommander's order and words: Classic (one side), Standard (two sides), Columns (two sides).
     const struct {
         const char *label;
         CommanderLayout layout;
-    } layouts[] = {{"Standard: Two Sides", CommanderLayout::Standard},
-                   {"Columns: Miller Columns", CommanderLayout::Columns},
-                   {"Classic: One Side with Information", CommanderLayout::Classic}};
+    } layouts[] = {{"Classic: Single", CommanderLayout::Classic}, {"Standard: Dual", CommanderLayout::Standard}, {"Columns: Dual", CommanderLayout::Columns}};
+    auto *layoutGroup = new QActionGroup(layoutMenu);
     for (const auto &entry : layouts) {
         auto *layoutAction = new QAction(i18nc("@action:inmenu", entry.label), layoutMenu);
+        layoutAction->setCheckable(true);
+        layoutAction->setData(int(entry.layout));
+        layoutAction->setChecked(entry.layout == m_commanderLayout);
+        layoutGroup->addAction(layoutAction);
         layoutMenu->addAction(layoutAction);
+        m_layoutActions.append(layoutAction);
         const CommanderLayout chosen = entry.layout;
         connect(layoutAction, &QAction::triggered, this, [this, chosen]() {
             setCommanderLayout(chosen);
@@ -4283,10 +4331,16 @@ void DolphinMainWindow::setupActions()
 
     QAction *cycleLayout = actionCollection()->addAction(QStringLiteral("cycle_layout"));
     cycleLayout->setText(i18nc("@action:inmenu", "Change Layout"));
-    cycleLayout->setToolTip(i18nc("@info:tooltip", "Switch to the next layout: Standard, Columns, Classic."));
+    cycleLayout->setToolTip(i18nc("@info:tooltip", "Switch to the next layout: Classic, Standard, Columns."));
     cycleLayout->setIcon(QIcon::fromTheme(QStringLiteral("view-split-left-right")));
     connect(cycleLayout, &QAction::triggered, this, [this]() {
-        setCommanderLayout(CommanderLayout((int(m_commanderLayout) + 1) % 3));
+        // Through the layouts in the order of the menu: Classic, Standard, Columns.
+        static const CommanderLayout order[] = {CommanderLayout::Classic, CommanderLayout::Standard, CommanderLayout::Columns};
+        int at = 0;
+        while (order[at] != m_commanderLayout) {
+            ++at;
+        }
+        setCommanderLayout(order[(at + 1) % 3]);
     });
 
     auto *designFileSave = actionCollection()->addAction(QStringLiteral("export_view_design"));
@@ -5058,6 +5112,12 @@ void DolphinMainWindow::setupActions()
     connect(CommanderSettings::notifier(), &CommanderSettings::Notifier::changed, this, &DolphinMainWindow::applyCommanderSetting);
     QApplication::setDoubleClickInterval(CommanderSettings::intValue(QStringLiteral("MouseDebounceTime"), QApplication::doubleClickInterval()));
     QTimer::singleShot(0, this, &DolphinMainWindow::applyPreviewShortcut); // the quick view action is made after this
+    // The layout the window had last time, once the views of both sides are there.
+    QTimer::singleShot(0, this, [this]() {
+        // Always, Standard too: a folder last seen in the Columns layout keeps that view mode in its properties.
+        const int saved = CommanderSettings::intValue(QStringLiteral("Layout"), int(CommanderLayout::Standard));
+        setCommanderLayout(static_cast<CommanderLayout>(qBound(0, saved, 2)));
+    });
 
     // OneCommander's "Browse phone" and "Scan network".
     QAction *browsePhone = actionCollection()->addAction(QStringLiteral("browse_phone"));

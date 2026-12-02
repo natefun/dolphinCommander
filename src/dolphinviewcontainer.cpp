@@ -23,6 +23,7 @@
 #include "dolphinplacesmodelsingleton.h"
 #include "filterbar/filterbar.h"
 #include "global.h"
+#include "kitemviews/kfileitemmodel.h"
 #include "kitemviews/kitemlistcontainer.h"
 #include "kitemviews/kitemlistcontroller.h"
 #include "search/bar.h"
@@ -178,7 +179,7 @@ DolphinViewContainer::DolphinViewContainer(const QUrl &url, QWidget *parent)
     m_topLayout->addWidget(m_messageWidget, positionFor.messageWidget, 0);
     // Miller columns above the regular view.
     m_columnsStrip = new ColumnsStrip(this);
-    m_columnsStrip->setUrl(m_view->url());
+    // Its folder comes with the view's signals below, after the model it shares.
     m_columnsStrip->setShowHiddenFiles(m_view->hiddenFilesShown());
     // A button in the upper right corner shows and hides the columns, and stays when they are hidden.
     m_columnsToggle = new QToolButton(this);
@@ -326,6 +327,63 @@ void DolphinViewContainer::setDetailsPaneShown(bool shown)
     }
 }
 
+void DolphinViewContainer::setDetailsPaneBeside(bool beside)
+{
+    if (beside == m_detailsPaneBeside) {
+        return;
+    }
+    m_detailsPaneBeside = beside;
+    m_topLayout->removeWidget(m_detailsPane);
+    if (beside) {
+        // From the header of the list down to its end, in a column of its own on the right.
+        m_topLayout->addWidget(m_detailsPane, positionFor.viewHeader, 1, positionFor.view - positionFor.viewHeader + 1, 1);
+        m_detailsPane->setFixedWidth(240);
+        m_detailsPane->setUpright(true);
+    } else {
+        m_topLayout->addWidget(m_detailsPane, positionFor.detailsPane, 0);
+        m_detailsPane->setMinimumWidth(0);
+        m_detailsPane->setMaximumWidth(QWIDGETSIZE_MAX);
+        m_detailsPane->setUpright(false);
+    }
+}
+
+bool DolphinViewContainer::isInColumnsLayout() const
+{
+    return window() && window()->property("commanderColumnsLayout").toBool();
+}
+
+void DolphinViewContainer::followLayout()
+{
+    const bool isColumns = qobject_cast<DolphinColumnsView *>(m_view) != nullptr;
+    const bool columnsLayout = isInColumnsLayout();
+    if (columnsLayout && !isColumns) {
+        swapView(DolphinView::ColumnsView);
+        m_columnsForLayout = true;
+    } else if (!columnsLayout && isColumns && m_columnsForLayout) {
+        const DolphinView::Mode saved = ViewProperties(m_view->viewPropertiesUrl()).viewMode();
+        swapView(saved == DolphinView::ColumnsView ? DolphinView::DetailsView : saved);
+        m_columnsForLayout = false;
+    }
+    // In the Columns layout the columns go up to the drive themselves, without the strip of parent folders above.
+    if (columnsLayout) {
+        if (m_columnsStrip->isVisibleTo(this)) {
+            setMillerColumnsShown(false);
+            m_stripHiddenForLayout = true;
+        }
+        if (auto *columnsView = qobject_cast<DolphinColumnsView *>(m_view)) {
+            columnsView->setParentColumnsShown(true);
+        }
+    } else if (m_stripHiddenForLayout) {
+        setMillerColumnsShown(true);
+        m_stripHiddenForLayout = false;
+    }
+}
+
+bool DolphinViewContainer::isDetailsPaneBeside() const
+{
+    return m_detailsPaneBeside;
+}
+
 bool DolphinViewContainer::isDetailsPaneShown() const
 {
     return m_detailsPane->isVisibleTo(this);
@@ -363,6 +421,19 @@ void DolphinViewContainer::connectForkViewSignals()
     connect(m_view, &DolphinView::urlChanged, m_columnsStrip, &ColumnsStrip::setUrl);
     connect(m_view, &DolphinView::hiddenFilesShownChanged, m_columnsStrip, &ColumnsStrip::setShowHiddenFiles);
     connect(m_columnsStrip, &ColumnsStrip::urlRequested, m_view, &DolphinView::setUrl);
+    disconnect(m_columnsStrip, &ColumnsStrip::fileSelectionRequested, nullptr, nullptr);
+    connect(m_columnsStrip, &ColumnsStrip::fileSelectionRequested, this, [this](const QUrl &folder, const QUrl &file) {
+        // A file clicked in a column is selected in the list, which goes to its folder first if need be.
+        if (!m_view->url().matches(folder, QUrl::StripTrailingSlash)) {
+            setUrl(folder);
+        }
+        m_view->selectAndShowUrl(file);
+    });
+    // The column of the shown folder lists with the model of the list, not with a second reading of the folder.
+    {
+        auto *itemContainer = qobject_cast<DolphinColumnsView *>(m_view) ? nullptr : m_view->findChild<KItemListContainer *>();
+        m_columnsStrip->setCurrentFolderModel(itemContainer ? qobject_cast<KFileItemModel *>(itemContainer->controller()->model()) : nullptr);
+    }
     m_columnsStrip->setUrl(m_view->url());
     m_columnsStrip->setShowHiddenFiles(m_view->hiddenFilesShown());
     m_viewHeader->setView(m_view);
@@ -432,6 +503,7 @@ void DolphinViewContainer::swapView(DolphinView::Mode mode)
 
 void DolphinViewContainer::setViewMode(DolphinView::Mode mode)
 {
+    m_columnsForLayout = false;
     const bool needsColumns = (mode == DolphinView::ColumnsView);
     const bool isColumns = qobject_cast<DolphinColumnsView *>(m_view) != nullptr;
 
@@ -1314,7 +1386,13 @@ void DolphinViewContainer::slotUrlNavigatorLocationChanged(const QUrl &url)
         const bool isColumns = qobject_cast<DolphinColumnsView *>(m_view) != nullptr;
         const DolphinView::Mode savedMode = ViewProperties(url).viewMode();
         const bool stateShowsColumns = viewModeOfState(m_urlNavigator->locationState()) == DolphinView::ColumnsView;
-        if (!isColumns && savedMode == DolphinView::ColumnsView) {
+        if (isInColumnsLayout()) {
+            // The Columns layout stays in Miller columns wherever the view goes.
+            if (!isColumns) {
+                swapView(DolphinView::ColumnsView);
+                m_columnsForLayout = true;
+            }
+        } else if (!isColumns && savedMode == DolphinView::ColumnsView) {
             setViewMode(DolphinView::ColumnsView);
         } else if (isColumns && savedMode != DolphinView::ColumnsView && !stateShowsColumns && !m_view->url().matches(url, QUrl::StripTrailingSlash)) {
             swapView(savedMode);

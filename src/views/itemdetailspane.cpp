@@ -72,7 +72,8 @@ QStringList ItemDetailsPane::metadataSummary(const QString &path)
 ItemDetailsPane::ItemDetailsPane(QWidget *parent)
     : QWidget(parent)
 {
-    auto *outer = new QHBoxLayout(this);
+    auto *outer = new QBoxLayout(QBoxLayout::LeftToRight, this);
+    m_outer = outer;
     outer->setContentsMargins(6, 2, 6, 2);
     m_picture = new QLabel(this);
     m_picture->setFixedSize(PictureSize, PictureSize);
@@ -117,24 +118,18 @@ ItemDetailsPane::ItemDetailsPane(QWidget *parent)
     }
     text->addLayout(summaryRow);
     auto *grid = new QGridLayout;
+    m_grid = grid;
     grid->setHorizontalSpacing(10);
     grid->setVerticalSpacing(0);
-    int row = 0;
     for (const char *key : Keys) {
         auto *name = new QLabel(i18nc("@label details pane row", key), this);
         name->setEnabled(false);
         auto *value = new QLabel(this);
         value->setTextInteractionFlags(Qt::TextSelectableByMouse);
         value->setMinimumWidth(10);
-        // Two columns of three rows keep the pane low.
-        grid->addWidget(name, row % 3, (row / 3) * 2, Qt::AlignTop);
-        grid->addWidget(value, row % 3, (row / 3) * 2 + 1);
         m_rows.append(qMakePair(name, value));
-        ++row;
     }
-    grid->setColumnStretch(1, 3);
-    grid->setColumnStretch(3, 2);
-    grid->setColumnMinimumWidth(2, 12);
+    placeRows();
     text->addLayout(grid);
     m_metadata = new QLabel(this);
     m_metadata->setEnabled(false);
@@ -143,6 +138,59 @@ ItemDetailsPane::ItemDetailsPane(QWidget *parent)
     m_metadata->setMinimumWidth(10);
     text->addWidget(m_metadata);
     outer->addLayout(text, 1);
+}
+
+void ItemDetailsPane::placeRows()
+{
+    for (const auto &row : std::as_const(m_rows)) {
+        m_grid->removeWidget(row.first);
+        m_grid->removeWidget(row.second);
+    }
+    for (int column = 0; column < 4; ++column) {
+        m_grid->setColumnStretch(column, 0);
+        m_grid->setColumnMinimumWidth(column, 0);
+    }
+    for (int row = 0; row < m_rows.size(); ++row) {
+        if (m_upright) {
+            // One column of rows under the picture, as OneCommander's pane right of the list.
+            m_grid->addWidget(m_rows.at(row).first, row, 0, Qt::AlignTop);
+            m_grid->addWidget(m_rows.at(row).second, row, 1);
+        } else {
+            // Two columns of three rows keep the pane low.
+            m_grid->addWidget(m_rows.at(row).first, row % 3, (row / 3) * 2, Qt::AlignTop);
+            m_grid->addWidget(m_rows.at(row).second, row % 3, (row / 3) * 2 + 1);
+        }
+    }
+    if (m_upright) {
+        m_grid->setColumnStretch(1, 1);
+    } else {
+        m_grid->setColumnStretch(1, 3);
+        m_grid->setColumnStretch(3, 2);
+        m_grid->setColumnMinimumWidth(2, 12);
+    }
+}
+
+void ItemDetailsPane::setUpright(bool upright)
+{
+    if (upright == m_upright) {
+        return;
+    }
+    m_upright = upright;
+    m_outer->setDirection(upright ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+    m_outer->setAlignment(m_picture, upright ? Qt::AlignHCenter : Qt::Alignment());
+    placeRows();
+    // Upright, the rows come right under the picture and the rest of the height stays empty.
+    if (upright) {
+        m_outer->addStretch(1);
+    } else if (QLayoutItem *stretch = m_outer->itemAt(m_outer->count() - 1); stretch && stretch->spacerItem()) {
+        delete m_outer->takeAt(m_outer->count() - 1);
+    }
+    updateGeometry();
+}
+
+bool ItemDetailsPane::isUpright() const
+{
+    return m_upright;
 }
 
 QSize ItemDetailsPane::sizeHint() const

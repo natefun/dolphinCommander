@@ -18,6 +18,8 @@
 #include <KLocalizedString>
 #include <KNotificationJobUiDelegate>
 
+#include <QApplication>
+#include <QElapsedTimer>
 #include <QEnterEvent>
 #include <QLabel>
 #include <QMouseEvent>
@@ -190,8 +192,36 @@ void ColumnsStrip::setShowHiddenFiles(bool show)
 {
     m_showHiddenFiles = show;
     for (Column &column : m_columns) {
-        column.model->setShowHiddenFiles(show);
+        if (!column.sharesModel) {
+            column.model->setShowHiddenFiles(show);
+        }
     }
+}
+
+void ColumnsStrip::setCurrentFolderModel(KFileItemModel *model)
+{
+    if (model == m_currentFolderModel) {
+        return;
+    }
+    m_currentFolderModel = model;
+    // The column of the shown folder is made again with the new model.
+    if (!m_columns.isEmpty() && m_columns.constLast().url.matches(m_url, QUrl::StripTrailingSlash)) {
+        removeLastColumn();
+    }
+    const QUrl url = m_url;
+    m_url = QUrl();
+    setUrl(url);
+}
+
+void ColumnsStrip::removeLastColumn()
+{
+    Column column = m_columns.takeLast();
+    column.widget->hide();
+    column.widget->setParent(nullptr);
+    column.widget->deleteLater();
+    column.label->hide();
+    column.label->setParent(nullptr);
+    column.label->deleteLater();
 }
 
 void ColumnsStrip::setUrl(const QUrl &url)
@@ -210,11 +240,13 @@ void ColumnsStrip::setUrl(const QUrl &url)
         }
     }
 
-    // The folder being shown is already listed by the view below the strip, so the
-    // strip only needs the folders leading to it (unless there are none).
-    QList<QUrl> columnUrls = path;
-    if (columnUrls.size() > 1) {
-        columnUrls.removeLast();
+    // As OneCommander's column pane: the folders leading to the shown folder, and the shown folder itself last.
+    const QList<QUrl> columnUrls = path;
+
+    // The column that shares the list's model shows whatever folder the list is on, so it only stays
+    // as the column of the shown folder.
+    if (!m_columns.isEmpty() && m_columns.constLast().sharesModel) {
+        removeLastColumn();
     }
 
     // Keep the longest common prefix of existing columns, drop the rest.
@@ -223,16 +255,11 @@ void ColumnsStrip::setUrl(const QUrl &url)
         ++keep;
     }
     while (m_columns.size() > keep) {
-        Column column = m_columns.takeLast();
-        column.widget->hide();
-        column.widget->setParent(nullptr);
-        column.widget->deleteLater();
-        column.label->hide();
-        column.label->setParent(nullptr);
-        column.label->deleteLater();
+        removeLastColumn();
     }
     for (int i = keep; i < columnUrls.size(); ++i) {
-        Column column = createColumn(columnUrls.at(i));
+        const bool shownFolder = i == columnUrls.size() - 1;
+        Column column = createColumn(columnUrls.at(i), shownFolder ? m_currentFolderModel.data() : nullptr);
         // The labels of all columns come first, then the columns themselves.
         insertWidget(m_columns.size(), column.label);
         insertWidget(m_columns.size() * 2 + 1, column.widget);
@@ -317,7 +344,7 @@ void ColumnsStrip::updateColumnLayout()
     setSizes(newSizes);
 }
 
-ColumnsStrip::Column ColumnsStrip::createColumn(const QUrl &url)
+ColumnsStrip::Column ColumnsStrip::createColumn(const QUrl &url, KFileItemModel *sharedModel)
 {
     Column column;
     column.url = url;
@@ -329,10 +356,25 @@ ColumnsStrip::Column ColumnsStrip::createColumn(const QUrl &url)
     view->setVisibleRoles({"text"});
     view->setEnabledSelectionToggles(false);
 
-    column.model = new KFileItemModel(this);
-    column.model->setShowHiddenFiles(m_showHiddenFiles);
+    column.sharesModel = sharedModel != nullptr;
+    view->setOnlyShowsModel(column.sharesModel);
+    if (sharedModel) {
+        column.model = sharedModel;
+    } else {
+        column.model = new KFileItemModel(this);
+        column.model->setShowHiddenFiles(m_showHiddenFiles);
+    }
 
-    column.controller = new KItemListController(column.model, view, this);
+    if (column.sharesModel) {
+        column.controller = new KItemListController(nullptr, view, this);
+        column.controller->setSharedModel(column.model);
+        // The model goes with the view it belongs to, which can happen before this column goes.
+        connect(column.model, &QObject::destroyed, column.controller, [controller = column.controller]() {
+            controller->setSharedModel(nullptr);
+        });
+    } else {
+        column.controller = new KItemListController(column.model, view, this);
+    }
     column.controller->setSelectionBehavior(KItemListController::SingleSelection);
     column.controller->setSingleClickActivationEnforced(true);
 
@@ -360,13 +402,24 @@ ColumnsStrip::Column ColumnsStrip::createColumn(const QUrl &url)
     title->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     title->setToolTip(url.toDisplayString(QUrl::PreferLocalFile));
     wrapperLayout->addWidget(title);
+    // A folder with nothing in it says so, as OneCommander's columns do.
+    auto *emptyLabel = new QLabel(i18nc("@info the folder of a column has nothing in it", "Empty"), wrapper);
+    emptyLabel->setObjectName(QStringLiteral("columnEmptyLabel"));
+    emptyLabel->setAlignment(Qt::AlignHCenter);
+    emptyLabel->setContentsMargins(0, 8, 0, 0);
+    emptyLabel->setEnabled(false);
+    emptyLabel->hide();
+    wrapperLayout->addWidget(emptyLabel);
+    column.emptyLabel = emptyLabel;
     wrapperLayout->addWidget(container, 1);
     wrapper->setMinimumWidth(minimumColumnWidth());
     column.widget = wrapper;
 
     // The model and controller are parented to this widget so they outlive the QObject tree
     // of the container, but they must not stay around after their column is deleted.
-    connect(container, &QObject::destroyed, column.model, &QObject::deleteLater);
+    if (!column.sharesModel) {
+        connect(container, &QObject::destroyed, column.model, &QObject::deleteLater);
+    }
     connect(container, &QObject::destroyed, column.controller, &QObject::deleteLater);
 
     // Column storage may be reallocated, so look the column up by url when it is used.
@@ -389,7 +442,20 @@ ColumnsStrip::Column ColumnsStrip::createColumn(const QUrl &url)
         this);
     column.label->hide();
 
-    column.model->loadDirectory(url);
+    const auto updateEmptyLabel = [model = QPointer<KFileItemModel>(column.model), emptyLabel = QPointer<QLabel>(emptyLabel)]() {
+        if (model && emptyLabel) {
+            emptyLabel->setVisible(model->count() == 0);
+        }
+    };
+    connect(column.model, &KFileItemModel::directoryLoadingCompleted, emptyLabel, updateEmptyLabel);
+    connect(column.model, &KFileItemModel::itemsInserted, emptyLabel, updateEmptyLabel);
+    connect(column.model, &KFileItemModel::itemsRemoved, emptyLabel, updateEmptyLabel);
+
+    if (column.sharesModel) {
+        updateEmptyLabel();
+    } else {
+        column.model->loadDirectory(url);
+    }
     return column;
 }
 
@@ -421,6 +487,16 @@ void ColumnsStrip::slotItemActivated(const Column &column, int index)
         Q_EMIT urlRequested(item.targetUrl());
         return;
     }
+    // A click on a file selects it in the list, as in OneCommander; a second click on it soon after (a double
+    // click, or Enter) opens it.
+    const bool secondClick = m_lastClickedFile == item.url() && m_lastClickTime.isValid() && m_lastClickTime.elapsed() <= QApplication::doubleClickInterval();
+    m_lastClickedFile = item.url();
+    m_lastClickTime.start();
+    if (!secondClick) {
+        Q_EMIT fileSelectionRequested(column.url, item.url());
+        return;
+    }
+    m_lastClickTime.invalidate();
     auto *job = new KIO::OpenUrlJob(item.targetUrl(), item.mimetype(), this);
     job->setUiDelegate(new KNotificationJobUiDelegate(KJobUiDelegate::AutoErrorHandlingEnabled));
     job->start();

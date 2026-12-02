@@ -948,6 +948,10 @@ private:
     PlacesPanel *m_placesPanel;
     FavoritesPanel *m_favoritesPanel = nullptr;
     CommanderLayout m_commanderLayout = CommanderLayout::Standard;
+    /** Puts the views of all tabs in Miller columns in the Columns layout, and back in their own mode after it. */
+    void followLayoutInAllViews();
+    /** The entries of the Layout menu, each with its layout as data. */
+    QList<QAction *> m_layoutActions;
     bool m_docked = false;
     /** The dock with the places and the button for the settings below them. */
     DolphinDockWidget *m_placesDock = nullptr;

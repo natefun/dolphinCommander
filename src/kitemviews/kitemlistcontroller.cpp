@@ -89,6 +89,25 @@ KItemListController::~KItemListController()
     Q_ASSERT(!m_model);
 }
 
+void KItemListController::setSharedModel(KItemModelBase *model)
+{
+    if (m_model == model) {
+        return;
+    }
+    if (m_model && m_ownsModel) {
+        m_model->deleteLater();
+    }
+    // The previous model is gone or not this controller's, so setModel() has nothing to delete, and the
+    // shared model keeps its parent.
+    m_model = nullptr;
+    QObject *owner = model ? model->parent() : nullptr;
+    setModel(model);
+    m_ownsModel = false;
+    if (model) {
+        model->setParent(owner);
+    }
+}
+
 void KItemListController::setModel(KItemModelBase *model)
 {
     if (m_model == model) {
@@ -96,11 +115,12 @@ void KItemListController::setModel(KItemModelBase *model)
     }
 
     KItemModelBase *oldModel = m_model;
-    if (oldModel) {
+    if (oldModel && m_ownsModel) {
         oldModel->deleteLater();
     }
 
     m_model = model;
+    m_ownsModel = true;
     if (m_model) {
         m_model->setParent(this);
     }
