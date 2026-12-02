@@ -25,6 +25,7 @@
 #include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QKeyEvent>
+#include <QLabel>
 #include <QMouseEvent>
 #include <QResizeEvent>
 #include <QScopedValueRollback>
@@ -98,6 +99,7 @@ void DolphinColumnsView::initColumnsUi()
     m_scrollArea->setWidget(m_splitter);
     // The preview of a selected file sits on the right of the columns, outside what scrolls.
     auto *columnsRow = new QHBoxLayout();
+    m_columnsRow = columnsRow;
     columnsRow->setContentsMargins(0, 0, 0, 0);
     columnsRow->setSpacing(0);
     columnsRow->addWidget(m_scrollArea, 1);
@@ -604,9 +606,40 @@ void DolphinColumnsView::markNextUrlAsPlace(const QUrl &url)
     }
 }
 
+void DolphinColumnsView::setFirstColumn(QWidget *body, const QString &title, const std::function<QUrl(const QUrl &)> &rootOf)
+{
+    delete m_firstColumn;
+    m_firstColumn = nullptr;
+    m_rootOf = rootOf;
+    if (!body) {
+        return;
+    }
+    // A column of its own left of the scrolling columns, with its name over it as the folders have.
+    m_firstColumn = new QWidget(this);
+    m_firstColumn->setObjectName(QStringLiteral("columnsFirstColumn"));
+    auto *layout = new QVBoxLayout(m_firstColumn);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
+    auto *heading = new QLabel(title, m_firstColumn);
+    heading->setObjectName(QStringLiteral("columnTitle"));
+    QFont headingFont = heading->font();
+    headingFont.setPointSizeF(headingFont.pointSizeF() * 1.4);
+    heading->setFont(headingFont);
+    heading->setContentsMargins(4, 2, 4, 2);
+    layout->addWidget(heading);
+    body->setParent(m_firstColumn);
+    layout->addWidget(body, 1);
+    m_firstColumn->setFixedWidth(200);
+    m_columnsRow->insertWidget(0, m_firstColumn);
+    if (m_parentColumnsShown) {
+        showParentColumns();
+    }
+}
+
 void DolphinColumnsView::setParentColumnsShown(bool shown)
 {
     m_parentColumnsShown = shown;
+    recalculateColumnWidths();
     if (shown) {
         showParentColumns();
     }
@@ -622,7 +655,9 @@ void DolphinColumnsView::showParentColumns()
         return;
     }
     const QUrl home = QUrl::fromLocalFile(QDir::homePath()).adjusted(QUrl::StripTrailingSlash);
-    const QUrl root = home.isParentOf(first) ? home : QUrl::fromLocalFile(QStringLiteral("/"));
+    // From the drive when there is a first column of drives, as OneCommander's columns go from the drive down.
+    const QUrl drive = m_rootOf ? m_rootOf(first).adjusted(QUrl::StripTrailingSlash) : QUrl();
+    const QUrl root = drive.isValid() && !drive.isEmpty() ? drive : (home.isParentOf(first) ? home : QUrl::fromLocalFile(QStringLiteral("/")));
     if (root.matches(first, QUrl::StripTrailingSlash) || !root.isParentOf(first)) {
         return;
     }
@@ -1470,6 +1505,11 @@ void DolphinColumnsView::refitColumnsToContent()
 
 void DolphinColumnsView::recalculateColumnWidths(WidthPolicy policy)
 {
+    // In OneCommander's Columns layout the last column is a details list.
+    for (DolphinColumnPane *pane : std::as_const(m_columns)) {
+        pane->setDetailed(m_parentColumnsShown && pane == m_columns.constLast());
+        pane->setTitleShown(m_parentColumnsShown);
+    }
     const QList<int> sizes = columnWidths(policy);
     if (!sizes.isEmpty()) {
         applyColumnSizes(sizes);

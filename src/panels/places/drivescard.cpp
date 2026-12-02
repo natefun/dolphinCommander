@@ -183,7 +183,43 @@ void DrivesCard::showEvent(QShowEvent *event)
 
 QRect DrivesCard::lineRect(int index) const
 {
+    if (m_columnStyle) {
+        return QRect(6, 4 + index * LineHeight, width() - 12, LineHeight);
+    }
     return QRect(Margin * 2, Margin + TitleHeight + index * LineHeight, width() - Margin * 4, LineHeight);
+}
+
+void DrivesCard::setColumnStyle(bool column)
+{
+    m_columnStyle = column;
+    setCursor(column ? Qt::ArrowCursor : Qt::PointingHandCursor);
+    updateGeometry();
+    update();
+}
+
+void DrivesCard::setCurrentPath(const QString &path)
+{
+    if (path != m_currentPath) {
+        m_currentPath = path;
+        update();
+    }
+}
+
+QString DrivesCard::mountPointOf(const QString &path) const
+{
+    QString best;
+    const QString cleanPath = QDir::cleanPath(path);
+    for (const Drive &drive : m_drives) {
+        if (drive.path.isEmpty()) {
+            continue;
+        }
+        const QString mount = QDir::cleanPath(drive.path);
+        const bool inside = cleanPath == mount || mount == QLatin1String("/") || cleanPath.startsWith(mount + QLatin1Char('/'));
+        if (inside && mount.size() > best.size()) {
+            best = mount;
+        }
+    }
+    return best;
 }
 
 void DrivesCard::paintEvent(QPaintEvent *)
@@ -196,22 +232,33 @@ void DrivesCard::paintEvent(QPaintEvent *)
     const QColor card = window.lightness() < 128
         ? (colors.color(QPalette::Button).lightness() > window.lightness() + 4 ? colors.color(QPalette::Button) : window.lighter(125))
         : window.darker(104);
-    painter.setPen(Qt::NoPen);
-    painter.setBrush(card);
-    painter.drawRoundedRect(rect().adjusted(Margin / 2, Margin / 2, -Margin / 2, -Margin / 2), 8, 8);
+    if (!m_columnStyle) {
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(card);
+        painter.drawRoundedRect(rect().adjusted(Margin / 2, Margin / 2, -Margin / 2, -Margin / 2), 8, 8);
 
-    QFont titleFont = font();
-    titleFont.setPointSizeF(titleFont.pointSizeF() * 1.25);
-    painter.setFont(titleFont);
-    painter.setPen(colors.color(QPalette::WindowText));
-    painter.drawText(QRect(Margin * 2, Margin, width() - Margin * 4, TitleHeight), Qt::AlignVCenter | Qt::AlignLeft, title());
-    painter.setFont(font());
-    painter.drawText(menuRect(), Qt::AlignCenter, QStringLiteral("\u22EF")); // OneCommander's "…" button
+        QFont titleFont = font();
+        titleFont.setPointSizeF(titleFont.pointSizeF() * 1.25);
+        painter.setFont(titleFont);
+        painter.setPen(colors.color(QPalette::WindowText));
+        painter.drawText(QRect(Margin * 2, Margin, width() - Margin * 4, TitleHeight), Qt::AlignVCenter | Qt::AlignLeft, title());
+        painter.setFont(font());
+        painter.drawText(menuRect(), Qt::AlignCenter, QStringLiteral("\u22EF")); // OneCommander's "…" button
+    }
+    // In the column style the drive of the current folder is framed, as the folder leading on in the other columns.
+    const QString currentMount = m_columnStyle ? mountPointOf(m_currentPath) : QString();
 
     painter.setFont(font());
     for (int i = 0; i < m_drives.size(); ++i) {
         const Drive &drive = m_drives.at(i);
         const QRect fullLine = lineRect(i);
+        if (!currentMount.isEmpty() && QDir::cleanPath(drive.path) == currentMount) {
+            QColor frame = colors.color(QPalette::Highlight);
+            painter.setPen(frame);
+            frame.setAlpha(60);
+            painter.setBrush(frame);
+            painter.drawRoundedRect(QRectF(fullLine).adjusted(-3.5, 0.5, 2.5, -0.5), 3, 3);
+        }
         // The icon of the drive, then its name, as in OneCommander.
         drive.icon.paint(&painter, QRect(fullLine.left(), fullLine.top() + (fullLine.height() - 8 - 16) / 2, 16, 16));
         const QRect line = fullLine.adjusted(22, 0, 0, 0);
@@ -272,7 +319,7 @@ void DrivesCard::contextMenuEvent(QContextMenuEvent *event)
 void DrivesCard::mousePressEvent(QMouseEvent *event)
 {
     if (event->button() == Qt::LeftButton) {
-        if (menuRect().contains(event->position().toPoint())) {
+        if (!m_columnStyle && menuRect().contains(event->position().toPoint())) {
             Q_EMIT menuRequested(mapToGlobal(menuRect().bottomLeft()));
             return;
         }

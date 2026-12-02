@@ -11,6 +11,8 @@
 #include "dolphin_export.h"
 #include "dolphinview.h"
 
+#include <functional>
+
 #include <QPointer>
 
 #include <optional>
@@ -76,6 +78,11 @@ public:
     void showParentColumns();
     /** Keeps the folders above the first column open as columns, after every change of folder too. */
     void setParentColumnsShown(bool shown);
+    /**
+     * A fixed column left of the folders, as OneCommander's "This PC"; @p rootOf names the folder the parent columns
+     * start from (the drive). The view takes @p body.
+     */
+    void setFirstColumn(QWidget *body, const QString &title, const std::function<QUrl(const QUrl &)> &rootOf);
 
 public Q_SLOTS:
     void paste() override;
@@ -198,6 +205,9 @@ private:
     QList<DolphinColumnPane *> m_columns;
     int m_activeColumn = -1;
     bool m_parentColumnsShown = false;
+    QWidget *m_firstColumn = nullptr;
+    class QHBoxLayout *m_columnsRow = nullptr;
+    std::function<QUrl(const QUrl &)> m_rootOf;
 
     bool m_columnsInitialized = false;
     bool m_blockNavigation = false;

@@ -93,6 +93,9 @@ public:
      */
     void setBackgroundEnabled(bool enabled);
 
+    /** OneCommander's "≡": the path to edit or copy, the parent folders and the history of @p urlNavigator. */
+    static QToolButton *newPathMenuButton(DolphinUrlNavigator *urlNavigator, QWidget *parent);
+
 protected:
     /**
      * There should always ever be one navigatorsWidget for this action so
@@ -133,7 +136,6 @@ private:
      *                     this parameter influences the positioning of dialog windows
      *                     pertaining to this trash button.
      */
-    QToolButton *newPathMenuButton(DolphinUrlNavigator *urlNavigator, QWidget *parent) const;
     QPushButton *newEmptyTrashButton(const DolphinUrlNavigator *urlNavigator, QWidget *parent) const;
 
     /**

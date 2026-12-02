@@ -99,6 +99,9 @@ public:
 
     void insertNavigatorsWidget(DolphinNavigatorsWidgetAction *navigatorsWidget);
 
+    /** Lets the row of the path bars take no room, while a view shows the titles of its column pane instead. */
+    void setNavigatorRowCollapsed(bool collapsed);
+
     /**
      * Marks the items indicated by \p urls to get selected after the
      * directory DolphinView::url() has been loaded. Note that nothing
@@ -224,6 +227,7 @@ private:
     QPointer<QVariantAnimation> m_expandViewAnimation;
 
     std::unique_ptr<QFrame> m_navigatorSeparator;
+    int m_navigatorRowHeight = 0;
 
     bool m_primaryViewActive;
     bool m_splitViewEnabled;

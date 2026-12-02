@@ -13,6 +13,8 @@
 #include <QSplitter>
 #include <QUrl>
 
+#include <functional>
+
 class KFileItem;
 class KFileItemModel;
 class KItemListController;
@@ -49,6 +51,16 @@ public:
      */
     void setCurrentFolderModel(KFileItemModel *model);
 
+    /**
+     * A first column before the folders, as OneCommander's "This PC" with the drives. @p rootOf names the folder a
+     * column path starts from (the drive's mount point); the folders above it get no column. The strip shows
+     * @p body but does not own it.
+     */
+    void setFirstColumn(QWidget *body, const QString &title, const std::function<QUrl(const QUrl &)> &rootOf);
+
+    /** Room at the left of the title row for a button over the strip's corner ("≡"). */
+    void setLeadingSpace(int space);
+
     /** While locked, the dividers between the columns cannot be dragged (OneCommander's F8). Applies to every strip. */
     static void setResizingLocked(bool locked);
     static bool isResizingLocked();
@@ -76,6 +88,8 @@ private:
         QWidget *emptyLabel = nullptr;
         /** Whether the column lists with the model of the list under the strip, which it does not own. */
         bool sharesModel = false;
+        /** The name of the folder over the list. */
+        QWidget *title = nullptr;
     };
 
     Column createColumn(const QUrl &url, KFileItemModel *sharedModel = nullptr);
@@ -92,11 +106,15 @@ private:
     /** The width wanted for each column, by position in the path. It is what the user dragged them to. */
     QList<int> m_columnWidths;
     int m_firstVisibleColumn = 0;
+    int m_leadingSpace = 0;
     QUrl m_url;
     bool m_showHiddenFiles = false;
     /** The file clicked last and when, so that a second click on it opens it. */
     QUrl m_lastClickedFile;
     QPointer<KFileItemModel> m_currentFolderModel;
+    QPointer<QWidget> m_firstColumnBody;
+    QString m_firstColumnTitle;
+    std::function<QUrl(const QUrl &)> m_rootOf;
     QElapsedTimer m_lastClickTime;
 };
 

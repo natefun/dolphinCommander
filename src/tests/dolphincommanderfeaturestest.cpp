@@ -137,6 +137,7 @@ private Q_SLOTS:
     void testDetailsIsTheDefaultViewMode();
     void testTheHeaderSwitchesToColumnsAndBack();
     void testTheMillerColumnsWorkAsOneCommanders();
+    void testTheColumnTitlesTakeThePlaceOfThePathBar();
     void testTheMillerColumnsFollowASwappedView();
     void testTypingFiltersAndEscapeClosesTheFilter_data();
     void testTypingFiltersAndEscapeClosesTheFilter();
@@ -519,6 +520,16 @@ void DolphinCommanderFeaturesTest::testSettingsChangeWhatTheProgramDoes()
     CommanderSettings::remove(QStringLiteral("FolderIconOverride"));
     QVERIFY(KFileItemModel::customIcon(folderItem) != QStringLiteral("folder-red"));
 
+    // OneCommander's folders are blue: a plain folder gets the blue folder icon of the theme, a file does not.
+    KFileItem plainFolder(QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/subdir")), QStringLiteral("inode/directory"), S_IFDIR);
+    plainFolder.determineMimeType();
+    QVERIFY(plainFolder.iconName() == QStringLiteral("folder") || plainFolder.iconName() == QStringLiteral("inode-directory"));
+    QCOMPARE(KFileItemModel::customIcon(plainFolder), QStringLiteral("folder-blue"));
+    QVERIFY(KFileItemModel::customIcon(fileItem) != QStringLiteral("folder-blue"));
+    CommanderSettings::setValue(QStringLiteral("BlueFolderIcons"), false);
+    QVERIFY(KFileItemModel::customIcon(plainFolder).isEmpty());
+    CommanderSettings::remove(QStringLiteral("BlueFolderIcons"));
+
     // "Check and notify when there is text on clipboard".
     CommanderSettings::setValue(QStringLiteral("ClipboardCheckText"), true);
     const int notesBeforeText = int(DolphinViewContainer::recentMessages().size());
@@ -858,6 +869,9 @@ void DolphinCommanderFeaturesTest::testTheMillerColumnsWorkAsOneCommanders()
 {
     m_testDir->createDir("empty");
     m_testDir->createFile("subdir/second.txt");
+    // Made after the folder was read: read it again, so the listings that share its cache have them.
+    m_container->view()->reload();
+    QTRY_COMPARE(m_container->view()->itemsCount(), 4);
     m_container->setMillerColumnsShown(true);
     auto *strip = m_container->findChild<ColumnsStrip *>();
     QVERIFY(strip && strip->isVisibleTo(m_container));
@@ -884,12 +898,21 @@ void DolphinCommanderFeaturesTest::testTheMillerColumnsWorkAsOneCommanders()
         return nullptr;
     };
     const auto pick = [](KItemListController *controller, const QUrl &url) {
+        if (!controller) {
+            return false;
+        }
         const int index = static_cast<KFileItemModel *>(controller->model())->index(url);
         if (index >= 0) {
             Q_EMIT controller->itemActivated(index);
         }
         return index >= 0;
     };
+
+    // The first column is OneCommander's "This PC", with the drives.
+    QTRY_VERIFY([strip]() {
+        auto *drives = strip->findChild<DrivesCard *>(QStringLiteral("stripDrives"));
+        return drives && !drives->mountPoints().isEmpty();
+    }());
 
     // As OneCommander's column pane, the last column is the shown folder itself, listed with the list's own model.
     QTRY_VERIFY(std::any_of(columnControllers().cbegin(), columnControllers().cend(), [viewModel](KItemListController *controller) {
@@ -903,19 +926,6 @@ void DolphinCommanderFeaturesTest::testTheMillerColumnsWorkAsOneCommanders()
     QTRY_COMPARE(view->url().adjusted(QUrl::StripTrailingSlash), subdir);
     QTRY_VERIFY(columnOf(subdir));
 
-    // A file clicked in the last column is selected in the list and not opened; the folder stays.
-    const QUrl second = QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/subdir/second.txt"));
-    QTRY_VERIFY(pick(columnOf(subdir), second));
-    QTRY_COMPARE(view->selectedItems().count(), 1);
-    QCOMPARE(view->selectedItems().constFirst().url(), second);
-    QCOMPARE(view->url().adjusted(QUrl::StripTrailingSlash), subdir);
-
-    // A file clicked in an earlier column: the list goes to its folder and selects it.
-    const QUrl file1 = QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/file1.txt"));
-    QTRY_VERIFY(pick(columnOf(m_testDir->url()), file1));
-    QTRY_COMPARE(view->url().adjusted(QUrl::StripTrailingSlash), m_testDir->url().adjusted(QUrl::StripTrailingSlash));
-    QTRY_VERIFY(view->selectedItems().count() == 1 && view->selectedItems().constFirst().url() == file1);
-
     // The column of a folder with nothing in it says so.
     const QUrl empty = QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/empty"));
     QTRY_VERIFY(pick(columnOf(m_testDir->url()), empty));
@@ -928,6 +938,61 @@ void DolphinCommanderFeaturesTest::testTheMillerColumnsWorkAsOneCommanders()
         }
         return false;
     }());
+    QTRY_VERIFY(pick(columnOf(m_testDir->url()), subdir));
+    QTRY_COMPARE(view->url().adjusted(QUrl::StripTrailingSlash), subdir);
+
+    // A file clicked in the last column is selected in the list and not opened; the folder stays.
+    const QUrl second = QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/subdir/second.txt"));
+    QTRY_VERIFY(pick(columnOf(subdir), second));
+    QTRY_COMPARE(view->selectedItems().count(), 1);
+    QCOMPARE(view->selectedItems().constFirst().url(), second);
+    QCOMPARE(view->url().adjusted(QUrl::StripTrailingSlash), subdir);
+
+    // A file clicked in an earlier column: the list goes to its folder and selects it.
+    const QUrl file1 = QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/file1.txt"));
+    QTRY_VERIFY(pick(columnOf(m_testDir->url()), file1));
+    QTRY_COMPARE(view->url().adjusted(QUrl::StripTrailingSlash), m_testDir->url().adjusted(QUrl::StripTrailingSlash));
+    QTRY_VERIFY(view->selectedItems().count() == 1 && view->selectedItems().constFirst().url() == file1);
+}
+
+void DolphinCommanderFeaturesTest::testTheColumnTitlesTakeThePlaceOfThePathBar()
+{
+    QTimer closer;
+    closer.setInterval(200);
+    connect(&closer, &QTimer::timeout, this, [&]() {
+        if (QWidget *modal = QApplication::activeModalWidget()) {
+            modal->close();
+        }
+    });
+    closer.start();
+    DolphinMainWindow window;
+    closer.stop();
+    window.resize(1300, 900);
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    window.openDirectories({m_testDir->url()}, false);
+    QTRY_VERIFY(window.activeViewContainer());
+    DolphinViewContainer *container = window.activeViewContainer();
+    QTRY_VERIFY(container->urlNavigator());
+    QWidget *pathRow = container->urlNavigator()->parentWidget();
+
+    // While the column pane shows, OneCommander has the titles of the columns where the path bar was, with its "≡".
+    container->setMillerColumnsShown(true);
+    QTRY_VERIFY(!pathRow->isVisible());
+    auto *corner = container->findChild<QToolButton *>(QStringLiteral("stripPathMenuButton"));
+    QVERIFY(corner && corner->isVisible() && corner->menu());
+    QCOMPARE(corner->mapTo(container, QPoint(0, 0)), container->findChild<ColumnsStrip *>()->pos());
+
+    // Typing a location brings the path bar back for the time it takes.
+    container->urlNavigator()->setUrlEditable(true);
+    QTRY_VERIFY(pathRow->isVisible());
+    container->urlNavigator()->setUrlEditable(false);
+    QTRY_VERIFY(!pathRow->isVisible());
+
+    // Without the column pane, the path bar.
+    container->setMillerColumnsShown(false);
+    QTRY_VERIFY(pathRow->isVisible());
+    QVERIFY(!corner->isVisible());
 }
 
 void DolphinCommanderFeaturesTest::testTheHeaderSwitchesToColumnsAndBack()
@@ -1803,6 +1868,28 @@ void DolphinCommanderFeaturesTest::testEveryLayoutIsOneCommanders()
                 QTRY_VERIFY(shownColumns().contains(QStringLiteral("/")));
                 QTRY_VERIFY(shownColumns().contains(folder));
                 QVERIFY(!container->findChild<ColumnsStrip *>()->isVisibleTo(container));
+                // As OneCommander's: "This PC" first, a title over every column, the last column a details list, and
+                // the titles where the path bar was.
+                QVERIFY(container->view()->findChild<DrivesCard *>());
+                QTRY_VERIFY([container]() {
+                    const auto panes = container->view()->findChildren<DolphinColumnPane *>();
+                    for (DolphinColumnPane *pane : panes) {
+                        auto *title = pane->findChild<QLabel *>(QStringLiteral("columnTitle"));
+                        if (pane->isVisibleTo(container) && (!title || !title->isVisibleTo(pane))) {
+                            return false;
+                        }
+                    }
+                    return !panes.isEmpty();
+                }());
+                QTRY_VERIFY([container]() {
+                    for (DolphinColumnPane *pane : container->view()->findChildren<DolphinColumnPane *>()) {
+                        if (pane->isDetailed()) {
+                            return pane->dirUrl().matches(container->url(), QUrl::StripTrailingSlash);
+                        }
+                    }
+                    return false;
+                }());
+                QTRY_VERIFY(!container->urlNavigator()->parentWidget()->isVisible());
             }
             break;
         }
@@ -1820,6 +1907,9 @@ void DolphinCommanderFeaturesTest::testEveryLayoutIsOneCommanders()
             checkLayout(to);
         }
     }
+
+    // The layouts only show the folder in Miller columns; its own view mode stays as it was.
+    QVERIFY(ViewProperties(dir.url()).viewMode() != DolphinView::ColumnsView);
 
     // In the stacked sides the divider's arrows hide the top or the bottom side, and show both again.
     entries.at(2)->trigger();

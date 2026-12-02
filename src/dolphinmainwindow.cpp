@@ -7,11 +7,13 @@
  */
 
 #include "dolphinmainwindow.h"
+
 #include "kitemviews/kfileitemmodel.h"
 #include "kitemviews/kitemlistcontainer.h"
 #include "kitemviews/kitemlistview.h"
 #include "kitemviews/kitemlistwidget.h"
 #include "sidessplitter.h"
+#include "views/greendot.h"
 
 #include "admin/workerintegration.h"
 #include "commandersettings.h"
@@ -144,6 +146,7 @@
 #include <QScreen>
 #include <QSharedPointer>
 #include <QShowEvent>
+#include <QSignalBlocker>
 #include <QSpinBox>
 #include <QSplitter>
 #include <QStandardPaths>
@@ -489,6 +492,7 @@ DolphinMainWindow::DolphinMainWindow()
     auto *layoutButton = addMainButton(QStringLiteral("view-split-left-right"),
                                        i18nc("@info:tooltip", "Switch between Standard and Columns layouts"),
                                        QStringLiteral("cycle_layout"));
+    new GreenDot(layoutButton);
     layoutButton->disconnect(this);
     connect(layoutButton, &QToolButton::clicked, this, [this, layoutButton]() {
         if (auto *layoutMenu = qobject_cast<KActionMenu *>(actionCollection()->action(QStringLiteral("commander_layouts")))) {
@@ -2222,7 +2226,7 @@ void DolphinMainWindow::applyCommanderSetting(const QString &key)
     } else if (key == QLatin1String("AutoThumbsDetails")) {
         setAction(QStringLiteral("auto_thumbs_details"), on);
     } else if (key == QLatin1String("ShowFileExtension") || key == QLatin1String("FileNameMaxLines") || key == QLatin1String("FolderIconOverride")
-               || key == QLatin1String("Padding")) {
+               || key == QLatin1String("BlueFolderIcons") || key == QLatin1String("Padding")) {
         refreshViews();
     } else if (key == QLatin1String("FileNameTrimming")) {
         ContentDisplaySettings::setElidingMode(CommanderSettings::stringValue(key) == QLatin1String("middle") ? ContentDisplaySettings::ElidingMode::Middle
@@ -2864,6 +2868,8 @@ void DolphinMainWindow::setCommanderLayout(CommanderLayout layout)
     followLayoutInAllViews();
     QAction *columnsAction = actionCollection()->action(QStringLiteral("columns"));
     if (columnsAction && m_activeViewContainer) {
+        // Only the check mark: its handler would switch the view and store the mode in the folder.
+        const QSignalBlocker blocker(columnsAction);
         columnsAction->setChecked(m_activeViewContainer->view()->viewMode() == DolphinView::ColumnsView);
     }
 

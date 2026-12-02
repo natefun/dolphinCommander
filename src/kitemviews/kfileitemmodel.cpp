@@ -332,6 +332,10 @@ QString KFileItemModel::customIcon(const KFileItem &item)
             return override;
         }
     }
+    // OneCommander's folders are blue; a folder with an icon of its own (Desktop, Downloads, one set by the user) keeps it.
+    const bool plainIcon = item.iconName() == QLatin1String("folder") || item.iconName() == QLatin1String("inode-directory");
+    const QString plainFolder =
+        item.isDir() && plainIcon && CommanderSettings::boolValue(QStringLiteral("BlueFolderIcons"), true) ? QStringLiteral("folder-blue") : QString();
     static QHash<QString, QString> pictures; // lower-case name without the suffix -> path
     static QDateTime scannedState;
     const QDir dir(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/dolphincommander/icons"));
@@ -346,10 +350,10 @@ QString KFileItemModel::customIcon(const KFileItem &item)
         }
     }
     if (pictures.isEmpty() || !item.isLocalFile()) {
-        return QString();
+        return plainFolder;
     }
     if (item.isDir()) {
-        return pictures.value(item.name().toLower(), pictures.value(QStringLiteral("folder")));
+        return pictures.value(item.name().toLower(), pictures.value(QStringLiteral("folder"), plainFolder));
     }
     return pictures.value(QFileInfo(item.name()).suffix().toLower());
 }

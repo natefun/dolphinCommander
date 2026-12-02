@@ -70,6 +70,15 @@ public:
     /// The width that shows the longest name of the column, with no lower bound.
     int calculateOptimalWidth() const;
 
+    /**
+     * As the last column of OneCommander's Columns layout: the extension, the age and the date of each item
+     * after its name, instead of the name only.
+     */
+    void setDetailed(bool detailed);
+    /** Shows the name of the folder over the column. */
+    void setTitleShown(bool shown);
+    bool isDetailed() const;
+
     /// Whether the folder of the column is being listed.
     bool isLoading() const;
 
@@ -103,6 +112,8 @@ private:
     qreal nameWidth(int index) const;
 
     KFileItemModel *m_model = nullptr;
+    bool m_detailed = false;
+    class QLabel *m_title = nullptr;
     DolphinItemListView *m_view = nullptr;
     KItemListController *m_controller = nullptr;
     KItemListContainer *m_container = nullptr;

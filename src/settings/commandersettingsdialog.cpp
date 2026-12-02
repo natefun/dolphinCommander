@@ -530,6 +530,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
         const QString icons = i18nc("@title:group", "Icons");
         text(view, icons, QStringLiteral("FileIconsPack"), i18nc("@label", "File icons pack"), QString(), not_yet);
         text(view, icons, QStringLiteral("FolderIconsPack"), i18nc("@label", "Folder icons pack"), QString(), not_yet);
+        flag(view, icons, QStringLiteral("BlueFolderIcons"), i18nc("@option:check", "Blue folder icons, as OneCommander's"), true, live);
         text(view, icons, QStringLiteral("FolderIconOverride"), i18nc("@label", "Override all folder icons with:"), QString(), live);
         button(view, icons, QStringLiteral("DownloadIconPacks"), i18nc("@action:button", "Download icon packs"), live);
 

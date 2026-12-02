@@ -6,6 +6,10 @@
 
 #include "dolphinviewcontainer.h"
 
+#include "dolphinnavigatorswidgetaction.h"
+#include "dolphintabpage.h"
+#include "panels/places/drivescard.h"
+
 #include "commandersettings.h"
 #include "views/columnsstrip.h"
 #include "views/itemdetailspane.h"
@@ -54,6 +58,7 @@
 #include <QDropEvent>
 #include <QGridLayout>
 #include <QGuiApplication>
+#include <QLabel>
 #include <QMimeDatabase>
 #include <QRegularExpression>
 #include <QScrollBar>
@@ -179,6 +184,24 @@ DolphinViewContainer::DolphinViewContainer(const QUrl &url, QWidget *parent)
     m_topLayout->addWidget(m_messageWidget, positionFor.messageWidget, 0);
     // Miller columns above the regular view.
     m_columnsStrip = new ColumnsStrip(this);
+    // OneCommander's first column, "This PC": the drives, with their use; the folders start at the drive.
+    {
+        auto *drives = new DrivesCard(this);
+        drives->setObjectName(QStringLiteral("stripDrives"));
+        drives->setColumnStyle(true);
+        connect(drives, &DrivesCard::driveActivated, this, [this](const QUrl &url) {
+            setUrl(url);
+        });
+        QPointer<DrivesCard> drivesPointer = drives;
+        m_columnsStrip->setFirstColumn(drives, i18nc("@title the first column, with the drives", "This PC"), [drivesPointer](const QUrl &url) {
+            if (!drivesPointer || !url.isLocalFile()) {
+                return QUrl();
+            }
+            drivesPointer->setCurrentPath(url.toLocalFile());
+            const QString mount = drivesPointer->mountPointOf(url.toLocalFile());
+            return mount.isEmpty() ? QUrl() : QUrl::fromLocalFile(mount);
+        });
+    }
     // Its folder comes with the view's signals below, after the model it shares.
     m_columnsStrip->setShowHiddenFiles(m_view->hiddenFilesShown());
     // A button in the upper right corner shows and hides the columns, and stays when they are hidden.
@@ -359,9 +382,13 @@ void DolphinViewContainer::followLayout()
     if (columnsLayout && !isColumns) {
         swapView(DolphinView::ColumnsView);
         m_columnsForLayout = true;
-    } else if (!columnsLayout && isColumns && m_columnsForLayout) {
+    } else if (!columnsLayout && isColumns) {
+        // Back from the Columns layout, also for a tab whose state was kept from it: unless the folder itself
+        // is set to the Columns view, it goes back to its own mode.
         const DolphinView::Mode saved = ViewProperties(m_view->viewPropertiesUrl()).viewMode();
-        swapView(saved == DolphinView::ColumnsView ? DolphinView::DetailsView : saved);
+        if (m_columnsForLayout || saved != DolphinView::ColumnsView) {
+            swapView(saved == DolphinView::ColumnsView ? DolphinView::DetailsView : saved);
+        }
         m_columnsForLayout = false;
     }
     // In the Columns layout the columns go up to the drive themselves, without the strip of parent folders above.
@@ -371,12 +398,30 @@ void DolphinViewContainer::followLayout()
             m_stripHiddenForLayout = true;
         }
         if (auto *columnsView = qobject_cast<DolphinColumnsView *>(m_view)) {
+            if (!columnsView->findChild<DrivesCard *>()) {
+                // OneCommander's "This PC" before the columns, which then go from the drive down.
+                auto *drives = new DrivesCard(columnsView);
+                drives->setColumnStyle(true);
+                connect(drives, &DrivesCard::driveActivated, this, [this](const QUrl &url) {
+                    setUrl(url);
+                });
+                QPointer<DrivesCard> drivesPointer = drives;
+                columnsView->setFirstColumn(drives, i18nc("@title the first column, with the drives", "This PC"), [drivesPointer](const QUrl &url) {
+                    if (!drivesPointer || !url.isLocalFile()) {
+                        return QUrl();
+                    }
+                    drivesPointer->setCurrentPath(url.toLocalFile());
+                    const QString mount = drivesPointer->mountPointOf(url.toLocalFile());
+                    return mount.isEmpty() ? QUrl() : QUrl::fromLocalFile(mount);
+                });
+            }
             columnsView->setParentColumnsShown(true);
         }
     } else if (m_stripHiddenForLayout) {
         setMillerColumnsShown(true);
         m_stripHiddenForLayout = false;
     }
+    updatePathBarPlace();
 }
 
 bool DolphinViewContainer::isDetailsPaneBeside() const
@@ -599,6 +644,8 @@ void DolphinViewContainer::connectUrlNavigator(DolphinUrlNavigator *urlNavigator
     connect(urlNavigator, &DolphinUrlNavigator::activated, this, &DolphinViewContainer::activate);
 
     m_urlNavigatorConnected = urlNavigator;
+    connect(urlNavigator, &DolphinUrlNavigator::editableStateChanged, this, &DolphinViewContainer::updatePathBarPlace);
+    updatePathBarPlace();
 }
 
 void DolphinViewContainer::connectViewToUrlNavigator(DolphinUrlNavigator *urlNavigator)
@@ -632,7 +679,95 @@ void DolphinViewContainer::disconnectUrlNavigator()
     disconnectViewFromUrlNavigator(m_urlNavigatorConnected);
 
     m_urlNavigatorVisualState = m_urlNavigatorConnected->visualState();
+    disconnect(m_urlNavigatorConnected, &DolphinUrlNavigator::editableStateChanged, this, &DolphinViewContainer::updatePathBarPlace);
+    // The row of the path bar goes to the next view as it was.
+    if (QWidget *row = m_urlNavigatorConnected->parentWidget()) {
+        row->setVisible(true);
+        if (QWidget *rows = row->parentWidget()) {
+            rows->setVisible(true);
+        }
+        for (QWidget *up = parentWidget(); up; up = up->parentWidget()) {
+            if (auto *page = qobject_cast<DolphinTabPage *>(up)) {
+                page->setNavigatorRowCollapsed(false);
+                break;
+            }
+        }
+    }
     m_urlNavigatorConnected = nullptr;
+    updatePathBarPlace();
+}
+
+void DolphinViewContainer::updatePathBarPlace()
+{
+    // The column pane over the list, or the columns of the Columns layout, which have their titles too.
+    auto *columnsView = isInColumnsLayout() ? qobject_cast<DolphinColumnsView *>(m_view) : nullptr;
+    const bool columnTitlesShown = (m_columnsStrip && m_columnsStrip->isVisibleTo(this)) || columnsView;
+    const bool titlesInPlace = m_urlNavigatorConnected && columnTitlesShown && !m_urlNavigatorConnected->isUrlEditable();
+    if (m_urlNavigatorConnected) {
+        if (QWidget *row = m_urlNavigatorConnected->parentWidget()) {
+            // The keyboard goes to the view, not nowhere, when the row it is in goes.
+            if (titlesInPlace && row->isAncestorOf(QApplication::focusWidget())) {
+                m_view->setFocus();
+            }
+            row->setVisible(!titlesInPlace);
+            // The bar that holds the rows of the path bars goes when none of them shows.
+            if (QWidget *rows = row->parentWidget()) {
+                bool anyShown = false;
+                for (QWidget *child : rows->findChildren<QWidget *>(Qt::FindDirectChildrenOnly)) {
+                    anyShown = anyShown || (child->findChild<DolphinUrlNavigator *>() && !child->isHidden());
+                }
+                rows->setVisible(anyShown);
+                for (QWidget *up = parentWidget(); up; up = up->parentWidget()) {
+                    if (auto *page = qobject_cast<DolphinTabPage *>(up)) {
+                        page->setNavigatorRowCollapsed(!anyShown);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    if (titlesInPlace) {
+        // A new "≡" for the path bar this view has now.
+        if (m_stripMenuButton && m_stripMenuButton->property("urlNavigator").value<QObject *>() != m_urlNavigatorConnected) {
+            delete m_stripMenuButton;
+            m_stripMenuButton = nullptr;
+        }
+        if (!m_stripMenuButton) {
+            // Over the corner of the strip, not in it: a child of the splitter would become a pane.
+            m_stripMenuButton = DolphinNavigatorsWidgetAction::newPathMenuButton(m_urlNavigatorConnected, this);
+            m_stripMenuButton->setObjectName(QStringLiteral("stripPathMenuButton"));
+            m_stripMenuButton->setProperty("urlNavigator", QVariant::fromValue<QObject *>(m_urlNavigatorConnected));
+            m_stripMenuButton->setFixedSize(26, 28);
+        }
+        m_stripMenuButton->move(pathMenuCorner());
+        m_stripMenuButton->raise();
+        m_stripMenuButton->show();
+    } else if (m_stripMenuButton) {
+        m_stripMenuButton->hide();
+    }
+    const int room = titlesInPlace && m_stripMenuButton ? m_stripMenuButton->width() : 0;
+    m_columnsStrip->setLeadingSpace(m_columnsStrip->isVisibleTo(this) ? room : 0);
+    if (auto *anyColumnsView = qobject_cast<DolphinColumnsView *>(m_view)) {
+        if (QWidget *first = anyColumnsView->findChild<QWidget *>(QStringLiteral("columnsFirstColumn"))) {
+            if (auto *heading = first->findChild<QLabel *>(QStringLiteral("columnTitle"))) {
+                heading->setContentsMargins(4 + (columnsView ? room : 0), 2, 4, 2);
+            }
+        }
+    }
+}
+
+QPoint DolphinViewContainer::pathMenuCorner() const
+{
+    if (m_columnsStrip && m_columnsStrip->isVisibleTo(this)) {
+        return m_columnsStrip->pos();
+    }
+    // The corner of the columns of the Columns layout.
+    if (auto *columnsView = qobject_cast<DolphinColumnsView *>(m_view)) {
+        if (QWidget *first = columnsView->findChild<QWidget *>(QStringLiteral("columnsFirstColumn"))) {
+            return first->mapTo(this, QPoint(0, 0));
+        }
+    }
+    return m_view->pos();
 }
 
 void DolphinViewContainer::updateViewPropertiesContext(const QUrl &url)
@@ -1002,6 +1137,7 @@ void DolphinViewContainer::applyMillerColumnsSetting()
 void DolphinViewContainer::setMillerColumnsShown(bool shown)
 {
     m_columnsStrip->setVisible(shown);
+    updatePathBarPlace();
     updateColumnsTogglePosition();
     m_columnsToggle->setChecked(shown);
     m_columnsToggle->setToolTip(shown ? i18nc("@info:tooltip", "Hide the parent folders as columns")
@@ -1708,6 +1844,10 @@ void DolphinViewContainer::updateColumnsTogglePosition()
     const QWidget *top = m_columnsStrip->isVisibleTo(this) ? static_cast<QWidget *>(m_columnsStrip) : static_cast<QWidget *>(m_viewHeader);
     m_columnsToggle->move(width() - m_columnsToggle->width() - 2, top->y() + 2);
     m_columnsToggle->raise();
+    if (m_stripMenuButton && m_stripMenuButton->isVisibleTo(this)) {
+        m_stripMenuButton->move(pathMenuCorner());
+        m_stripMenuButton->raise();
+    }
 }
 
 bool DolphinViewContainer::eventFilter(QObject *object, QEvent *event)

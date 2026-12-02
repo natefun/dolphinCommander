@@ -106,6 +106,12 @@ private:
     std::function<void()> m_clicked;
 };
 
+/** The url that stands for the first column ("This PC"). */
+QUrl firstColumnUrl()
+{
+    return QUrl(QStringLiteral("commander-firstcolumn:/"));
+}
+
 QUrl parentUrl(const QUrl &url)
 {
     QUrl up = url.adjusted(QUrl::StripTrailingSlash);
@@ -192,7 +198,7 @@ void ColumnsStrip::setShowHiddenFiles(bool show)
 {
     m_showHiddenFiles = show;
     for (Column &column : m_columns) {
-        if (!column.sharesModel) {
+        if (column.model && !column.sharesModel) {
             column.model->setShowHiddenFiles(show);
         }
     }
@@ -213,9 +219,42 @@ void ColumnsStrip::setCurrentFolderModel(KFileItemModel *model)
     setUrl(url);
 }
 
+void ColumnsStrip::setFirstColumn(QWidget *body, const QString &title, const std::function<QUrl(const QUrl &)> &rootOf)
+{
+    m_firstColumnBody = body;
+    m_firstColumnTitle = title;
+    m_rootOf = rootOf;
+    // Parked in the filler while its column is not there: a child of the splitter itself would become a pane.
+    if (body) {
+        body->hide();
+        body->setParent(m_filler);
+    }
+    // All columns again, with the first one.
+    while (!m_columns.isEmpty()) {
+        removeLastColumn();
+    }
+    const QUrl url = m_url;
+    m_url = QUrl();
+    setUrl(url);
+}
+
+void ColumnsStrip::setLeadingSpace(int space)
+{
+    if (space == m_leadingSpace) {
+        return;
+    }
+    m_leadingSpace = space;
+    updateColumnLayout();
+}
+
 void ColumnsStrip::removeLastColumn()
 {
     Column column = m_columns.takeLast();
+    // The body of the first column is not the strip's to delete.
+    if (column.url == firstColumnUrl() && m_firstColumnBody && m_firstColumnBody->parentWidget() == column.widget) {
+        m_firstColumnBody->hide();
+        m_firstColumnBody->setParent(m_filler);
+    }
     column.widget->hide();
     column.widget->setParent(nullptr);
     column.widget->deleteLater();
@@ -241,7 +280,19 @@ void ColumnsStrip::setUrl(const QUrl &url)
     }
 
     // As OneCommander's column pane: the folders leading to the shown folder, and the shown folder itself last.
-    const QList<QUrl> columnUrls = path;
+    // With a first column ("This PC"), the folders start at the drive.
+    QList<QUrl> columnUrls = path;
+    const QUrl root = m_firstColumnBody && m_rootOf ? m_rootOf(url).adjusted(QUrl::StripTrailingSlash) : QUrl();
+    if (root.isValid() && !root.isEmpty()) {
+        while (!columnUrls.isEmpty() && !columnUrls.constFirst().matches(root, QUrl::StripTrailingSlash)) {
+            columnUrls.removeFirst();
+            path.removeFirst();
+        }
+        if (!columnUrls.isEmpty()) {
+            columnUrls.prepend(firstColumnUrl());
+            path.prepend(firstColumnUrl());
+        }
+    }
 
     // The column that shares the list's model shows whatever folder the list is on, so it only stays
     // as the column of the shown folder.
@@ -274,7 +325,9 @@ void ColumnsStrip::setUrl(const QUrl &url)
     // Every column highlights the folder that leads to the next one, the last column
     // highlights the folder shown in the view.
     for (int i = 0; i < m_columns.size() && i + 1 < path.size(); ++i) {
-        selectChild(m_columns[i], path.at(i + 1));
+        if (m_columns.at(i).model) {
+            selectChild(m_columns[i], path.at(i + 1));
+        }
     }
 
     updateColumnLayout();
@@ -342,12 +395,45 @@ void ColumnsStrip::updateColumnLayout()
     }
     newSizes.append(qMax(0, available - used));
     setSizes(newSizes);
+
+    // The title of a column at the left edge makes room for the button over the corner.
+    for (int i = 0; i < count; ++i) {
+        if (auto *title = qobject_cast<QLabel *>(m_columns.at(i).title)) {
+            const bool atTheEdge = i == 0 && m_firstVisibleColumn == 0;
+            title->setContentsMargins(atTheEdge ? 4 + m_leadingSpace : 4, 2, 4, 2);
+        }
+    }
 }
 
 ColumnsStrip::Column ColumnsStrip::createColumn(const QUrl &url, KFileItemModel *sharedModel)
 {
     Column column;
     column.url = url;
+
+    if (url == firstColumnUrl()) {
+        auto *wrapper = new QWidget(this);
+        auto *wrapperLayout = new QVBoxLayout(wrapper);
+        wrapperLayout->setContentsMargins(0, 0, 0, 0);
+        wrapperLayout->setSpacing(0);
+        auto *title = new QLabel(m_firstColumnTitle, wrapper);
+        QFont titleFont = title->font();
+        titleFont.setPointSizeF(titleFont.pointSizeF() * 1.4);
+        title->setFont(titleFont);
+        title->setContentsMargins(4, 2, 4, 2);
+        title->setMinimumWidth(1);
+        title->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+        wrapperLayout->addWidget(title);
+        m_firstColumnBody->setParent(wrapper);
+        m_firstColumnBody->show();
+        wrapperLayout->addWidget(m_firstColumnBody, 1);
+        wrapper->setMinimumWidth(minimumColumnWidth());
+        column.widget = wrapper;
+        column.title = title;
+        // The narrow strip of the first column has no folder to open.
+        column.label = new CollapsedLabel(m_firstColumnTitle, []() { }, this);
+        column.label->hide();
+        return column;
+    }
 
     auto *view = new KFileItemListView();
     // OneCommander's columns have no checkbox at the end of the rows.
@@ -402,6 +488,7 @@ ColumnsStrip::Column ColumnsStrip::createColumn(const QUrl &url, KFileItemModel 
     title->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     title->setToolTip(url.toDisplayString(QUrl::PreferLocalFile));
     wrapperLayout->addWidget(title);
+    column.title = title;
     // A folder with nothing in it says so, as OneCommander's columns do.
     auto *emptyLabel = new QLabel(i18nc("@info the folder of a column has nothing in it", "Empty"), wrapper);
     emptyLabel->setObjectName(QStringLiteral("columnEmptyLabel"));

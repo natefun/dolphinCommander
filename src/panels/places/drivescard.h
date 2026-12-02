@@ -38,6 +38,16 @@ public:
     /** The names shown, in order. */
     QStringList names() const;
 
+    /**
+     * As the first column of OneCommander's column pane ("This PC"): no card, title or "…", and the drive of
+     * the current folder (see setCurrentPath()) highlighted.
+     */
+    void setColumnStyle(bool column);
+    /** The drive that holds @p path is the one highlighted in the column style. */
+    void setCurrentPath(const QString &path);
+    /** The mount point that holds @p path: the longest of the drives' mount points it is in, or empty. */
+    QString mountPointOf(const QString &path) const;
+
 Q_SIGNALS:
     void driveActivated(const QUrl &url);
     /** The "Hide drives from sidebar" entry of the context menu was chosen. */
@@ -70,6 +80,8 @@ private:
 
     QList<Drive> m_drives;
     QPersistentModelIndex m_pendingSetup;
+    bool m_columnStyle = false;
+    QString m_currentPath;
     QTimer *m_timer = nullptr;
 };
 

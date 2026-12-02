@@ -7,6 +7,8 @@
 
 #include "dolphinnavigatorswidgetaction.h"
 
+#include "views/greendot.h"
+
 #include "trash/dolphintrash.h"
 
 #include <KCoreAddons>
@@ -253,11 +255,12 @@ QWidget *DolphinNavigatorsWidgetAction::createNavigatorWidget(Side side) const
     return navigatorWidget;
 }
 
-QToolButton *DolphinNavigatorsWidgetAction::newPathMenuButton(DolphinUrlNavigator *urlNavigator, QWidget *parent) const
+QToolButton *DolphinNavigatorsWidgetAction::newPathMenuButton(DolphinUrlNavigator *urlNavigator, QWidget *parent)
 {
     // OneCommander's "≡" at the left of the path: the path to edit or copy, the parent folders and the tab's history.
     auto *button = new QToolButton(parent);
     button->setObjectName(QStringLiteral("pathMenuButton"));
+    new GreenDot(button);
     button->setIcon(QIcon::fromTheme(QStringLiteral("application-menu")));
     button->setToolTip(i18nc("@info:tooltip", "Path, parent folders and history"));
     button->setAutoRaise(true);

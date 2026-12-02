@@ -165,8 +165,6 @@ Captured from the real program and matched:
 - In the Columns layout a view stays in Miller columns wherever it goes, without storing that in the folders' view
   properties; after it, each view goes back to the mode of its folder.
 
-Not matched: OneCommander's last column in the Columns layout is a list with its columns (extension, age, date);
-ours is the columns view's own list of names.
 
 ## The column pane, behavior (2026-12-02)
 
@@ -181,9 +179,20 @@ Driven in the real program, then the same steps in ours:
 - An empty folder's column says "Empty".
 - The columns that have no room become narrow strips with the folder name written upwards, at the left. Same.
 
-Not matched: while the column pane shows, OneCommander puts the column titles where the path bar is and hides
-the path bar; ours keeps the path bar above the columns. Its first column is "This PC" with the drives and their
-usage bars; ours starts at the root folder.
+Also matched since (2026-12-02, third round):
+
+- While the column pane shows, the column titles are where the path bar was, with the "≡" (and its green dot)
+  in the corner; the path bar comes back while a location is typed. The same in the Columns layout.
+- The first column is "This PC" with the drives and their use; the folders start at the drive that holds them.
+- The Columns layout: a title over every column, "This PC" first, and the last column a list with the
+  extension, the age and the date.
+- OneCommander's green dot on the "≡" and on the Layout button (pure green, five pixels).
+- Blue folder icons (the theme's folder-blue, for folders without an icon of their own; a setting turns it off).
+
+Not matched, on purpose: backslashes between folders and drive letters are Windows' (Linux paths have "/" and
+mount points), and "Mount folder as new drive letter" has no Linux counterpart; "Add to Places" is in its spot.
+In the Columns layout the header of the list (name, count and buttons) is over all the columns, not only over
+the last one.
 
 ## OneCommander's own menu captions (read from the strings in its installed program)
 
