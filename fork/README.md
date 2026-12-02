@@ -14,7 +14,7 @@ history as it is and resolves each conflict once.
 | Nothing new in Dolphin | nothing |
 | Merged, built, no new test failures | a pull request to review and merge |
 | Merged, but a test that should pass fails, or the build fails | a draft pull request with the failures |
-| Conflicts that need a person | an issue with the files, no pull request |
+| Conflicts that need a person | a failed run with the files in its summary, and an issue if Issues are turned on; no pull request |
 
 It builds in a Manjaro (stable branch) container: Ubuntu's KDE Frameworks are too old for Dolphin's
 `master`, and what is built against Manjaro stable runs on Arch Linux too, which is not true the other

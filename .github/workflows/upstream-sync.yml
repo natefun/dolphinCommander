@@ -3,7 +3,8 @@
 # - Nothing new in Dolphin: nothing happens.
 # - It merges, builds and passes the tests (fork/expected-test-failures.txt aside): a pull request.
 # - It merges but a test that should pass fails: a draft pull request that lists the failures.
-# - Conflicts are left that need a person: an issue that lists them, and no pull request.
+# - Conflicts are left that need a person: a failed run that lists them in its summary, an issue too if
+#   Issues are turned on, and no pull request.
 #
 # See fork/README.md.
 name: Merge Dolphin master
@@ -58,7 +59,7 @@ jobs:
             *) exit "$status" ;;
           esac
 
-      - name: Open an issue for the conflicts
+      - name: Report the conflicts
         if: steps.merge.outputs.result == 'conflicts'
         run: |
           title="Dolphin master does not merge without conflicts"
@@ -77,6 +78,12 @@ jobs:
             echo
             echo "then follow fork/README.md. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
           } > issue.md
+          # The report is on the page of the run either way; the run fails, which sends an email.
+          { echo "## $title"; echo; cat issue.md; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$(gh api "repos/$GH_REPO" --jq .has_issues)" != "true" ]; then
+            echo "Issues are turned off for this repository, so the conflicts are only in the summary of this run."
+            exit 1
+          fi
           existing="$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number')"
           if [ -n "$existing" ]; then
             gh issue comment "$existing" --body-file issue.md

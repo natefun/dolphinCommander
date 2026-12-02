@@ -57,6 +57,7 @@
 #include <QRegularExpression>
 #include <QScrollBar>
 #include <QStyle>
+#include <QStyleOption>
 #include <QTime>
 #include <QTimer>
 #include <QToolButton>
@@ -84,6 +85,9 @@ struct LayoutStructure {
     int statusBar = 11;
 };
 constexpr LayoutStructure positionFor;
+
+// The gap between the small status bar and the edges of the view, so that the bar floats.
+constexpr int smallStatusBarFloat = 4;
 
 DolphinViewContainer::DolphinViewContainer(const QUrl &url, QWidget *parent)
     : QWidget(parent)
@@ -242,6 +246,7 @@ DolphinViewContainer::~DolphinViewContainer() = default;
 
 void DolphinViewContainer::connectViewSignals()
 {
+    connect(m_view, &DolphinView::scrollBarsChanged, this, &DolphinViewContainer::updateStatusBarGeometry);
     connect(m_view, &DolphinView::urlChanged, m_filterBar, &FilterBar::clearIfUnlocked);
     connect(m_view, &DolphinView::urlChanged, m_messageWidget, &KMessageWidget::hide);
     // m_urlNavigator stays in sync with m_view's location changes and
@@ -1608,14 +1613,9 @@ void DolphinViewContainer::updateStatusBarGeometry()
     }
     if (GeneralSettings::showStatusBar() == GeneralSettings::EnumShowStatusBar::Small) {
         QRect statusBarRect(preferredSmallStatusBarGeometry());
-        if (view()->layoutDirection() == Qt::RightToLeft) {
-            const int splitterWidth = m_statusBar->clippingAmount();
-            statusBarRect.setLeft(rect().width() - m_statusBar->width() + splitterWidth); // Add clipping amount.
-        }
-        // Move statusbar to bottomLeft, or bottomRight with right-to-left-layout.
         m_statusBar->setGeometry(statusBarRect);
         // Add 1 due to how qrect coordinates work.
-        m_view->setStatusBarOffset(m_statusBar->geometry().height() - m_statusBar->clippingAmount() + 1);
+        m_view->setStatusBarOffset(m_statusBar->geometry().height() + smallStatusBarFloat + 1);
     } else {
         m_view->setStatusBarOffset(0);
     }
@@ -1669,9 +1669,25 @@ QRect DolphinViewContainer::preferredSmallStatusBarGeometry()
 {
     // Add offset depending if horizontal scrollbar or filterbar is visible, we need to add 1 due to how QRect coordinates work.
     const int scrollBarHeight = m_view->horizontalScrollBarHeight();
+    const int scrollbarWidth = m_view->verticalScrollBarWidth();
     const int yPos = m_view->geometry().bottom() - scrollBarHeight - m_statusBar->minimumHeight() + 1;
     // The bottom rises with the top, or the bar would be as tall as the scrollbar as well.
     QRect statusBarRect = rect().adjusted(0, yPos, 0, -scrollBarHeight);
+    // Move to bottomRight in LTR layout
+    if (m_view->layoutDirection() == Qt::LeftToRight) {
+        statusBarRect.setLeft(m_view->width() - m_statusBar->width() - scrollbarWidth);
+    } else {
+        statusBarRect.setLeft(statusBarRect.left() + scrollbarWidth);
+    }
+
+    // Make the statusbar "float". Move the whole rect up: raising only its top makes the bar taller.
+    auto floatAmount = smallStatusBarFloat;
+    statusBarRect.translate(0, -floatAmount);
+    // For RTL this value needs to be positive, LTR negative
+    if (m_view->layoutDirection() == Qt::LeftToRight) {
+        floatAmount = floatAmount * -1;
+    }
+    statusBarRect = statusBarRect.adjusted(floatAmount, 0, 0, 0);
     return statusBarRect;
 }
 

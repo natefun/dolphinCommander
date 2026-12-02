@@ -50,6 +50,7 @@ public:
     KFileItem rootItem() const override;
 
     int horizontalScrollBarHeight() const override;
+    int verticalScrollBarWidth() const override;
     void setStatusBarOffset(int offset) override;
     bool handleSpaceAsNormalKey() const override;
     /// A drag starts from the controller of one of the columns.
@@ -127,9 +128,11 @@ private:
 
     void ensureActiveColumnVisible();
     void ensureColumnVisible(int index);
+    /// The room that the scroll bar of the last column on screen takes from the edge of the columns.
+    int columnsVerticalScrollBarWidth() const;
     /// Whether the focus is on this view or one of its columns.
     bool hasFocusInside() const;
-    /// Applies @p sizes with the last column at the right edge and the first column shown at its left edge.
+    /// Applies @p sizes with the last column at the right edge, scrolled by the pixel.
     void layoutToTheRightEdge(QList<int> sizes);
     void autoSelectFirstItem(int columnIndex);
     /// Refit may narrow a column, which only a request by the user does.

@@ -32,6 +32,7 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QFileInfo>
 #include <QGraphicsSceneDragDropEvent>
 #include <QGraphicsView>
 #include <QKeyEvent>
@@ -186,6 +187,8 @@ private Q_SLOTS:
     void testChangingTheUrlLeavesTheFocusOutsideTheView();
     void testGoingUpKeepsTheFolderLeftCurrent();
     void testGoingUpShowsTheColumnOfTheUrl();
+    void testAColumnShowsItsOpenFolder_data();
+    void testAColumnShowsItsOpenFolder();
     void testAClickedItemTakesTheHighlightFromTheActiveOne();
     void testGroupingAndSortingApplyToEveryColumn();
     void testClickingEmptySpaceClosesTheColumnsAfterIt();
@@ -209,6 +212,8 @@ private Q_SLOTS:
     void testResizingKeepsTheWidthOfTheLastColumn();
     void testALastColumnOfACustomWidthKeepsIt();
     void testDoubleClickRightOfTheLastColumnKeepsItInView();
+    void testResizingSlidesTheColumnsAPixelAtATime();
+    void testANewItemKeepsAColumnCutOnTheLeft();
 
 private:
     void waitForStableState();
@@ -733,16 +738,23 @@ void DolphinColumnsViewTest::testFittingTheColumnsShowsEveryColumnThatFits()
     settings->setMinColumnWidth(10);
     settings->setMinContentColumnWidth(10);
 
-    m_view->resize(700, 400);
     m_view->setUrl(urlOf(QStringLiteral("alpha/alpha-child")));
     QTRY_COMPARE_WITH_TIMEOUT(m_view->columnCount(), 3, 5000);
     auto *scrollBar = m_view->m_scrollArea->horizontalScrollBar();
     auto *viewport = m_view->m_scrollArea->viewport();
-    // The three columns fit once fitted.
+    // Room for the three columns once fitted, whatever width the font gives the names.
+    for (int i = 0; i < 3; ++i) {
+        QTRY_VERIFY_WITH_TIMEOUT(m_view->columnAt(i)->model()->count() > 0, 5000);
+    }
+    int fittedWidth = 0;
+    for (int i = 0; i < 3; ++i) {
+        fittedWidth += m_view->columnAt(i)->calculateOptimalWidth() + m_view->m_splitter->handleWidth();
+    }
+    m_view->resize(fittedWidth + m_view->width() - viewport->width() + 50, 400);
     QTRY_COMPARE_WITH_TIMEOUT(scrollBar->maximum(), 0, 5000);
 
     // The user widened the first column, and scrolled to the last one.
-    m_view->m_customColumnWidths[0] = 900;
+    m_view->m_customColumnWidths[0] = viewport->width() + 200;
     m_view->recalculateColumnWidths();
     QTRY_VERIFY_WITH_TIMEOUT(scrollBar->maximum() > 0, 5000);
     scrollBar->setValue(scrollBar->maximum());
@@ -871,6 +883,9 @@ void DolphinColumnsViewTest::testTheContentWidthFollowsInsertedAndRemovedNames()
     const int widthWithTheName = pane->calculateOptimalWidth();
     QVERIFY(widthWithTheName > widthBefore);
 
+    // KDirWatch's QFileSystemWatcher backend (Windows) compares folder times in seconds and misses a removal in the second of the creation.
+    const qint64 createdAt = QFileInfo(m_testDir->path()).lastModified().toSecsSinceEpoch();
+    QTRY_VERIFY_WITH_TIMEOUT(QDateTime::currentSecsSinceEpoch() > createdAt, 2000);
     QVERIFY(QFile::remove(m_testDir->url().toLocalFile() + QLatin1Char('/') + longName));
     QTRY_COMPARE_WITH_TIMEOUT(indexOfName(pane, longName), -1, 5000);
     QCOMPARE(pane->calculateOptimalWidth(), widthBefore);
@@ -1048,26 +1063,30 @@ void DolphinColumnsViewTest::testAnEmptyFolderSaysSo()
 {
     // As the other view modes do, a column of an empty folder says that it is empty instead of
     // showing nothing at all.
-    auto placeholderOf = [](const DolphinColumnPane *pane) {
-        return pane->findChild<QLabel *>();
+    auto placeholderOf = [](const DolphinColumnPane *pane) -> QLabel * {
+        return pane ? pane->findChild<QLabel *>() : nullptr;
+    };
+    auto placeholderShown = [&](const DolphinColumnPane *pane) {
+        const QLabel *label = placeholderOf(pane);
+        return label && label->isVisible();
     };
     QVERIFY(placeholderOf(m_view->columnAt(0)));
-    QVERIFY(!placeholderOf(m_view->columnAt(0))->isVisible());
+    QVERIFY(!placeholderShown(m_view->columnAt(0)));
 
     selectItemInColumn(0, QStringLiteral("gamma"));
     QTRY_COMPARE_WITH_TIMEOUT(m_view->columnCount(), 2, 5000);
-    auto *gammaPane = m_view->columnAt(1);
-    QTRY_VERIFY_WITH_TIMEOUT(placeholderOf(gammaPane)->isVisible(), 5000);
+    const QPointer<DolphinColumnPane> gammaPane = m_view->columnAt(1);
+    QTRY_VERIFY_WITH_TIMEOUT(placeholderShown(gammaPane), 5000);
     QCOMPARE(placeholderOf(gammaPane)->text(), QStringLiteral("Folder is empty"));
 
     // A file created in the folder takes the place of the text.
     m_testDir->createFile(QStringLiteral("gamma/new-file.txt"));
-    QTRY_VERIFY_WITH_TIMEOUT(gammaPane->model()->count() > 0, 10000);
-    QVERIFY(!placeholderOf(gammaPane)->isVisible());
+    QTRY_VERIFY_WITH_TIMEOUT(gammaPane && gammaPane->model()->count() > 0, 10000);
+    QVERIFY(!placeholderShown(gammaPane));
 
     // A filter that matches nothing says so.
     m_view->setNameFilter(QStringLiteral("matches-nothing"));
-    QTRY_VERIFY_WITH_TIMEOUT(placeholderOf(m_view->columnAt(0))->isVisible(), 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(placeholderShown(m_view->columnAt(0)), 5000);
     QCOMPARE(placeholderOf(m_view->columnAt(0))->text(), QStringLiteral("No items matching the filter"));
 }
 
@@ -1652,7 +1671,15 @@ void DolphinColumnsViewTest::testAFolderOpensUnderADrag()
     const int alphaIndex = indexOfName(rootPane, QStringLiteral("alpha"));
     QVERIFY(alphaIndex >= 0);
     KItemListView *itemView = rootPane->itemListView();
-    const QPointF alphaCenter = itemView->itemRect(alphaIndex).center();
+    // A drag only reaches the icon and the name, which can end before the middle of the row.
+    QPointF alphaCenter;
+    for (QGraphicsItem *child : itemView->childItems()) {
+        const auto *widget = qobject_cast<KItemListWidget *>(child->toGraphicsObject());
+        if (widget && widget->index() == alphaIndex) {
+            alphaCenter = widget->mapToItem(itemView, widget->selectionRectCore().center());
+        }
+    }
+    QVERIFY(!alphaCenter.isNull());
 
     // The folder opens only while the mouse is still over the column.
     auto *graphicsView = rootPane->findChild<QGraphicsView *>();
@@ -2231,14 +2258,14 @@ void DolphinColumnsViewTest::testAFileChangeOutsideDolphinOpensNothing()
     // moved there, so nothing is selected and no column opens.
     m_view->setUrl(urlOf(QStringLiteral("alpha")));
     QTRY_COMPARE_WITH_TIMEOUT(m_view->columnCount(), 2, 5000);
-    auto *alphaPane = m_view->columnAt(1);
+    const QPointer<DolphinColumnPane> alphaPane = m_view->columnAt(1);
     QTRY_VERIFY_WITH_TIMEOUT(indexOfName(alphaPane, QStringLiteral("alpha-child")) >= 0, 5000);
     alphaPane->container()->setFocus();
     QTRY_VERIFY(alphaPane->container()->hasFocus());
     QVERIFY(!alphaPane->controller()->selectionManager()->hasSelection());
 
     m_testDir->createDir("alpha/aaa");
-    QTRY_VERIFY_WITH_TIMEOUT(indexOfName(alphaPane, QStringLiteral("aaa")) >= 0, 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(alphaPane && indexOfName(alphaPane, QStringLiteral("aaa")) >= 0, 10000);
     QTest::qWait(200); // UNAVOIDABLE: proving that nothing opens needs time for it to happen
     QVERIFY(!alphaPane->controller()->selectionManager()->hasSelection());
     QCOMPARE(m_view->columnCount(), 2);
@@ -2377,10 +2404,11 @@ void DolphinColumnsViewTest::testACreatedFolderIsSelected()
     QMetaObject::invokeMethod(m_view, "observeCreatedDirectory", Q_ARG(QUrl, createdUrl));
     QCOMPARE(m_view->activeColumnIndex(), 2);
 
-    auto *childPane = m_view->columnAt(2);
-    QTRY_VERIFY_WITH_TIMEOUT(indexOfName(childPane, QStringLiteral("created")) >= 0, 10000);
+    const QPointer<DolphinColumnPane> childPane = m_view->columnAt(2);
+    QVERIFY(childPane);
+    QTRY_VERIFY_WITH_TIMEOUT(childPane && indexOfName(childPane, QStringLiteral("created")) >= 0, 10000);
     const int createdIndex = indexOfName(childPane, QStringLiteral("created"));
-    QTRY_VERIFY_WITH_TIMEOUT(childPane->controller()->selectionManager()->isSelected(createdIndex), 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(childPane && childPane->controller()->selectionManager()->isSelected(createdIndex), 5000);
     QCOMPARE(childPane->controller()->selectionManager()->selectedItems().count(), 1);
     QCOMPARE(childPane->controller()->selectionManager()->currentItem(), createdIndex);
     QTRY_COMPARE_WITH_TIMEOUT(m_view->columnAt(m_view->columnCount() - 1)->dirUrl(), createdUrl, 5000);
@@ -2408,7 +2436,7 @@ void DolphinColumnsViewTest::testDeletingSelectsTheNextItem()
     confirmations.writeEntry("ConfirmDelete", false);
     m_view->setUrl(urlOf(QStringLiteral("alpha")));
     QTRY_COMPARE_WITH_TIMEOUT(m_view->columnCount(), 2, 5000);
-    auto *alphaPane = m_view->columnAt(1);
+    const QPointer<DolphinColumnPane> alphaPane = m_view->columnAt(1);
     QTRY_COMPARE_WITH_TIMEOUT(alphaPane->model()->count(), 3, 5000);
     // The first file, whichever the sorting puts first, so that another item follows it.
     int deletedIndex = 0;
@@ -2422,8 +2450,8 @@ void DolphinColumnsViewTest::testDeletingSelectsTheNextItem()
     QCOMPARE(m_view->activeColumnIndex(), 1);
 
     m_view->deleteSelectedItems();
-    QTRY_VERIFY_WITH_TIMEOUT(indexOfName(alphaPane, deletedName) < 0, 10000);
-    QTRY_VERIFY_WITH_TIMEOUT(alphaPane->controller()->selectionManager()->isSelected(indexOfName(alphaPane, nextName)), 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(alphaPane && indexOfName(alphaPane, deletedName) < 0, 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(alphaPane && alphaPane->controller()->selectionManager()->isSelected(indexOfName(alphaPane, nextName)), 5000);
     confirmations.deleteEntry("ConfirmDelete");
 }
 
@@ -2483,16 +2511,18 @@ void DolphinColumnsViewTest::testAFolderCreatedBeforeAColumnClickIsNotSelectedLa
     QCOMPARE(m_view->activeColumnIndex(), 2);
     activateColumn(1);
 
-    auto *childPane = m_view->columnAt(2);
-    QTRY_VERIFY_WITH_TIMEOUT(indexOfName(childPane, QStringLiteral("created")) >= 0, 10000);
+    const QPointer<DolphinColumnPane> childPane = m_view->columnAt(2);
+    QVERIFY(childPane);
+    QTRY_VERIFY_WITH_TIMEOUT(childPane && indexOfName(childPane, QStringLiteral("created")) >= 0, 10000);
     QVERIFY(childPane->controller()->selectionManager()->selectedItems().isEmpty());
 
     QVERIFY(QDir(createdUrl.toLocalFile()).removeRecursively());
-    QTRY_COMPARE_WITH_TIMEOUT(indexOfName(childPane, QStringLiteral("created")), -1, 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(childPane && indexOfName(childPane, QStringLiteral("created")) == -1, 10000);
     activateColumn(2);
     m_testDir->createDir("alpha/alpha-child/created");
-    QTRY_VERIFY_WITH_TIMEOUT(indexOfName(childPane, QStringLiteral("created")) >= 0, 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(childPane && indexOfName(childPane, QStringLiteral("created")) >= 0, 10000);
     QTest::qWait(100); // UNAVOIDABLE: checks that no selection is made after the insertion
+    QVERIFY(childPane);
     QVERIFY(childPane->controller()->selectionManager()->selectedItems().isEmpty());
 }
 
@@ -2643,12 +2673,8 @@ void DolphinColumnsViewTest::testWideningTheWindowShowsTheParentColumns()
     };
     QTRY_VERIFY_WITH_TIMEOUT(scrollBar->value() < narrowScrollValue, 5000);
     QTRY_VERIFY_WITH_TIMEOUT(lastRight() <= viewport->width(), 5000);
-    // No whole column fits in the room left after the last one.
-    QTRY_VERIFY_WITH_TIMEOUT(scrollBar->value() == 0 || viewport->width() - lastRight() < m_view->columnAt(0)->width(), 5000);
-    for (int i = 0; i < m_view->columnCount(); ++i) {
-        const int left = m_view->columnAt(i)->mapTo(viewport, QPoint(0, 0)).x();
-        QVERIFY(left >= 0 || left + m_view->columnAt(i)->width() <= 0);
-    }
+    // No room is left after the last column while columns are scrolled out on the left.
+    QTRY_VERIFY_WITH_TIMEOUT(scrollBar->value() == 0 || viewport->width() - lastRight() <= m_view->m_splitter->handleWidth(), 5000);
 }
 
 void DolphinColumnsViewTest::testTheLastColumnShowsALongNameInFull()
@@ -2749,7 +2775,9 @@ void DolphinColumnsViewTest::testASmallWindowKeepsTheWidthOfAFixedColumnForLongN
     const int viewportWidth = m_view->m_splitter->sizes().at(0) + 2 * nameWidth + nameWidth / 2;
     m_view->resize(m_view->width() - m_view->m_scrollArea->viewport()->width() + viewportWidth, 400);
     QTRY_COMPARE_WITH_TIMEOUT(m_view->m_scrollArea->viewport()->width(), viewportWidth, 5000);
-    QVERIFY(viewportWidth / settings->maxVisibleColumns() < settings->minColumnWidth());
+    // So the cap is the fixed width with any font.
+    settings->setMinColumnWidth(qMax(settings->minColumnWidth(), viewportWidth / settings->maxVisibleColumns() + 1));
+    QVERIFY(nameWidth > settings->minColumnWidth());
 
     m_view->openChild(1, urlOf(QStringLiteral("names/more")));
     QTRY_VERIFY_WITH_TIMEOUT(m_view->m_splitter->sizes().at(2) > 0, 5000);
@@ -3014,6 +3042,46 @@ void DolphinColumnsViewTest::testGoingUpShowsTheColumnOfTheUrl()
     QTRY_VERIFY_WITH_TIMEOUT(isShownWhole(m_view->columnAt(1)), 5000);
 }
 
+void DolphinColumnsViewTest::testAColumnShowsItsOpenFolder_data()
+{
+    QTest::addColumn<bool>("goingUp");
+
+    QTest::newRow("url of a deeper folder") << false;
+    QTest::newRow("going up from a folder") << true;
+}
+
+void DolphinColumnsViewTest::testAColumnShowsItsOpenFolder()
+{
+    // A column that opens with a folder of its own already open is scrolled to that folder, which
+    // otherwise can be below the part of the column in view.
+    QFETCH(bool, goingUp);
+    for (int i = 0; i < 100; ++i) {
+        m_testDir->createDir(QStringLiteral("beta/d%1").arg(i, 3, 10, QLatin1Char('0')));
+    }
+    m_testDir->createDir(QStringLiteral("beta/d090/inner"));
+
+    int betaColumn = 1;
+    if (goingUp) {
+        m_view->rebuildColumnsForUrl(urlOf(QStringLiteral("beta/d090")));
+        QTRY_COMPARE_WITH_TIMEOUT(m_view->columnCount(), 1, 5000);
+        m_view->prependColumnsUpTo(urlOf(QStringLiteral("beta")));
+        QTRY_COMPARE_WITH_TIMEOUT(m_view->columnCount(), 2, 5000);
+        betaColumn = 0;
+    } else {
+        m_view->setUrl(urlOf(QStringLiteral("beta/d090/inner")));
+        QTRY_COMPARE_WITH_TIMEOUT(m_view->columnCount(), 4, 5000);
+    }
+
+    DolphinColumnPane *betaPane = m_view->columnAt(betaColumn);
+    QCOMPARE(betaPane->dirUrl().adjusted(QUrl::StripTrailingSlash), urlOf(QStringLiteral("beta")));
+    QTRY_VERIFY_WITH_TIMEOUT(indexOfName(betaPane, QStringLiteral("d090")) >= 0, 5000);
+    const int index = indexOfName(betaPane, QStringLiteral("d090"));
+    // The folder is out of view unless the column scrolls to it.
+    QVERIFY(index > 40);
+    KItemListView *view = betaPane->itemListView();
+    QTRY_VERIFY_WITH_TIMEOUT(view->firstVisibleIndex() <= index && index <= view->lastVisibleIndex(), 5000);
+}
+
 void DolphinColumnsViewTest::testAClickedItemTakesTheHighlightFromTheActiveOne()
 {
     // A clicked item becomes the active one. The item that was active before stays selected, in
@@ -3136,6 +3204,9 @@ void DolphinColumnsViewTest::testAReplacingColumnKeepsTheWidthWhenItsNamesDoNotF
 
     selectItemInColumn(0, QStringLiteral("fits"));
     QTRY_VERIFY_WITH_TIMEOUT(m_view->columnCount() > 1 && m_view->columnAt(1)->model()->count() == 1, 5000);
+    // Room for the name that fits, whatever width the font gives it.
+    const int frame = m_view->width() - m_view->m_scrollArea->viewport()->width();
+    m_view->resize(qMax(m_view->width(), frame + m_view->columnAt(1)->calculateOptimalWidth() + 100), 400);
     const int cap = qMax(settings->minColumnWidth(),
                          (m_view->m_scrollArea->viewport()->width() - (settings->maxVisibleColumns() - 1) * m_view->m_splitter->handleWidth())
                              / settings->maxVisibleColumns());
@@ -3232,6 +3303,9 @@ void DolphinColumnsViewTest::testResizingKeepsTheWidthOfTheLastColumn()
     QTRY_COMPARE_WITH_TIMEOUT(m_view->m_splitter->sizes().at(2), last->calculateOptimalWidth(), 5000);
 
     QWidget *viewport = m_view->m_scrollArea->viewport();
+    // The narrowest window still shows the names of the last column, whatever width the font gives them.
+    const int narrowest = qMax(700, m_view->width() - viewport->width() + last->calculateOptimalWidth() + 100);
+    const int widest = narrowest + 700;
     QScrollBar *scrollBar = m_view->m_scrollArea->horizontalScrollBar();
     const int sliver = m_view->style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, m_view);
     QHash<int, std::pair<QList<int>, int>> layouts;
@@ -3247,10 +3321,10 @@ void DolphinColumnsViewTest::testResizingKeepsTheWidthOfTheLastColumn()
         }
         layouts.insert(width, layout);
     };
-    for (int width = 1400; width >= 700; width -= 25) {
+    for (int width = widest; width >= narrowest; width -= 25) {
         step(width);
     }
-    for (int width = 700; width <= 1400; width += 25) {
+    for (int width = narrowest; width <= widest; width += 25) {
         step(width);
     }
 }
@@ -3289,6 +3363,10 @@ void DolphinColumnsViewTest::testDoubleClickRightOfTheLastColumnKeepsItInView()
     m_view->openChild(1, urlOf(QStringLiteral("books/sub")));
     QTRY_VERIFY_WITH_TIMEOUT(m_view->m_splitter->sizes().at(2) > 0, 5000);
     DolphinColumnPane *last = m_view->columnAt(2);
+    // Room for the names of the last column, whatever width the font gives them.
+    QTRY_VERIFY_WITH_TIMEOUT(last->model()->count() > 0, 5000);
+    const int frame = m_view->width() - m_view->m_scrollArea->viewport()->width();
+    m_view->resize(qMax(m_view->width(), frame + last->calculateOptimalWidth() + 100), 400);
     m_view->resizeColumn(2, 200);
     QTRY_VERIFY_WITH_TIMEOUT(m_view->m_splitter->sizes().at(2) < last->calculateOptimalWidth(), 5000);
 
@@ -3301,6 +3379,103 @@ void DolphinColumnsViewTest::testDoubleClickRightOfTheLastColumnKeepsItInView()
     QWidget *viewport = m_view->m_scrollArea->viewport();
     QTRY_COMPARE_WITH_TIMEOUT(splitter->sizes().at(2), last->calculateOptimalWidth(), 5000);
     QTRY_COMPARE_WITH_TIMEOUT(last->mapTo(viewport, QPoint(last->width(), 0)).x(), viewport->width(), 5000);
+}
+
+void DolphinColumnsViewTest::testResizingSlidesTheColumnsAPixelAtATime()
+{
+    // A pixel of width moves the columns by about a pixel, so a drag of the window edge never
+    // makes a whole column appear or disappear at once. The last column stays at the right edge.
+    m_testDir->createDir(QStringLiteral("boot/efi/EFI/opensuse"));
+    m_testDir->createDir(QStringLiteral("boot/grub2"));
+    m_testDir->createFile(QStringLiteral("boot/System.map-6.18.54-1-longterm"));
+
+    m_view->resize(1000, 400);
+    QTRY_VERIFY_WITH_TIMEOUT(m_view->m_scrollArea->viewport()->width() > 0, 5000);
+    m_view->openChild(0, urlOf(QStringLiteral("boot")));
+    QTRY_VERIFY_WITH_TIMEOUT(m_view->m_splitter->sizes().at(1) > 0, 5000);
+    m_view->openChild(1, urlOf(QStringLiteral("boot/efi")));
+    QTRY_VERIFY_WITH_TIMEOUT(m_view->m_splitter->sizes().at(2) > 0, 5000);
+    m_view->openChild(2, urlOf(QStringLiteral("boot/efi/EFI")));
+    QTRY_VERIFY_WITH_TIMEOUT(m_view->m_splitter->sizes().at(3) > 0, 5000);
+    m_view->setActiveColumn(2);
+
+    QWidget *viewport = m_view->m_scrollArea->viewport();
+    // Start from a width where all columns fit. A resize narrows a column that grew past the cap,
+    // so the sweep starts from the layout a resize gives.
+    DolphinColumnPane *last = m_view->columnAt(3);
+    const int columnsWidth = last->mapTo(m_view->m_splitter, QPoint(last->width(), 0)).x();
+    const int widest = qMax(1000, m_view->width() - viewport->width() + columnsWidth + 100);
+    m_view->resize(widest, 400);
+    QTRY_COMPARE_WITH_TIMEOUT(m_view->width(), widest, 5000);
+    QCoreApplication::processEvents();
+
+    auto lefts = [this, viewport]() {
+        QList<int> result;
+        for (int i = 0; i < m_view->columnCount(); ++i) {
+            result.append(m_view->columnAt(i)->mapTo(viewport, QPoint(0, 0)).x());
+        }
+        return result;
+    };
+    DolphinColumnPane *active = m_view->columnAt(2);
+    QList<int> previous = lefts();
+    auto step = [&](int width) {
+        m_view->resize(width, 400);
+        QCoreApplication::processEvents();
+        const QList<int> current = lefts();
+        for (int i = 0; i < current.size(); ++i) {
+            QVERIFY2(qAbs(current.at(i) - previous.at(i)) <= 2,
+                     qPrintable(QStringLiteral("width %1 column %2: %3 -> %4").arg(width).arg(i).arg(previous.at(i)).arg(current.at(i))));
+        }
+        previous = current;
+        // While the active column fits, the columns end at the right edge, before the handle of the
+        // filler, without a gap.
+        if (active->width() + last->width() < viewport->width() && current.first() < 0) {
+            const int gap = viewport->width() - last->mapTo(viewport, QPoint(last->width(), 0)).x();
+            QVERIFY2(gap >= 0 && gap <= m_view->m_splitter->handleWidth(), qPrintable(QStringLiteral("width %1: gap %2").arg(width).arg(gap)));
+        }
+    };
+    for (int width = widest; width >= 300 && !QTest::currentTestFailed(); --width) {
+        step(width);
+    }
+    for (int width = 300; width <= widest && !QTest::currentTestFailed(); ++width) {
+        step(width);
+    }
+}
+
+void DolphinColumnsViewTest::testANewItemKeepsAColumnCutOnTheLeft()
+{
+    // A column that gets a new item and keeps its width leaves the columns where they are, also
+    // while the first one is cut on the left.
+    m_testDir->createDir(QStringLiteral("boot/efi/EFI/opensuse"));
+    m_testDir->createDir(QStringLiteral("boot/grub2"));
+
+    m_view->resize(1000, 400);
+    QTRY_VERIFY_WITH_TIMEOUT(m_view->m_scrollArea->viewport()->width() > 0, 5000);
+    m_view->openChild(0, urlOf(QStringLiteral("boot")));
+    QTRY_VERIFY_WITH_TIMEOUT(m_view->m_splitter->sizes().at(1) > 0, 5000);
+    m_view->openChild(1, urlOf(QStringLiteral("boot/efi")));
+    QTRY_VERIFY_WITH_TIMEOUT(m_view->m_splitter->sizes().at(2) > 0, 5000);
+    m_view->openChild(2, urlOf(QStringLiteral("boot/efi/EFI")));
+    QTRY_VERIFY_WITH_TIMEOUT(m_view->m_splitter->sizes().at(3) > 0, 5000);
+    m_view->setActiveColumn(2);
+
+    QWidget *viewport = m_view->m_scrollArea->viewport();
+    DolphinColumnPane *first = m_view->columnAt(0);
+    DolphinColumnPane *last = m_view->columnAt(3);
+    const int columnsWidth = last->mapTo(m_view->m_splitter, QPoint(last->width(), 0)).x();
+    m_view->resize(m_view->width() - viewport->width() + columnsWidth - 20, 400);
+    QTRY_VERIFY_WITH_TIMEOUT(first->mapTo(viewport, QPoint(0, 0)).x() < 0, 5000);
+    const int firstLeft = first->mapTo(viewport, QPoint(0, 0)).x();
+    QVERIFY(firstLeft + first->width() > 0);
+    const int lastWidth = last->width();
+    const int count = last->model()->count();
+
+    m_testDir->createFile(QStringLiteral("boot/efi/EFI/x"));
+    QTRY_COMPARE_WITH_TIMEOUT(last->model()->count(), count + 1, 5000);
+    QCoreApplication::processEvents();
+
+    QCOMPARE(last->width(), lastWidth);
+    QCOMPARE(first->mapTo(viewport, QPoint(0, 0)).x(), firstLeft);
 }
 
 void DolphinColumnsViewTest::testAnotherFolderOpensWithTheSettingsChangedInAColumn()
