@@ -1838,6 +1838,11 @@ void DolphinCommanderFeaturesTest::testEveryLayoutIsOneCommanders()
             break;
         case 1: // Standard: two sides next to each other with lists
             QVERIFY(!splitter->isStacked());
+            for (DolphinTabWidget *side : sides) {
+                DolphinViewContainer *container = side->currentTabPage()->activeViewContainer();
+                auto *header = container->findChild<ViewHeader *>();
+                QTRY_VERIFY(header && header->parentWidget() == container && header->isVisibleTo(container));
+            }
             QVERIFY(!splitter->isSideHidden(0) && !splitter->isSideHidden(1));
             QTRY_VERIFY(nextToEachOther());
             QVERIFY(!inColumns(sides.at(0)) && !inColumns(sides.at(1)));
@@ -1890,6 +1895,17 @@ void DolphinCommanderFeaturesTest::testEveryLayoutIsOneCommanders()
                     return false;
                 }());
                 QTRY_VERIFY(!container->urlNavigator()->parentWidget()->isVisible());
+                // The header of the list is over the last column only.
+                QTRY_VERIFY([container]() {
+                    auto *header = container->findChild<ViewHeader *>();
+                    const auto panes = container->view()->findChildren<DolphinColumnPane *>();
+                    for (DolphinColumnPane *pane : panes) {
+                        if (pane->isDetailed()) {
+                            return header && header->parentWidget() == pane && header->isVisibleTo(container);
+                        }
+                    }
+                    return false;
+                }());
             }
             break;
         }

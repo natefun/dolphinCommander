@@ -316,6 +316,17 @@ void DolphinColumnPane::setTitleShown(bool shown)
     m_title->setVisible(shown);
 }
 
+void DolphinColumnPane::setHeaderWidget(QWidget *header)
+{
+    auto *box = static_cast<QVBoxLayout *>(layout());
+    box->insertWidget(m_title ? 1 : 0, header);
+    // The title of the column already names the folder.
+    if (auto *name = header->findChild<QLabel *>(QStringLiteral("headerFolderName"))) {
+        name->setVisible(!m_title || m_title->isHidden());
+    }
+    header->show();
+}
+
 void DolphinColumnPane::setDetailed(bool detailed)
 {
     if (detailed == m_detailed) {

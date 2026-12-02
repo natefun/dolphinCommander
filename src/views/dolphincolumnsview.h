@@ -83,6 +83,13 @@ public:
      * start from (the drive). The view takes @p body.
      */
     void setFirstColumn(QWidget *body, const QString &title, const std::function<QUrl(const QUrl &)> &rootOf);
+    /**
+     * As OneCommander's Columns layout: the header of the list (name, count, buttons) over the last column only.
+     * @p giveBack puts it back where it came from, before the column that holds it goes or when the layout ends.
+     */
+    void setLastColumnHeader(QWidget *header, const std::function<void()> &giveBack);
+    /** Gives the header back (see setLastColumnHeader()) and forgets it. */
+    void releaseLastColumnHeader();
 
 public Q_SLOTS:
     void paste() override;
@@ -208,6 +215,10 @@ private:
     QWidget *m_firstColumn = nullptr;
     class QHBoxLayout *m_columnsRow = nullptr;
     std::function<QUrl(const QUrl &)> m_rootOf;
+    QPointer<QWidget> m_lastColumnHeader;
+    std::function<void()> m_giveHeaderBack;
+    /** Puts the header in the last column, or gives it back while there is none. */
+    void placeLastColumnHeader();
 
     bool m_columnsInitialized = false;
     bool m_blockNavigation = false;

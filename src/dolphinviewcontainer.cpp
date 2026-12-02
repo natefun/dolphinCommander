@@ -266,7 +266,13 @@ DolphinViewContainer::DolphinViewContainer(const QUrl &url, QWidget *parent)
     m_view->setFilterCaseSensitive(m_filterBar->isCaseSensitive());
 }
 
-DolphinViewContainer::~DolphinViewContainer() = default;
+DolphinViewContainer::~DolphinViewContainer()
+{
+    // The header of the list comes back from a last column while this widget's layout is still there.
+    if (auto *columnsView = qobject_cast<DolphinColumnsView *>(m_view)) {
+        columnsView->releaseLastColumnHeader();
+    }
+}
 
 void DolphinViewContainer::connectViewSignals()
 {
@@ -383,6 +389,9 @@ void DolphinViewContainer::followLayout()
         swapView(DolphinView::ColumnsView);
         m_columnsForLayout = true;
     } else if (!columnsLayout && isColumns) {
+        if (auto *columnsView = qobject_cast<DolphinColumnsView *>(m_view)) {
+            columnsView->releaseLastColumnHeader();
+        }
         // Back from the Columns layout, also for a tab whose state was kept from it: unless the folder itself
         // is set to the Columns view, it goes back to its own mode.
         const DolphinView::Mode saved = ViewProperties(m_view->viewPropertiesUrl()).viewMode();
@@ -416,6 +425,14 @@ void DolphinViewContainer::followLayout()
                 });
             }
             columnsView->setParentColumnsShown(true);
+            // OneCommander's header of the list is over its last column.
+            columnsView->setLastColumnHeader(m_viewHeader, [this]() {
+                m_topLayout->addWidget(m_viewHeader, positionFor.viewHeader, 0);
+                if (auto *name = m_viewHeader->findChild<QLabel *>(QStringLiteral("headerFolderName"))) {
+                    name->show();
+                }
+                m_viewHeader->show();
+            });
         }
     } else if (m_stripHiddenForLayout) {
         setMillerColumnsShown(true);
@@ -487,6 +504,10 @@ void DolphinViewContainer::connectForkViewSignals()
 void DolphinViewContainer::swapView(DolphinView::Mode mode)
 {
     auto oldView = m_view;
+    // The header of the list leaves the last column of the old view first.
+    if (auto *columnsView = qobject_cast<DolphinColumnsView *>(oldView)) {
+        columnsView->releaseLastColumnHeader();
+    }
     // A swap while navigating has the navigator on the new folder, and the old view still on the last one.
     const QUrl savedUrl = m_urlNavigator->locationUrl();
     const bool wasActive = oldView->isActive();
@@ -1842,7 +1863,8 @@ void DolphinViewContainer::updateColumnsTogglePosition()
     }
     // On the row of the names of the columns, or on the header of the view if the columns are hidden.
     const QWidget *top = m_columnsStrip->isVisibleTo(this) ? static_cast<QWidget *>(m_columnsStrip) : static_cast<QWidget *>(m_viewHeader);
-    m_columnsToggle->move(width() - m_columnsToggle->width() - 2, top->y() + 2);
+    // The header can be in the last column of the Columns layout, so its place is taken in this widget's terms.
+    m_columnsToggle->move(width() - m_columnsToggle->width() - 2, top->mapTo(this, QPoint(0, 0)).y() + 2);
     m_columnsToggle->raise();
     if (m_stripMenuButton && m_stripMenuButton->isVisibleTo(this)) {
         m_stripMenuButton->move(pathMenuCorner());

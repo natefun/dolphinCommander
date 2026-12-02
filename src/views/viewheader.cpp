@@ -51,6 +51,7 @@ ViewHeader::ViewHeader(DolphinView *view, DolphinUrlNavigator *navigator, QWidge
     titleRow->setSpacing(0);
     layout->addLayout(titleRow);
     m_title = new QLabel(this);
+    m_title->setObjectName(QStringLiteral("headerFolderName"));
     QFont titleFont = m_title->font();
     titleFont.setPointSizeF(titleFont.pointSizeF() * 1.6);
     m_title->setFont(titleFont);

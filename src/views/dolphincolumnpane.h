@@ -77,6 +77,8 @@ public:
     void setDetailed(bool detailed);
     /** Shows the name of the folder over the column. */
     void setTitleShown(bool shown);
+    /** Shows @p header (the list's, which the pane does not own) under the title, over the column. */
+    void setHeaderWidget(QWidget *header);
     bool isDetailed() const;
 
     /// Whether the folder of the column is being listed.

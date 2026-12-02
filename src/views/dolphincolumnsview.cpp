@@ -64,6 +64,8 @@ DolphinColumnsView::DolphinColumnsView(const QUrl &url, QWidget *parent, std::op
 
 DolphinColumnsView::~DolphinColumnsView()
 {
+    // The header is the container's, not deleted with the columns.
+    releaseLastColumnHeader();
     // The models of the columns are deleted with them.
     setBaseModel(m_baseModel);
 }
@@ -636,6 +638,43 @@ void DolphinColumnsView::setFirstColumn(QWidget *body, const QString &title, con
     }
 }
 
+void DolphinColumnsView::setLastColumnHeader(QWidget *header, const std::function<void()> &giveBack)
+{
+    if (m_lastColumnHeader && m_lastColumnHeader != header) {
+        releaseLastColumnHeader();
+    }
+    m_lastColumnHeader = header;
+    m_giveHeaderBack = giveBack;
+    placeLastColumnHeader();
+}
+
+void DolphinColumnsView::releaseLastColumnHeader()
+{
+    // Only a header this view still holds: another view may have it by now.
+    if (m_lastColumnHeader && m_giveHeaderBack && isAncestorOf(m_lastColumnHeader)) {
+        m_giveHeaderBack();
+    }
+    m_lastColumnHeader = nullptr;
+    m_giveHeaderBack = nullptr;
+}
+
+void DolphinColumnsView::placeLastColumnHeader()
+{
+    if (!m_lastColumnHeader) {
+        return;
+    }
+    DolphinColumnPane *last = m_columns.isEmpty() ? nullptr : m_columns.constLast();
+    if (!last) {
+        if (m_giveHeaderBack && m_lastColumnHeader->parentWidget() != parentWidget()) {
+            m_giveHeaderBack();
+        }
+        return;
+    }
+    if (m_lastColumnHeader->parentWidget() != last) {
+        last->setHeaderWidget(m_lastColumnHeader);
+    }
+}
+
 void DolphinColumnsView::setParentColumnsShown(bool shown)
 {
     m_parentColumnsShown = shown;
@@ -878,6 +917,10 @@ void DolphinColumnsView::popAfter(int columnIndex)
 
     while (m_columns.size() > columnIndex + 1) {
         DolphinColumnPane *pane = m_columns.takeLast();
+        // The header of the list is not the column's: it goes back before the column goes.
+        if (m_lastColumnHeader && m_lastColumnHeader->parentWidget() == pane && m_giveHeaderBack) {
+            m_giveHeaderBack();
+        }
         if (pane == m_pendingAutoSelect) {
             m_pendingAutoSelect = nullptr;
         }
@@ -1510,6 +1553,7 @@ void DolphinColumnsView::recalculateColumnWidths(WidthPolicy policy)
         pane->setDetailed(m_parentColumnsShown && pane == m_columns.constLast());
         pane->setTitleShown(m_parentColumnsShown);
     }
+    placeLastColumnHeader();
     const QList<int> sizes = columnWidths(policy);
     if (!sizes.isEmpty()) {
         applyColumnSizes(sizes);

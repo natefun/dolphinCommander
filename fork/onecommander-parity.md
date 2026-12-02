@@ -191,8 +191,8 @@ Also matched since (2026-12-02, third round):
 
 Not matched, on purpose: backslashes between folders and drive letters are Windows' (Linux paths have "/" and
 mount points), and "Mount folder as new drive letter" has no Linux counterpart; "Add to Places" is in its spot.
-In the Columns layout the header of the list (name, count and buttons) is over all the columns, not only over
-the last one.
+In the Columns layout the header of the list (count and buttons) is over the last column, under its title, as in
+OneCommander.
 
 ## OneCommander's own menu captions (read from the strings in its installed program)
 
