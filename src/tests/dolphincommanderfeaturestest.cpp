@@ -20,6 +20,7 @@
 #include "dolphintabwidget.h"
 #include "dolphinviewcontainer.h"
 #include "jobqueue.h"
+#include "kitemviews/kfileitemlistview.h"
 #include "kitemviews/kfileitemlistwidget.h"
 #include "kitemviews/kfileitemmodel.h"
 #include "kitemviews/kitemlistcontainer.h"
@@ -141,6 +142,7 @@ private Q_SLOTS:
     void testMenuPaddingLiveSortAndHistorySettings();
     void testTheColumnPaneExpandsAndAligns();
     void testTheColumnsLayoutExpandsAndAligns();
+    void testItemColoringFocusAndFolderThumbnails();
     void testTheMillerColumnsFollowASwappedView();
     void testTypingFiltersAndEscapeClosesTheFilter_data();
     void testTypingFiltersAndEscapeClosesTheFilter();
@@ -1220,6 +1222,77 @@ void DolphinCommanderFeaturesTest::testTheColumnsLayoutExpandsAndAligns()
     QCoreApplication::sendEvent(columnsView, &leave);
     QTRY_COMPARE(columnsView->expandedColumn(), -1);
     QTRY_COMPARE(first->width(), widthBefore);
+}
+
+void DolphinCommanderFeaturesTest::testItemColoringFocusAndFolderThumbnails()
+{
+    const auto cleanUp = qScopeGuard([]() {
+        for (const char *key : {"ItemBackgroundColorSource", "FocusedElementStyle", "FolderThumbnailStyle"}) {
+            CommanderSettings::remove(QString::fromLatin1(key));
+        }
+    });
+    // "Item coloring": a color tag tints the row, or not.
+    QVERIFY(KItemListWidget::colorTagBackgroundsShown());
+    CommanderSettings::setValue(QStringLiteral("ItemBackgroundColorSource"), QStringLiteral("none"));
+    QVERIFY(!KItemListWidget::colorTagBackgroundsShown());
+    CommanderSettings::setValue(QStringLiteral("ItemBackgroundColorSource"), QStringLiteral("tag"));
+    QVERIFY(KItemListWidget::colorTagBackgroundsShown());
+
+    // "Keyboard-focused element display style": "None" draws no frame for the current item.
+    QVERIFY(KItemListWidget::focusFramesShown());
+    CommanderSettings::setValue(QStringLiteral("FocusedElementStyle"), QStringLiteral("none"));
+    QVERIFY(!KItemListWidget::focusFramesShown());
+    CommanderSettings::setValue(QStringLiteral("FocusedElementStyle"), QStringLiteral("default"));
+    QVERIFY(KItemListWidget::focusFramesShown());
+
+    // "Folder thumbnail style": the folder icon leaves out the previews of folders, "Pictures from the folder" makes them.
+    auto *itemView = qobject_cast<KFileItemListView *>(m_container->view()->findChild<KItemListContainer *>()->controller()->view());
+    QVERIFY(itemView);
+    m_container->view()->readSettings();
+    QVERIFY(!itemView->enabledPlugins().contains(QStringLiteral("directorythumbnail")));
+    CommanderSettings::setValue(QStringLiteral("FolderThumbnailStyle"), QStringLiteral("content"));
+    m_container->view()->readSettings();
+    QVERIFY(itemView->enabledPlugins().contains(QStringLiteral("directorythumbnail")));
+
+    // "File name position in Grid view": under the picture, or right of it, in rows.
+    const auto cleanGrid = qScopeGuard([]() {
+        CommanderSettings::remove(QStringLiteral("GridViewFileNamePosition"));
+    });
+    m_container->setViewMode(DolphinView::IconsView);
+    QTRY_COMPARE(itemView->itemLayout(), KFileItemListView::IconsLayout);
+    CommanderSettings::setValue(QStringLiteral("GridViewFileNamePosition"), QStringLiteral("right"));
+    m_container->view()->readSettings();
+    QCOMPARE(itemView->itemLayout(), KFileItemListView::CompactLayout);
+    QVERIFY(itemView->isCompactInRows());
+    CommanderSettings::setValue(QStringLiteral("GridViewFileNamePosition"), QStringLiteral("bottom"));
+    m_container->view()->readSettings();
+    QCOMPARE(itemView->itemLayout(), KFileItemListView::IconsLayout);
+    // "Lines of text" and "Show text excerpts for these file types": the details pane shows the start of a text file.
+    const auto cleanText = qScopeGuard([]() {
+        CommanderSettings::remove(QStringLiteral("MetadataLineCount"));
+        CommanderSettings::remove(QStringLiteral("MetadataExcerpts"));
+    });
+    m_testDir->createFile("readme.md", "# Title\n\nfirst line\nsecond line\n");
+    m_testDir->createFile("data.csv", "a,b\n");
+    const QString readme = m_testDir->path() + QStringLiteral("/readme.md");
+    QCOMPARE(ItemDetailsPane::textExcerpt(readme, 2), QStringLiteral("# Title\nfirst line"));
+    QVERIFY(ItemDetailsPane::textExcerpt(m_testDir->path() + QStringLiteral("/data.csv"), 2).isEmpty());
+    CommanderSettings::setValue(QStringLiteral("MetadataExcerpts"), QStringLiteral("csv"));
+    QCOMPARE(ItemDetailsPane::textExcerpt(m_testDir->path() + QStringLiteral("/data.csv"), 2), QStringLiteral("a,b"));
+    ItemDetailsPane pane;
+    KFileItem readmeItem(QUrl::fromLocalFile(readme));
+    CommanderSettings::setValue(QStringLiteral("MetadataExcerpts"), QStringLiteral("md"));
+    CommanderSettings::setValue(QStringLiteral("MetadataLineCount"), 1);
+    pane.setContents(KFileItem(m_testDir->url()), 3, {readmeItem});
+    QCOMPARE(pane.metadataText(), QStringLiteral("# Title"));
+    CommanderSettings::setValue(QStringLiteral("MetadataLineCount"), 0);
+    pane.setContents(KFileItem(m_testDir->url()), 3, {readmeItem});
+    QVERIFY(pane.metadataText().isEmpty());
+
+    // The compact view itself stays in columns.
+    m_container->setViewMode(DolphinView::CompactView);
+    QTRY_COMPARE(itemView->itemLayout(), KFileItemListView::CompactLayout);
+    QVERIFY(!itemView->isCompactInRows());
 }
 
 void DolphinCommanderFeaturesTest::testTheHeaderSwitchesToColumnsAndBack()

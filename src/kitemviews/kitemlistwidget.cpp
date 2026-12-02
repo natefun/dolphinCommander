@@ -8,6 +8,8 @@
 
 #include "kitemlistwidget.h"
 
+#include "commandersettings.h"
+
 #include "kitemlistview.h"
 #include "private/kitemlistselectiontoggle.h"
 
@@ -25,6 +27,47 @@
 KItemListWidgetInformant::KItemListWidgetInformant() = default;
 
 KItemListWidgetInformant::~KItemListWidgetInformant() = default;
+
+namespace
+{
+/** OneCommander's "Item coloring": whether a color tag tints the row ("tag") or not ("none"). Read once, then on changes. */
+bool colorTagBackgrounds()
+{
+    static bool tinted = []() {
+        QObject::connect(CommanderSettings::notifier(), &CommanderSettings::Notifier::changed, [](const QString &key) {
+            if (key == QLatin1String("ItemBackgroundColorSource")) {
+                tinted = CommanderSettings::stringValue(key, QStringLiteral("tag")) != QLatin1String("none");
+            }
+        });
+        return CommanderSettings::stringValue(QStringLiteral("ItemBackgroundColorSource"), QStringLiteral("tag")) != QLatin1String("none");
+    }();
+    return tinted;
+}
+
+/** OneCommander's "Keyboard-focused element display style": "none" draws no frame for the current item that is not selected. */
+bool focusFrames()
+{
+    static bool shown = []() {
+        QObject::connect(CommanderSettings::notifier(), &CommanderSettings::Notifier::changed, [](const QString &key) {
+            if (key == QLatin1String("FocusedElementStyle")) {
+                shown = CommanderSettings::stringValue(key, QStringLiteral("default")) != QLatin1String("none");
+            }
+        });
+        return CommanderSettings::stringValue(QStringLiteral("FocusedElementStyle"), QStringLiteral("default")) != QLatin1String("none");
+    }();
+    return shown;
+}
+}
+
+bool KItemListWidget::colorTagBackgroundsShown()
+{
+    return colorTagBackgrounds();
+}
+
+bool KItemListWidget::focusFramesShown()
+{
+    return focusFrames();
+}
 
 KItemListWidget::KItemListWidget(KItemListWidgetInformant *informant, QGraphicsItem *parent)
     : QGraphicsWidget(parent)
@@ -178,7 +221,7 @@ void KItemListWidget::paint(QPainter *painter, const QStyleOptionGraphicsItem *o
                                             QStringLiteral("purple"),
                                             QStringLiteral("gray")};
     const QString tags = m_data.value("tags").toString();
-    if (!tags.isEmpty()) {
+    if (!tags.isEmpty() && colorTagBackgrounds()) {
         for (const QString &color : labelColors) {
             if (tags.split(QLatin1String(", ")).contains(color, Qt::CaseInsensitive)) {
                 QColor tint(color);
@@ -210,7 +253,7 @@ void KItemListWidget::paint(QPainter *painter, const QStyleOptionGraphicsItem *o
     }
 
     const QStyle::State selectedState(m_selected ? QStyle::State_Selected : QStyle::State(0));
-    if ((m_selected || m_current) && m_editedRole.isEmpty()) {
+    if ((m_selected || (m_current && focusFrames())) && m_editedRole.isEmpty()) {
         const QStyle::State activeState(isActiveWindow() && widget->hasFocus() ? QStyle::State_Active : 0);
         // Only pass State_Selected when the item is actually selected, not just when
         // it has keyboard focus (m_current), to avoid styles drawing a persistent

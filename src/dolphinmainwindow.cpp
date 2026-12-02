@@ -2228,7 +2228,8 @@ void DolphinMainWindow::applyCommanderSetting(const QString &key)
     } else if (key == QLatin1String("AutoThumbsDetails")) {
         setAction(QStringLiteral("auto_thumbs_details"), on);
     } else if (key == QLatin1String("ShowFileExtension") || key == QLatin1String("FileNameMaxLines") || key == QLatin1String("FolderIconOverride")
-               || key == QLatin1String("BlueFolderIcons") || key == QLatin1String("Padding")) {
+               || key == QLatin1String("BlueFolderIcons") || key == QLatin1String("ItemBackgroundColorSource") || key == QLatin1String("FocusedElementStyle")
+               || key == QLatin1String("FolderThumbnailStyle") || key == QLatin1String("GridViewFileNamePosition") || key == QLatin1String("Padding")) {
         refreshViews();
     } else if (key == QLatin1String("FileNameTrimming")) {
         ContentDisplaySettings::setElidingMode(CommanderSettings::stringValue(key) == QLatin1String("middle") ? ContentDisplaySettings::ElidingMode::Middle

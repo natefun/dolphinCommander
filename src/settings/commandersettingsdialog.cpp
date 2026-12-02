@@ -447,8 +447,8 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              itemProps,
              QStringLiteral("ItemBackgroundColorSource"),
              i18nc("@label", "Item coloring"),
-             {{QStringLiteral("none"), i18nc("@item:inlistbox", "None")}, {QStringLiteral("tag"), i18nc("@item:inlistbox", "Color tag")}},
-             not_yet);
+             {{QStringLiteral("tag"), i18nc("@item:inlistbox", "Color tag")}, {QStringLiteral("none"), i18nc("@item:inlistbox", "None")}},
+             live);
         number(view,
                itemProps,
                QStringLiteral("FileNameMaxLines"),
@@ -471,14 +471,14 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              QStringLiteral("GridViewFileNamePosition"),
              i18nc("@label", "File name position in Grid view"),
              {{QStringLiteral("bottom"), i18nc("@item:inlistbox", "Bottom")}, {QStringLiteral("right"), i18nc("@item:inlistbox", "Right")}},
-             not_yet);
-        number(view, itemProps, QStringLiteral("MetadataLineCount"), i18nc("@label", "Lines of text"), 2, 0, 6, QString(), not_yet);
+             live);
+        number(view, itemProps, QStringLiteral("MetadataLineCount"), i18nc("@label", "Lines of text"), 2, 0, 6, QString(), live);
         text(view,
              itemProps,
              QStringLiteral("MetadataExcerpts"),
              i18nc("@label", "Show text excerpts for these file types"),
              QStringLiteral("txt,md"),
-             not_yet,
+             live,
              i18nc("@info", "Comma separated; no '.'; example: txt,bat,md"));
         flag(view,
              itemProps,
@@ -502,7 +502,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              i18nc("@label", "Folder thumbnail style"),
              {{QStringLiteral("icon"), i18nc("@item:inlistbox", "Folder icon")},
               {QStringLiteral("content"), i18nc("@item:inlistbox", "Pictures from the folder")}},
-             not_yet);
+             live);
         text(view,
              thumbs,
              QStringLiteral("ThumbnailExcludedExtensions"),
@@ -765,7 +765,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              QStringLiteral("FocusedElementStyle"),
              i18nc("@label", "Keyboard-focused element display style"),
              {{QStringLiteral("default"), i18nc("@item:inlistbox", "Default")}, {QStringLiteral("none"), i18nc("@item:inlistbox", "None")}},
-             not_yet);
+             live);
         flag(theme, ui, QStringLiteral("UseAcrylicWindow"), i18nc("@option:check", "Use Acrylic window"), false, win);
         flag(theme, ui, QStringLiteral("UseMicaWindow"), i18nc("@option:check", "Use Mica window effect"), false, win);
         flag(theme, ui, QStringLiteral("UseAcrylicMenu"), i18nc("@option:check", "Use acrylic effect in menu"), false, win);

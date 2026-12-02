@@ -140,7 +140,14 @@ void DolphinItemListView::readSettings()
     updateGridSize();
 
     const KConfigGroup globalConfig(KSharedConfig::openConfig(), QStringLiteral("PreviewSettings"));
-    setEnabledPlugins(globalConfig.readEntry("Plugins", KIO::PreviewJob::defaultPlugins()));
+    // OneCommander's "Folder thumbnail style": the folder icon, or pictures from the folder (the directory preview).
+    QStringList plugins = globalConfig.readEntry("Plugins", KIO::PreviewJob::defaultPlugins());
+    const bool folderContent = CommanderSettings::stringValue(QStringLiteral("FolderThumbnailStyle"), QStringLiteral("icon")) == QLatin1String("content");
+    plugins.removeAll(QStringLiteral("directorythumbnail"));
+    if (folderContent) {
+        plugins.append(QStringLiteral("directorythumbnail"));
+    }
+    setEnabledPlugins(plugins);
     endTransaction();
 }
 

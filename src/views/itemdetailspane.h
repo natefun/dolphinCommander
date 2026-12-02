@@ -33,6 +33,8 @@ public:
     /** What the file says about itself, such as "Width: 4032 · Height: 3024" for a photo or "Artist: …" for a song, as short "name: value" texts. Empty if the
      * extractors know nothing. */
     static QStringList metadataSummary(const QString &path);
+    /** The first @p lines lines of a text file of the types in OneCommander's "Show text excerpts", or empty. */
+    static QString textExcerpt(const QString &path, int lines);
 
     /** The text of the line with the counts, such as "11 items, 1 selected, 2.3 MiB". */
     QString summaryText() const;

@@ -41,6 +41,9 @@ public:
     ~KStandardItemListView() override;
 
     void setItemLayout(ItemLayout layout);
+    /** Lays the compact items out in rows, top to bottom (tiles with the name right of the picture), not in columns. */
+    void setCompactInRows(bool inRows);
+    bool isCompactInRows() const;
     ItemLayout itemLayout() const;
 
 protected:
@@ -63,6 +66,7 @@ private:
     void updateLayoutOfVisibleItems();
 
 private:
+    bool m_compactInRows = false;
     ItemLayout m_itemLayout;
 };
 

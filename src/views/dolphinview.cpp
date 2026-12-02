@@ -718,6 +718,10 @@ void DolphinView::readSettings()
     updateDefaultZoomLevel();
     m_view->readSettings();
     applyViewProperties();
+    // The grid's names may have moved under or beside the pictures (OneCommander's "File name position").
+    if (m_mode == IconsView) {
+        applyModeToView();
+    }
 
     m_container->controller()->setAutoActivationEnabled(GeneralSettings::autoExpandFolders());
 
@@ -2983,9 +2987,17 @@ void DolphinView::applyModeToView()
 {
     switch (m_mode) {
     case IconsView:
-        m_view->setItemLayout(KFileItemListView::IconsLayout);
+        // OneCommander's "File name position in Grid view": under the picture, or right of it (tiles in rows).
+        if (CommanderSettings::stringValue(QStringLiteral("GridViewFileNamePosition"), QStringLiteral("bottom")) == QLatin1String("right")) {
+            m_view->setCompactInRows(true);
+            m_view->setItemLayout(KFileItemListView::CompactLayout);
+        } else {
+            m_view->setCompactInRows(false);
+            m_view->setItemLayout(KFileItemListView::IconsLayout);
+        }
         break;
     case CompactView:
+        m_view->setCompactInRows(false);
         m_view->setItemLayout(KFileItemListView::CompactLayout);
         break;
     case DetailsView:
