@@ -1266,6 +1266,19 @@ void DolphinCommanderFeaturesTest::testItemColoringFocusAndFolderThumbnails()
     m_container->view()->readSettings();
     QCOMPARE(itemView->itemLayout(), KFileItemListView::CompactLayout);
     QVERIFY(itemView->isCompactInRows());
+    // Tiles: wider than high, side by side in a row.
+    QTRY_VERIFY([itemView]() {
+        int tiles = 0;
+        for (QGraphicsItem *child : itemView->childItems()) {
+            if (auto *widget = qobject_cast<KStandardItemListWidget *>(child->toGraphicsObject())) {
+                if (widget->size().width() <= widget->size().height() || widget->pos().y() != 0) {
+                    return false;
+                }
+                ++tiles;
+            }
+        }
+        return tiles >= 2;
+    }());
     CommanderSettings::setValue(QStringLiteral("GridViewFileNamePosition"), QStringLiteral("bottom"));
     m_container->view()->readSettings();
     QCOMPARE(itemView->itemLayout(), KFileItemListView::IconsLayout);

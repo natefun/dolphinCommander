@@ -5,6 +5,8 @@
  */
 
 #include "kitemlistroleeditor.h"
+#include <QApplication>
+#include <QTimer>
 
 #include <QRegularExpression>
 

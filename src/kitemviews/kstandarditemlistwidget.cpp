@@ -54,7 +54,19 @@ void KStandardItemListWidgetInformant::calculateItemSizeHints(QVector<std::pair<
         break;
 
     case KStandardItemListView::CompactLayout:
-        calculateCompactLayoutItemSizeHints(logicalHeightHints, logicalWidthHint, view);
+        if (static_cast<const KStandardItemListView *>(view)->isCompactInRows()) {
+            // Tiles in rows (OneCommander's grid with the names right of the pictures): the logical axes are the real
+            // ones, every tile as high as its picture or its lines, and as wide as the grid's items.
+            const KItemListStyleOption &option = view->styleOption();
+            const int lines = qMax(int(view->visibleRoles().count()), 1);
+            const qreal height = option.padding * 2 + qMax(qreal(option.iconSize), qreal(lines * option.fontMetrics.lineSpacing()));
+            for (int index = 0; index < logicalHeightHints.count(); ++index) {
+                logicalHeightHints[index] = std::make_pair(height, false);
+            }
+            logicalWidthHint = view->itemSize().width();
+        } else {
+            calculateCompactLayoutItemSizeHints(logicalHeightHints, logicalWidthHint, view);
+        }
         break;
 
     case KStandardItemListView::DetailsLayout:
@@ -1021,21 +1033,34 @@ void KStandardItemListWidget::editedRoleChanged(const QByteArray &current, const
     if (CommanderSettings::boolValue(QStringLiteral("ShowRenameSuggestions"), false)) {
         const QStringList suggestions = KItemListRoleEditor::renameSuggestions(text, QDate::currentDate());
         if (!suggestions.isEmpty()) {
+            // A window of its own (a tooltip one, which is not activated): a click on a child widget would give the
+            // focus to the first parent that takes it, the view, and end the rename.
             auto *list = new QListWidget(parent);
+            list->setWindowFlags(Qt::ToolTip | Qt::FramelessWindowHint);
+            list->setAttribute(Qt::WA_ShowWithoutActivating);
             list->setObjectName(QStringLiteral("renameSuggestions"));
+            // Neither the list nor its viewport takes the focus: the name under edit keeps it, or the rename would end.
             list->setFocusPolicy(Qt::NoFocus);
+            list->viewport()->setFocusPolicy(Qt::NoFocus);
+            // Over the items of the list: a background and a frame of its own.
+            list->setStyleSheet(
+                QStringLiteral("QListWidget { background: palette(base); border: 1px solid palette(mid); border-radius: 4px; }"
+                               "QListWidget::item:hover { background: palette(highlight); color: palette(highlighted-text); }"));
             list->addItems(suggestions);
             const int rowHeight = list->sizeHintForRow(0);
             list->setFixedSize(qMax(m_roleEditor->width(), list->sizeHintForColumn(0) + 12), rowHeight * int(suggestions.size()) + 4);
-            list->move(m_roleEditor->geometry().bottomLeft() + QPoint(0, 2));
+            list->move(m_roleEditor->mapToGlobal(QPoint(0, m_roleEditor->height() + 2)));
             QPointer<KItemListRoleEditor> editor = m_roleEditor;
-            connect(list, &QListWidget::itemClicked, list, [editor](QListWidgetItem *item) {
+            connect(list, &QListWidget::itemPressed, list, [editor](QListWidgetItem *item) {
                 if (editor) {
                     editor->setPlainText(item->text());
                     editor->setFocus();
                 }
             });
+            // The list goes with the rename, however it ends.
             connect(m_roleEditor, &QObject::destroyed, list, &QObject::deleteLater);
+            connect(m_roleEditor, &KItemListRoleEditor::roleEditingFinished, list, &QObject::deleteLater);
+            connect(m_roleEditor, &KItemListRoleEditor::roleEditingCanceled, list, &QObject::deleteLater);
             list->show();
             list->raise();
         }

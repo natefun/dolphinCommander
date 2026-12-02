@@ -310,5 +310,7 @@ All 27 settings that the settings window showed as not yet applied now work, wit
   touchpad scrolling (pixel steps of a touchpad), File types (executable) that accept a dropped file (sh,py for
   Linux, as bat,ps1,py there), Use global hotkey Ctrl+` for the docked window (added to the fork's Meta+Alt+`).
 
-Not checked by eye: the grid with names on the right and the rename suggestions list; both are covered by tests
-of what they set, not by a look at the window. The network settings are not tested against a real network mount.
+Checked by eye in the real window since: the grid with names on the right (tiles in rows; the first try laid the
+tiles out sideways and was fixed) and the rename suggestions (a click puts one in the name and the rename stays
+open; the first try ended the rename and was fixed). The network settings are not tested against a real network
+mount.
