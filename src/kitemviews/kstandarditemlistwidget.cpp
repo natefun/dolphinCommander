@@ -679,6 +679,10 @@ QRectF KStandardItemListWidget::checkboxRect() const
     if (!KItemListWidget::checkboxesShown() || m_layout != DetailsLayout || isToDoName(data().value("text").toString())) {
         return QRectF();
     }
+    // Not in a Miller column, which asks for none.
+    if (const QGraphicsObject *view = parentObject(); view && view->property("noRowCheckboxes").toBool()) {
+        return QRectF();
+    }
     const qreal side = qMin<qreal>(11, size().height() - 4);
     return QRectF(size().width() - side - 9, (size().height() - side) / 2, side, side);
 }

@@ -5937,6 +5937,7 @@ void DolphinMainWindow::setupDockWidgets()
                                                                        QStandardPaths::MusicLocation,
                                                                        QStandardPaths::DownloadLocation};
             m_favoritesPanel->addFavorite(QUrl::fromLocalFile(QStringLiteral("/")), user);
+            m_favoritesPanel->setAlias(QUrl::fromLocalFile(QStringLiteral("/")), i18nc("@item the root folder as a drive", "Root"));
             QStringList added;
             for (const auto location : locations) {
                 const QString path = QStandardPaths::writableLocation(location);

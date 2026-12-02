@@ -49,6 +49,8 @@ DolphinColumnPane::DolphinColumnPane(KFileItemModel *model, QWidget *parent)
     m_view->setAlternateBackgrounds(false);
     m_view->setEnabledSelectionToggles(DolphinItemListView::False);
     m_view->setHighlightEntireRow(true);
+    // OneCommander's columns have no checkbox at the end of the rows.
+    m_view->setProperty("noRowCheckboxes", true);
 
     // The full-row highlight is drawn one padding wider than the row on each side.
     const int sidePadding = 2 * m_view->styleOption().padding;

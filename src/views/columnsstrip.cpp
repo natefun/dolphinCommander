@@ -323,6 +323,8 @@ ColumnsStrip::Column ColumnsStrip::createColumn(const QUrl &url)
     column.url = url;
 
     auto *view = new KFileItemListView();
+    // OneCommander's columns have no checkbox at the end of the rows.
+    view->setProperty("noRowCheckboxes", true);
     view->setItemLayout(KFileItemListView::DetailsLayout);
     view->setVisibleRoles({"text"});
     view->setEnabledSelectionToggles(false);
