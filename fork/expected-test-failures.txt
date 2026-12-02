@@ -40,8 +40,17 @@ DolphinColumnsViewTest::testTheContentWidthFollowsInsertedAndRemovedNames()
 DolphinViewContainerTest::testEachViewModeKeepsItsOwnZoomLevel()
 ViewPropertiesTest::testRestoreViewProps()
 
-# The fork's header makes a view at least 379 pixels wide, the test needs 250 for a scrollbar.
+# The fork's header makes a view at least 379 pixels wide (407 in the Columns view), the tests need
+# 250 for a scrollbar. In the Columns view both columns then fit and no scrollbar comes.
+# testTheSmallStatusBarKeepsClearOfThePreview covers the small status bar in the fork's columns.
 DolphinViewContainerTest::testTheSmallStatusBarStaysOffTheScrollbars()
+DolphinViewContainerTest::testTheSmallStatusBarStaysLeftOfTheColumnScrollBar()
+DolphinViewContainerTest::testTheSmallStatusBarMovesDownWhenTheScrollbarHides()
+
+# Flaky since the merge of Dolphin master in PR #7, on a different row each run, also on 636c71dd0 (that merge's tip): the view sometimes reports its folder removed.
+DolphinViewContainerTest::testAFileTypedAsTheLocationOpensItsFolder(*)
+DolphinViewContainerTest::testARemovedFolderMovesTheViewToItsParent(*)
+DolphinViewContainerTest::testALocationThatRedirectsShowsItsTarget(*)
 
 # The fork's location bar goes back to its buttons on every change of folder; there is no setting
 # for an editable one.

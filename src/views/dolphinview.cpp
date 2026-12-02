@@ -1497,8 +1497,8 @@ void DolphinView::slotHeaderContextMenuRequested(const QPointF &pos)
 {
     ViewProperties props(viewPropertiesUrl());
 
-    QPointer<QMenu> menu = new QMenu(this);
-    QMenu *const rawMenu = menu;
+    QMenu *const rawMenu = new QMenu(this);
+    QPointer<QMenu> menu = rawMenu;
     rawMenu->setToolTipsVisible(true);
 
     KItemListView *view = m_container->controller()->view();
@@ -3154,6 +3154,14 @@ int DolphinView::horizontalScrollBarHeight() const
 {
     if (m_container && m_container->horizontalScrollBar() && m_container->horizontalScrollBar()->isVisible()) {
         return m_container->horizontalScrollBar()->height();
+    }
+    return 0;
+}
+
+int DolphinView::verticalScrollBarWidth() const
+{
+    if (m_container && m_container->verticalScrollBar() && m_container->verticalScrollBar()->isVisible()) {
+        return m_container->verticalScrollBar()->width();
     }
     return 0;
 }

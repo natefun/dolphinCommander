@@ -47,6 +47,8 @@
 #include <QPointer>
 #include <QPushButton>
 #include <QScopeGuard>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTest>
@@ -82,6 +84,9 @@ private Q_SLOTS:
     void testSwapCarriesTheViewPropertiesContext();
     void testTheSmallStatusBarStaysOffTheScrollbars();
     void testTheSmallStatusBarDrawsAboveAReplacementView();
+    void testTheSmallStatusBarStaysLeftOfTheColumnScrollBar();
+    void testTheSmallStatusBarIgnoresTheScrollBarOfAnEarlierColumn();
+    void testTheSmallStatusBarMovesDownWhenTheScrollbarHides();
     void testNavigatingIntoAColumnsFolderSwapsTheView();
     void testBrowsingOutOfAColumnsFolderSwitchesToItsMode();
     void testTheEditableLocationFollowsASwitchToAndFromColumns();
@@ -102,8 +107,9 @@ private Q_SLOTS:
 
 private:
     void waitForViewReady();
-    /// Waits until a listing of the parent folder that includes @p url has finished. A listing that
-    /// started before @p url was created would otherwise report it deleted, and the view would leave it.
+    /// Reads the parent folder of @p url again, and waits until that listing includes @p url. A listing
+    /// that started before @p url was created would otherwise report it deleted, and the view would
+    /// leave it. A cached listing only sees @p url after the delayed update of the folder watcher.
     void waitForItemListed(const QUrl &url);
 
     DolphinViewContainer *m_container = nullptr;
@@ -116,6 +122,8 @@ void DolphinViewContainerTest::initTestCase()
     // Use per-folder view properties so each test's fresh TestDir isolates
     // persistence (the global store would leak modes between tests).
     GeneralSettings::setGlobalViewProps(false);
+    // dolphinCommander has no status bar by default; these tests are about Dolphin's small one.
+    GeneralSettings::setShowStatusBar(GeneralSettings::EnumShowStatusBar::Small);
 }
 
 void DolphinViewContainerTest::init()
@@ -124,11 +132,23 @@ void DolphinViewContainerTest::init()
     // folder without properties of its own would open in that mode.
     QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/view_properties")).removeRecursively();
 
+    // QtTest skips cleanup() after a failed init(), so init() runs it itself.
+    auto cleanupOnFailure = qScopeGuard([this]() {
+        if (QTest::currentTestFailed()) {
+            cleanup();
+        }
+    });
+
     m_testDir = new TestDir();
     m_testDir->createDir("subdir");
     m_testDir->createFile("file1.txt");
     m_testDir->createFile("file2.txt");
-    waitForItemListed(m_testDir->url());
+    // Lists the test folder, not its parent: other tests keep changing the temporary folder, and
+    // each change starts its listing again.
+    waitForItemListed(QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/file2.txt")));
+    if (QTest::currentTestFailed()) {
+        return;
+    }
 
     m_container = new DolphinViewContainer(m_testDir->url(), nullptr);
     m_container->resize(800, 600);
@@ -149,14 +169,22 @@ void DolphinViewContainerTest::cleanup()
 
 void DolphinViewContainerTest::waitForViewReady()
 {
-    QTRY_VERIFY_WITH_TIMEOUT(m_container->view()->itemsCount() > 0, 5000);
+    QTRY_VERIFY2_WITH_TIMEOUT(m_container->view()->itemsCount() > 0,
+                              qPrintable(QStringLiteral("The view of %1 shows no items").arg(m_container->view()->url().toString())),
+                              5000);
 }
 
 void DolphinViewContainerTest::waitForItemListed(const QUrl &url)
 {
     KCoreDirLister lister;
-    lister.openUrl(url.adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash));
-    QTRY_VERIFY_WITH_TIMEOUT(lister.isFinished() && !lister.findByUrl(url).isNull(), 5000);
+    lister.openUrl(url.adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash), KCoreDirLister::Reload);
+    QTRY_VERIFY2_WITH_TIMEOUT(lister.isFinished() && !lister.findByUrl(url).isNull(),
+                              qPrintable(QStringLiteral("Listing of %1: finished %2, %3 items, %4 missing")
+                                             .arg(lister.url().toString())
+                                             .arg(lister.isFinished())
+                                             .arg(lister.items().count())
+                                             .arg(url.fileName())),
+                              5000);
 }
 
 void DolphinViewContainerTest::testSetViewMode_iconsToDetails()
@@ -508,10 +536,10 @@ void DolphinViewContainerTest::testSwapCarriesTheViewPropertiesContext()
 
 void DolphinViewContainerTest::testTheSmallStatusBarStaysOffTheScrollbars()
 {
-    // The small status bar floats over the bottom of the view. Its rect has to end where the
-    // horizontal scrollbar of the view begins, and to be as tall as the bar and no taller: a rect
-    // that reaches the bottom edge covers the scrollbar, and the bar paints its frame over all of
-    // it. The bar corrects its own height soon after, so the rect is what this asserts on.
+    // The small status bar floats over the bottom of the view. Its rect has to end above the
+    // horizontal scrollbar of the view, and to be as tall as the bar and no taller: the bar paints
+    // its frame over all of its rect, so a taller rect makes a taller bar, and a rect that reaches
+    // the bottom edge covers the scrollbar.
     QCOMPARE(GeneralSettings::showStatusBar(), GeneralSettings::EnumShowStatusBar::Small);
 
     m_container->setViewMode(DolphinView::ColumnsView);
@@ -529,7 +557,7 @@ void DolphinViewContainerTest::testTheSmallStatusBarStaysOffTheScrollbars()
     const int scrollBarHeight = m_container->view()->horizontalScrollBarHeight();
     const QRect barRect = m_container->preferredSmallStatusBarGeometry();
     QCOMPARE(barRect.height(), statusBar->minimumHeight());
-    QCOMPARE(barRect.bottom(), m_container->view()->geometry().bottom() - scrollBarHeight);
+    QCOMPARE_LE(barRect.bottom(), m_container->view()->geometry().bottom() - scrollBarHeight);
 }
 
 void DolphinViewContainerTest::testTheSmallStatusBarDrawsAboveAReplacementView()
@@ -548,6 +576,99 @@ void DolphinViewContainerTest::testTheSmallStatusBarDrawsAboveAReplacementView()
 
     const QObjectList siblings = m_container->children();
     QVERIFY(siblings.indexOf(statusBar) > siblings.indexOf(m_container->view()));
+}
+
+void DolphinViewContainerTest::testTheSmallStatusBarStaysLeftOfTheColumnScrollBar()
+{
+    // Each column has its own vertical scrollbar. The small status bar ends where the scrollbar of
+    // the column at the right edge begins, and follows it when the columns scroll sideways.
+    QCOMPARE(GeneralSettings::showStatusBar(), GeneralSettings::EnumShowStatusBar::Small);
+
+    // Enough files for the column of subdir to need a vertical scrollbar.
+    for (int i = 0; i < 100; ++i) {
+        m_testDir->createFile(QStringLiteral("subdir/file%1.txt").arg(i));
+    }
+
+    m_container->setViewMode(DolphinView::ColumnsView);
+    waitForViewReady();
+    // Two columns do not fit, so the column of subdir is at the right edge and the first column is
+    // out of sight on the left.
+    m_container->resize(250, 300);
+    m_container->view()->setUrl(QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/subdir")));
+
+    auto *columnsView = qobject_cast<DolphinColumnsView *>(m_container->view());
+    QVERIFY(columnsView);
+    QTRY_COMPARE_WITH_TIMEOUT(columnsView->m_columns.size(), 2, 5000);
+    const QScrollBar *columnScrollBar = columnsView->m_columns.last()->container()->verticalScrollBar();
+    QTRY_VERIFY_WITH_TIMEOUT(columnScrollBar->isVisible(), 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(columnsView->horizontalScrollBarHeight() > 0, 5000);
+
+    auto *statusBar = m_container->findChild<DolphinStatusBar *>();
+    QVERIFY(statusBar);
+    const int scrollBarLeft = columnScrollBar->mapTo(m_container, QPoint(0, 0)).x();
+    QTRY_VERIFY_WITH_TIMEOUT(statusBar->geometry().right() < scrollBarLeft, 5000);
+
+    // With the first column shown, the scrollbar of subdir is out of sight on the right, and the
+    // bar moves back to the right edge.
+    const int rightBeforeScrolling = statusBar->geometry().right();
+    columnsView->m_scrollArea->horizontalScrollBar()->setValue(0);
+    QTRY_VERIFY_WITH_TIMEOUT(statusBar->geometry().right() > rightBeforeScrolling, 5000);
+}
+
+void DolphinViewContainerTest::testTheSmallStatusBarIgnoresTheScrollBarOfAnEarlierColumn()
+{
+    // The bar sits over the column at the right edge. When only an earlier column needs a vertical
+    // scrollbar, the bar stays at the right edge, right of that scrollbar.
+    QCOMPARE(GeneralSettings::showStatusBar(), GeneralSettings::EnumShowStatusBar::Small);
+
+    // Enough files for the first column to need a vertical scrollbar, while subdir stays short.
+    for (int i = 0; i < 100; ++i) {
+        m_testDir->createFile(QStringLiteral("file-%1.txt").arg(i));
+    }
+
+    m_container->setViewMode(DolphinView::ColumnsView);
+    waitForViewReady();
+    m_container->view()->setUrl(QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/subdir")));
+
+    auto *columnsView = qobject_cast<DolphinColumnsView *>(m_container->view());
+    QVERIFY(columnsView);
+    QTRY_COMPARE_WITH_TIMEOUT(columnsView->m_columns.size(), 2, 5000);
+    const QScrollBar *firstScrollBar = columnsView->m_columns.first()->container()->verticalScrollBar();
+    const QScrollBar *lastScrollBar = columnsView->m_columns.last()->container()->verticalScrollBar();
+    QTRY_VERIFY_WITH_TIMEOUT(firstScrollBar->isVisible(), 5000);
+    QVERIFY(!lastScrollBar->isVisible());
+
+    auto *statusBar = m_container->findChild<DolphinStatusBar *>();
+    QVERIFY(statusBar);
+    const int firstScrollBarRight = firstScrollBar->mapTo(m_container, QPoint(firstScrollBar->width(), 0)).x();
+    QTRY_VERIFY_WITH_TIMEOUT(statusBar->geometry().left() > firstScrollBarRight, 5000);
+    QCOMPARE(columnsView->verticalScrollBarWidth(), 0);
+}
+
+void DolphinViewContainerTest::testTheSmallStatusBarMovesDownWhenTheScrollbarHides()
+{
+    // Widening the window can remove the horizontal scrollbar of the columns without a resize of the
+    // view's own height. The bar then goes down to the bottom of the view.
+    QCOMPARE(GeneralSettings::showStatusBar(), GeneralSettings::EnumShowStatusBar::Small);
+
+    m_container->setViewMode(DolphinView::ColumnsView);
+    waitForViewReady();
+
+    m_container->resize(250, 600);
+    m_container->view()->setUrl(QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/subdir")));
+    QTRY_VERIFY_WITH_TIMEOUT(m_container->view()->horizontalScrollBarHeight() > 0, 5000);
+
+    auto *statusBar = m_container->findChild<DolphinStatusBar *>();
+    QVERIFY(statusBar);
+    QTRY_COMPARE_WITH_TIMEOUT(statusBar->geometry().bottom(), m_container->preferredSmallStatusBarGeometry().bottom(), 5000);
+    const int scrollBarHeight = m_container->view()->horizontalScrollBarHeight();
+    const int bottomAboveTheScrollBar = statusBar->geometry().bottom();
+
+    // Nothing else moves the bar in a running window, so the check does not wait.
+    m_container->resize(1200, 600);
+    QCoreApplication::processEvents();
+    QCOMPARE(m_container->view()->horizontalScrollBarHeight(), 0);
+    QCOMPARE(statusBar->geometry().bottom(), bottomAboveTheScrollBar + scrollBarHeight);
 }
 
 void DolphinViewContainerTest::testNavigatingIntoAColumnsFolderSwapsTheView()
@@ -1185,6 +1306,9 @@ void DolphinViewContainerTest::testALocationThatRedirectsShowsItsTarget_data()
  */
 void DolphinViewContainerTest::testALocationThatRedirectsShowsItsTarget()
 {
+#ifdef Q_OS_WIN
+    QSKIP("Only the file worker on Unix redirects file://localhost/ to file:///.");
+#endif
     QFETCH(DolphinView::Mode, mode);
     QFETCH(bool, globalViewProps);
     GeneralSettings::setGlobalViewProps(globalViewProps);

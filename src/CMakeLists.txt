@@ -529,6 +529,10 @@ ecm_add_app_icon(dolphin
 )
 
 install(FILES icons/org.kde.dolphincommander.svg DESTINATION ${KDE_INSTALL_ICONDIR}/hicolor/scalable/apps)
+# Dolphin's icons of the Interface and View settings pages, with names of the fork's own, so that
+# they do not collide with Dolphin's when both are installed.
+install(FILES icons/dolphin-settings-interface.svg DESTINATION ${KDE_INSTALL_ICONDIR}/hicolor/scalable/categories RENAME dolphincommander-settings-interface.svg)
+install(FILES icons/dolphin-settings-view.svg DESTINATION ${KDE_INSTALL_ICONDIR}/hicolor/scalable/categories RENAME dolphincommander-settings-view.svg)
 
 target_link_libraries(dolphin
     PRIVATE

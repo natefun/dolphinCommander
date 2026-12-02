@@ -212,8 +212,8 @@ public:
         QString translation;
         QString group;
         QString tooltip;
-        bool requiresBaloo;
-        bool requiresIndexer;
+        bool requiresBaloo = false;
+        bool requiresIndexer = false;
     };
 
     /**
@@ -403,7 +403,7 @@ private:
     struct ItemData {
         KFileItem item;
         SmallHash values;
-        ItemData *parent;
+        ItemData *parent = nullptr;
     };
 
     enum RemoveItemsBehavior {
@@ -428,7 +428,7 @@ private:
      * lazily to save time and memory, but for some sort roles, it is expected that the
      * sort role data is stored in 'values'.
      */
-    void prepareItemsForSorting(QList<ItemData *> &itemDataList);
+    void prepareItemsForSorting(const QList<ItemData *> &itemDataList);
 
     static int expandedParentsCount(const ItemData *data);
 
@@ -540,13 +540,13 @@ private:
      * group-contexts.
      */
     struct RoleInfoMap {
-        const char *const role;
-        const RoleType roleType;
+        const char *const role = nullptr;
+        const RoleType roleType = NoRole;
         const KLazyLocalizedString roleTranslation;
         const KLazyLocalizedString groupTranslation;
         const KLazyLocalizedString tooltipTranslation;
-        const bool requiresBaloo;
-        const bool requiresIndexer;
+        const bool requiresBaloo = false;
+        const bool requiresIndexer = false;
     };
 
     /**

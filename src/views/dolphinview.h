@@ -447,6 +447,11 @@ public:
     virtual int horizontalScrollBarHeight() const;
 
     /**
+     * @returns the width of the scrollbar at the side of the view or zero if no such scroll bar is visible.
+     */
+    virtual int verticalScrollBarWidth() const;
+
+    /**
      * Set the offset for any view items that small statusbar would otherwise
      * cover. For example, in compact view this is used to make sure no
      * item is covered by statusbar.
@@ -601,6 +606,11 @@ Q_SIGNALS:
      * Is emitted if items have been added or deleted.
      */
     void itemCountChanged();
+
+    /**
+     * Is emitted when a scroll bar of the view is shown, hidden or moved.
+     */
+    void scrollBarsChanged();
 
     /**
      * Is emitted if a new tab should be opened for the URL \a url.

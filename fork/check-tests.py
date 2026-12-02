@@ -74,8 +74,18 @@ def main():
         print(f"Wrote {len(actual)} entries to {EXPECTED_FILE}")
         return 0
 
-    unexpected = sorted(actual - set(expected))
-    now_passing = sorted(set(expected) - actual)
+    # An entry Class::function(*) stands for every data row of the function: a flaky test fails on a different row each time.
+    def covered(entry):
+        name = entry.split("(", 1)[0]
+        return entry in expected or (name + "(*)") in expected
+
+    def failing(entry):
+        if entry.endswith("(*)"):
+            return any(a.split("(", 1)[0] == entry[:-3] for a in actual)
+        return entry in actual
+
+    unexpected = sorted(a for a in actual if not covered(a))
+    now_passing = sorted(e for e in expected if not failing(e))
 
     print(f"{len(actual)} failures, {len(actual) - len(unexpected)} of them expected.")
     if now_passing:

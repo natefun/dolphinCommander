@@ -105,6 +105,10 @@ void DolphinColumnsView::initColumnsUi()
     m_preview->hide();
     columnsRow->addWidget(m_preview);
     topLayout()->addLayout(columnsRow);
+    m_scrollArea->horizontalScrollBar()->installEventFilter(this);
+    connect(m_scrollArea->horizontalScrollBar(), &QScrollBar::valueChanged, this, &DolphinView::scrollBarsChanged);
+    // The small status bar keeps clear of the preview too.
+    m_preview->installEventFilter(this);
 
     m_scrollArea->hide();
 
@@ -184,6 +188,40 @@ int DolphinColumnsView::horizontalScrollBarHeight() const
         return m_scrollArea->horizontalScrollBar()->height();
     }
     return DolphinView::horizontalScrollBarHeight();
+}
+
+int DolphinColumnsView::verticalScrollBarWidth() const
+{
+    // The preview on the right of the columns is room that the small status bar keeps clear of too.
+    const int previewWidth = m_preview && m_preview->isVisible() ? m_preview->width() : 0;
+    return previewWidth + columnsVerticalScrollBarWidth();
+}
+
+int DolphinColumnsView::columnsVerticalScrollBarWidth() const
+{
+    // Each column has its own scroll bar. This is the room from the right edge, or the left edge
+    // in a right-to-left layout, to the far side of the scroll bar of the last column on screen,
+    // which is the column at that edge.
+    if (!m_scrollArea || m_scrollArea->isHidden()) {
+        return DolphinView::verticalScrollBarWidth();
+    }
+    const QWidget *viewport = m_scrollArea->viewport();
+    for (auto it = m_columns.crbegin(); it != m_columns.crend(); ++it) {
+        const DolphinColumnPane *pane = *it;
+        if (QRect(pane->mapTo(viewport, QPoint(0, 0)), pane->size()).intersected(viewport->rect()).isEmpty()) {
+            continue;
+        }
+        const QScrollBar *scrollBar = pane->container()->verticalScrollBar();
+        if (!scrollBar->isVisible()) {
+            return 0;
+        }
+        const QRect shownRect = QRect(scrollBar->mapTo(viewport, QPoint(0, 0)), scrollBar->size()).intersected(viewport->rect());
+        if (shownRect.isEmpty()) {
+            return 0;
+        }
+        return layoutDirection() == Qt::RightToLeft ? shownRect.right() + 1 : viewport->width() - shownRect.left();
+    }
+    return 0;
 }
 
 void DolphinColumnsView::setStatusBarOffset(int offset)
@@ -900,6 +938,7 @@ DolphinColumnPane *DolphinColumnsView::insertPane(int index, const QUrl &dirUrl)
 
     pane->container()->installEventFilter(this);
     pane->container()->viewport()->installEventFilter(this);
+    pane->container()->verticalScrollBar()->installEventFilter(this);
 
     m_columns.insert(index, pane);
     m_splitter->insertWidget(index, pane);
@@ -946,6 +985,19 @@ DolphinColumnPane *DolphinColumnsView::insertPane(int index, const QUrl &dirUrl)
 
 bool DolphinColumnsView::eventFilter(QObject *watched, QEvent *event)
 {
+    // The scroll bar of a column moves with the column, and shows or hides with its content. A view
+    // that is not visible, or is being destroyed with its window, has no scroll bar to show.
+    if (isVisible() && (event->type() == QEvent::Show || event->type() == QEvent::Hide || event->type() == QEvent::Move || event->type() == QEvent::Resize)) {
+        bool isScrollBarOrColumn = (m_scrollArea && watched == m_scrollArea->horizontalScrollBar()) || watched == m_preview;
+        for (int i = 0; i < m_columns.size() && !isScrollBarOrColumn; ++i) {
+            const KItemListContainer *container = m_columns.at(i)->container();
+            isScrollBarOrColumn = watched == container || watched == container->verticalScrollBar();
+        }
+        if (isScrollBarOrColumn) {
+            Q_EMIT scrollBarsChanged();
+        }
+    }
+
     // A handle drag resizes the column on its left only, which QSplitter cannot do because it moves
     // the room between the two neighbours. A double click on a handle fits the columns.
     if (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseMove || event->type() == QEvent::MouseButtonRelease
@@ -1062,7 +1114,7 @@ void DolphinColumnsView::resizeEvent(QResizeEvent *event)
 void DolphinColumnsView::layoutToTheRightEdge(QList<int> sizes)
 {
     // The same width always gives the same layout, whichever way the view was resized: the last
-    // column ends at the right edge, and the first column shown starts at its left edge.
+    // column ends at the right edge, and the first columns slide out on the left a pixel at a time.
     const int numColumns = m_columns.size();
     if (!m_scrollArea || numColumns == 0 || sizes.size() != numColumns) {
         return;
@@ -1074,27 +1126,8 @@ void DolphinColumnsView::layoutToTheRightEdge(QList<int> sizes)
     };
     const int totalWidth = leftOf(numColumns);
 
-    int scrollValue = qMax(0, totalWidth - viewportWidth);
+    const int scrollValue = qMax(0, totalWidth - viewportWidth);
     int filler = qMax(0, viewportWidth - totalWidth);
-    if (scrollValue > 0) {
-        int firstShown = 0;
-        while (firstShown < numColumns - 1 && leftOf(firstShown) < scrollValue) {
-            ++firstShown;
-        }
-        int room = leftOf(firstShown) - scrollValue;
-        scrollValue = leftOf(firstShown);
-        // The columns shown that elide their names take the room, from the last one.
-        for (int column = numColumns - 1; column >= firstShown && room > 0; --column) {
-            if (!ColumnsModeSettings::self()->dynamicColumnWidth() || m_customColumnWidths.contains(column) || m_columns.at(column)->isWidthPending()) {
-                continue;
-            }
-            const int content = qMin(viewportWidth, m_columns.at(column)->calculateOptimalWidth());
-            const int growth = qMin(room, qMax(0, content - sizes.at(column)));
-            sizes[column] += growth;
-            room -= growth;
-        }
-        filler = room;
-    }
     // A gap narrower than a scrollbar would only show a sliver of the window background.
     if (filler > 0 && filler < style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, this)) {
         sizes[numColumns - 1] += filler;
@@ -1386,8 +1419,16 @@ void DolphinColumnsView::autoSelectFirstItem(int columnIndex)
 
 void DolphinColumnsView::refitColumnsToContent()
 {
-    if (ColumnsModeSettings::self()->dynamicColumnWidth()) {
-        recalculateColumnWidths();
+    if (!ColumnsModeSettings::self()->dynamicColumnWidth()) {
+        return;
+    }
+    // Names that fit the widths the columns have leave the columns and the scroll position as they are.
+    const QList<int> sizes = columnWidths(WidthPolicy::GrowOnly);
+    for (int i = 0; i < sizes.size(); ++i) {
+        if (sizes.at(i) != m_columns.at(i)->appliedWidth()) {
+            applyColumnSizes(sizes);
+            return;
+        }
     }
 }
 
