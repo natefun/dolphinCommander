@@ -1178,7 +1178,7 @@ void DolphinCommanderFeaturesTest::testTheColumnsLayoutExpandsAndAligns()
     closer.start();
     DolphinMainWindow window;
     closer.stop();
-    window.resize(1400, 900);
+    window.resize(3000, 900);
     window.show();
     QVERIFY(QTest::qWaitForWindowExposed(&window));
     window.openDirectories({m_testDir->url()}, false);
@@ -1194,10 +1194,10 @@ void DolphinCommanderFeaturesTest::testTheColumnsLayoutExpandsAndAligns()
     QVERIFY(splitter);
     QCOMPARE(splitter->contentsMargins().left(), 0);
     CommanderSettings::setValue(QStringLiteral("ColumnAlignColumnsLayout"), QStringLiteral("right"));
-    window.resize(1401, 900);
+    window.resize(3001, 900);
     QTRY_VERIFY(splitter->contentsMargins().left() > 0);
     CommanderSettings::setValue(QStringLiteral("ColumnAlignColumnsLayout"), QStringLiteral("left"));
-    window.resize(1400, 900);
+    window.resize(3000, 900);
     QTRY_COMPARE(splitter->contentsMargins().left(), 0);
 
     // "Expand Column when cursor enters it (Columns layout)": a column narrower than the trigger width widens, and

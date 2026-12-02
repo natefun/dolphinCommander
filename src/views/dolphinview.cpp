@@ -709,6 +709,22 @@ void DolphinView::reload()
     restoreState(restoreStream);
 }
 
+void DolphinView::reloadKeepingPendingSelection()
+{
+    // A selection that waits for its items (a file just made, say) is not in the saved state of reload().
+    const QList<QUrl> pendingSelection = m_selectedUrls;
+    const QUrl pendingCurrent = m_currentItemUrl;
+    const bool clearBefore = m_clearSelectionBeforeSelectingNewItems;
+    reload();
+    if (!pendingSelection.isEmpty()) {
+        m_selectedUrls = pendingSelection;
+        m_clearSelectionBeforeSelectingNewItems = clearBefore;
+    }
+    if (pendingCurrent.isValid()) {
+        markUrlAsCurrent(pendingCurrent);
+    }
+}
+
 void DolphinView::readSettings()
 {
     const int oldZoomLevel = m_view->zoomLevel();

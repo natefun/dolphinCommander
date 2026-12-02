@@ -1784,7 +1784,7 @@ void DolphinViewContainer::slotCurrentDirectoryRemoved()
         // on disk is read again instead of left.
         if (QFileInfo(dirPath).isDir()) {
             QTimer::singleShot(0, this, [this]() {
-                m_view->reload();
+                m_view->reloadKeepingPendingSelection();
             });
             return;
         }
