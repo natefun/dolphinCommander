@@ -2557,8 +2557,13 @@ void DolphinMainWindow::swapSides()
 
 void DolphinMainWindow::setColorLabel(const QString &color)
 {
-    static const QStringList colors =
-        {QStringLiteral("red"), QStringLiteral("orange"), QStringLiteral("yellow"), QStringLiteral("green"), QStringLiteral("blue"), QStringLiteral("purple")};
+    static const QStringList colors = {QStringLiteral("red"),
+                                       QStringLiteral("orange"),
+                                       QStringLiteral("yellow"),
+                                       QStringLiteral("green"),
+                                       QStringLiteral("blue"),
+                                       QStringLiteral("purple"),
+                                       QStringLiteral("gray")};
     const KFileItemList items = m_activeViewContainer->view()->selectedItems();
     if (items.isEmpty()) {
         m_activeViewContainer->showMessage(i18nc("@info", "Select the items to label."), KMessageWidget::Information);
@@ -4055,14 +4060,16 @@ void DolphinMainWindow::setupActions()
     const struct {
         const char *name;
         const char *label;
-    } labelColors[] = {{"red", "Red"}, {"orange", "Orange"}, {"yellow", "Yellow"}, {"green", "Green"}, {"blue", "Blue"}, {"purple", "Purple"}};
+    } labelColors[] =
+        {{"red", "Red"}, {"orange", "Orange"}, {"yellow", "Yellow"}, {"green", "Green"}, {"blue", "Blue"}, {"purple", "Purple"}, {"gray", "Gray"}};
     int labelNumber = 0;
     for (const auto &entry : labelColors) {
         const QString name = QString::fromLatin1(entry.name);
         QPixmap swatch(16, 16);
         swatch.fill(QColor(name));
-        // The colors have the numbers 1 to 6 as accelerators: Ctrl+Alt+T, then the number (OneCommander's tag popup).
+        // The colors have the numbers 1 to 7 as accelerators: Ctrl+Alt+T, then the number (OneCommander's tag popup).
         auto *colorAction = new QAction(QIcon(swatch), QStringLiteral("&%1 ").arg(++labelNumber) + i18nc("@action:inmenu color label", entry.label), labelMenu);
+        colorAction->setData(name); // The swatch row of the context menu finds the colors by it.
         labelMenu->addAction(colorAction);
         connect(colorAction, &QAction::triggered, this, [this, name]() {
             setColorLabel(name);
@@ -4070,6 +4077,7 @@ void DolphinMainWindow::setupActions()
     }
     labelMenu->addSeparator();
     auto *noLabel = new QAction(i18nc("@action:inmenu", "No Color Label"), labelMenu);
+    noLabel->setData(QStringLiteral("none"));
     labelMenu->addAction(noLabel);
     connect(noLabel, &QAction::triggered, this, [this]() {
         setColorLabel(QString());
@@ -4551,6 +4559,113 @@ void DolphinMainWindow::setupActions()
             return;
         }
         m_activeViewContainer->view()->markUrlsAsSelected({created});
+    });
+
+    QAction *folderFromSelection = actionCollection()->addAction(QStringLiteral("new_folder_from_selection"));
+    folderFromSelection->setText(i18nc("@action:inmenu", "New Folder from Selection…"));
+    folderFromSelection->setToolTip(i18nc("@info:tooltip", "Make a folder here and move the selected items into it."));
+    folderFromSelection->setIcon(QIcon::fromTheme(QStringLiteral("folder-new")));
+    connect(folderFromSelection, &QAction::triggered, this, [this]() {
+        const QUrl folder = m_activeViewContainer->url();
+        const KFileItemList selected = m_activeViewContainer->view()->selectedItems();
+        if (!folder.isLocalFile() || selected.isEmpty()) {
+            m_activeViewContainer->showMessage(i18nc("@info", "Select the items to put in the new folder first."), KMessageWidget::Information);
+            return;
+        }
+        // A single file suggests its own name without the extension.
+        const QString suggestion = (selected.count() == 1 && !selected.first().isDir()) ? QFileInfo(selected.first().name()).completeBaseName()
+                                                                                        : i18nc("@item:intext default name of a new folder", "New Folder");
+        bool accepted = false;
+        const QString name =
+            QInputDialog::getText(this,
+                                  i18nc("@title:window", "New Folder from Selection"),
+                                  i18ncp("@label:textbox", "Folder for the selected item:", "Folder for the %1 selected items:", selected.count()),
+                                  QLineEdit::Normal,
+                                  suggestion,
+                                  &accepted)
+                .trimmed();
+        if (!accepted || name.isEmpty()) {
+            return;
+        }
+        const QString path = folder.toLocalFile() + QLatin1Char('/') + name;
+        if (name.contains(QLatin1Char('/')) || QFileInfo::exists(path) || !QDir().mkdir(path)) {
+            m_activeViewContainer->showMessage(i18nc("@info", "The folder could not be made: the name is already used or not allowed."), KMessageWidget::Error);
+            return;
+        }
+        KIO::CopyJob *job = KIO::move(selected.urlList(), QUrl::fromLocalFile(path));
+        KJobWidgets::setWindow(job, this);
+        job->uiDelegate()->setAutoErrorHandlingEnabled(true);
+        m_activeViewContainer->view()->markUrlsAsSelected({QUrl::fromLocalFile(path)});
+    });
+
+    QAction *compressZip = actionCollection()->addAction(QStringLiteral("compress_zip"));
+    compressZip->setText(i18nc("@action:inmenu", "Compress (zip)"));
+    compressZip->setToolTip(i18nc("@info:tooltip", "Pack the selected items into a zip archive next to them, named after them."));
+    compressZip->setIcon(QIcon::fromTheme(QStringLiteral("archive-insert")));
+    connect(compressZip, &QAction::triggered, this, [this]() {
+        const KFileItemList items = m_activeViewContainer->view()->selectedItems();
+        if (items.isEmpty()) {
+            m_activeViewContainer->showMessage(i18nc("@info", "Select the items first."), KMessageWidget::Information);
+            return;
+        }
+        const QString ark = QStandardPaths::findExecutable(QStringLiteral("ark"));
+        if (ark.isEmpty()) {
+            m_activeViewContainer->showMessage(i18nc("@info", "Ark is needed to pack and unpack, and it is not installed."), KMessageWidget::Warning);
+            return;
+        }
+        // The same call as the "Compress to zip" entry Ark puts in file managers.
+        QStringList arguments{QStringLiteral("--changetofirstpath"), QStringLiteral("--add"), QStringLiteral("--autofilename"), QStringLiteral("zip")};
+        for (const KFileItem &item : items) {
+            arguments << item.url().toString(QUrl::PreferLocalFile);
+        }
+        QProcess::startDetached(ark, arguments);
+    });
+
+    QAction *createLink = actionCollection()->addAction(QStringLiteral("create_link"));
+    createLink->setText(i18nc("@action:inmenu", "Create Shortcut or Link"));
+    createLink->setToolTip(i18nc("@info:tooltip", "Make a symbolic link to each selected item, next to it."));
+    createLink->setIcon(QIcon::fromTheme(QStringLiteral("insert-link")));
+    connect(createLink, &QAction::triggered, this, [this]() {
+        QList<QUrl> made;
+        for (const KFileItem &item : m_activeViewContainer->view()->selectedItems()) {
+            if (!item.isLocalFile()) {
+                continue;
+            }
+            const QFileInfo target(item.localPath());
+            const QString base = target.absolutePath() + QLatin1Char('/')
+                + i18nc("@item:intext name of a new link, %1 is the name of what it links to", "%1 - Link", target.fileName());
+            QString linkPath = base;
+            for (int number = 2; QFileInfo(linkPath).exists() || QFileInfo(linkPath).isSymLink(); ++number) {
+                linkPath = base + QStringLiteral(" (%1)").arg(number);
+            }
+            if (QFile::link(target.fileName(), linkPath)) {
+                made << QUrl::fromLocalFile(linkPath);
+            }
+        }
+        if (made.isEmpty()) {
+            m_activeViewContainer->showMessage(i18nc("@info", "Select items on this computer to link to."), KMessageWidget::Information);
+            return;
+        }
+        m_activeViewContainer->view()->markUrlsAsSelected(made);
+    });
+
+    QAction *otherPaneTab = actionCollection()->addAction(QStringLiteral("open_in_other_pane_tab"));
+    otherPaneTab->setText(i18nc("@action:inmenu", "Open in New Tab on the Other Side"));
+    otherPaneTab->setIcon(QIcon::fromTheme(QStringLiteral("tab-new")));
+    connect(otherPaneTab, &QAction::triggered, this, [this]() {
+        QList<QUrl> folders;
+        for (const KFileItem &item : m_activeViewContainer->view()->selectedItems()) {
+            const QUrl url = DolphinView::openItemAsFolderUrl(item);
+            if (!url.isEmpty()) {
+                folders << url;
+            }
+        }
+        if (folders.isEmpty()) {
+            folders << m_activeViewContainer->url();
+        }
+        for (const QUrl &url : std::as_const(folders)) {
+            inactiveTabWidget()->openNewTab(url, QUrl());
+        }
     });
 
     QAction *newFromTemplate = actionCollection()->addAction(QStringLiteral("new_file_from_template"));

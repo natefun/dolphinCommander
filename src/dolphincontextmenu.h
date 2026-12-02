@@ -70,10 +70,20 @@ private:
     void addTrashItemContextMenu();
     void addItemContextMenu();
     void addViewportContextMenu();
-    /** The entries OneCommander's menu has for items: tag, shortcuts, thumbnails. */
-    void addCommanderItemActions(const KFileItemListProperties &properties);
+    /** OneCommander's row of color tag circles at the top of the menu for items. */
+    void addColorSwatches();
+    /** The "Open in…" submenu for folders: a new tab, a new tab on the other side, a new window. */
+    void addOpenInMenu();
+    /** "Open": opens the item the menu is for. */
+    void addOpenAction();
+    /** The "Open in command shell" submenu for the shown folder. */
+    void addCommandShellMenu();
+    /** Adds the action of the main window called @p name, if there is one. */
+    QAction *addNamedAction(const QString &name);
 
     void insertDefaultItemActions(const KFileItemListProperties &);
+    /** "Move to Trash" or "Delete", or both, as the settings say. */
+    void addRemoveAction(const KFileItemListProperties &properties);
 
     bool placeExists(const QUrl &url) const;
 

@@ -159,8 +159,13 @@ void KItemListWidget::paint(QPainter *painter, const QStyleOptionGraphicsItem *o
     }
 
     // A color label is a tag named like the color: tint the row with it.
-    static const QStringList labelColors =
-        {QStringLiteral("red"), QStringLiteral("orange"), QStringLiteral("yellow"), QStringLiteral("green"), QStringLiteral("blue"), QStringLiteral("purple")};
+    static const QStringList labelColors = {QStringLiteral("red"),
+                                            QStringLiteral("orange"),
+                                            QStringLiteral("yellow"),
+                                            QStringLiteral("green"),
+                                            QStringLiteral("blue"),
+                                            QStringLiteral("purple"),
+                                            QStringLiteral("gray")};
     const QString tags = m_data.value("tags").toString();
     if (!tags.isEmpty()) {
         for (const QString &color : labelColors) {

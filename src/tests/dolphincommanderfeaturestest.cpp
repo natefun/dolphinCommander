@@ -51,6 +51,7 @@
 #include <KZip>
 
 #include <KIO/CopyJob>
+#include <QAbstractButton>
 #include <QApplication>
 #include <QCheckBox>
 #include <QClipboard>
@@ -90,6 +91,7 @@
 #include <QToolBar>
 #include <QToolButton>
 #include <QTreeWidget>
+#include <QWidgetAction>
 
 class DolphinCommanderFeaturesTest : public QObject
 {
@@ -116,6 +118,7 @@ private Q_SLOTS:
     void testAFolderCanBeMonitoredForChanges();
     void testTheLinuxEquivalentsOfWindowsSettings();
     void testTheRightClickMenusHaveOneCommandersEntries();
+    void testCreateLinkMakesALinkNextToTheItem();
     void testDotFilesCanBeLeftShown();
     void testTheHeaderCanToggleFoldersAboveFiles();
     void testExcludedWatcherKeywordsSilenceChanges();
@@ -1859,7 +1862,25 @@ void DolphinCommanderFeaturesTest::testTheRightClickMenusHaveOneCommandersEntrie
     const KFileItem file(QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/file1.txt")));
     {
         DolphinContextMenu menu(&window, file, KFileItemList{file}, m_testDir->url(), &fileItemActions);
-        QVERIFY(has(menu, actions->action(QStringLiteral("color_label")))); // Tag (Color)
+        // OneCommander's row of tag colors: none, then seven colors.
+        auto *swatches = menu.findChild<QWidgetAction *>(QStringLiteral("color_swatches"));
+        QVERIFY(swatches && menu.actions().contains(swatches));
+        const QList<QAbstractButton *> circles = swatches->defaultWidget()->findChildren<QAbstractButton *>();
+        QCOMPARE(circles.size(), 8);
+        QCOMPARE(circles.first()->objectName(), QStringLiteral("none"));
+        QCOMPARE(circles.last()->objectName(), QStringLiteral("gray"));
+        QCOMPARE(menu.actions().first(), swatches);
+        QVERIFY(has(menu, actions->action(QStringLiteral("new_folder_from_selection"))));
+        QVERIFY(has(menu, actions->action(QStringLiteral("save_as_template")))); // Create file template
+        QVERIFY(has(menu, actions->action(QStringLiteral("compress_zip"))));
+        QVERIFY(has(menu, actions->action(QStringLiteral("create_link")))); // Create shortcut or link
+        QVERIFY(has(menu, actions->action(QStringLiteral("copy_selected_path")))); // Copy as path
+        QVERIFY(menu.findChild<QAction *>(QStringLiteral("open_item")));
+        QCOMPARE(menu.actions().at(1)->objectName(), QStringLiteral("rename_top"));
+        QVERIFY(!menu.findChild<QMenu *>(QStringLiteral("open_in_menu"))); // Only for folders.
+        // Copy and move to the opposite pane come right after Cut and Copy.
+        const int copyIndex = menu.actions().indexOf(actions->action(KStandardAction::name(KStandardAction::Copy)));
+        QCOMPARE(menu.actions().indexOf(actions->action(QStringLiteral("copy_to_inactive_split_view"))), copyIndex + 1);
         QVERIFY(has(menu, actions->action(QStringLiteral("copy_to_inactive_split_view")))); // Copy to the opposite pane
         QVERIFY(has(menu, actions->action(QStringLiteral("move_to_inactive_split_view"))));
         QVERIFY(has(menu, actions->action(QStringLiteral("copy_to_recent")))); // Copy/Move to recent destination
@@ -1873,9 +1894,31 @@ void DolphinCommanderFeaturesTest::testTheRightClickMenusHaveOneCommandersEntrie
         }
     }
     {
+        const KFileItem folder(QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/subdir")));
+        DolphinContextMenu menu(&window, folder, KFileItemList{folder}, m_testDir->url(), &fileItemActions);
+        auto *openIn = menu.findChild<QMenu *>(QStringLiteral("open_in_menu"));
+        QVERIFY(openIn);
+        QCOMPARE(openIn->actions().size(), 3); // New tab, new tab on the other side, new window.
+        QVERIFY(!has(menu, actions->action(QStringLiteral("save_as_template"))));
+        const QString shots = qEnvironmentVariable("COMMANDER_SHOTS");
+        if (!shots.isEmpty()) {
+            menu.show();
+            QVERIFY(menu.grab().save(shots + QStringLiteral("/context-dir.png")));
+            menu.hide();
+        }
+    }
+    {
         DolphinContextMenu menu(&window, KFileItem(), KFileItemList(), m_testDir->url(), &fileItemActions);
         QVERIFY(has(menu, actions->action(QStringLiteral("copy_selected_path")))); // Copy as path
-        QVERIFY(has(menu, actions->action(KStandardAction::name(KStandardAction::Redisplay)))); // Refresh
+        // "New…" with a folder, a file and a note first, as in OneCommander.
+        auto *newMenu = menu.findChild<QMenu *>(QStringLiteral("new_menu"));
+        QVERIFY(newMenu);
+        QCOMPARE(menu.actions().first(), newMenu->menuAction());
+        QCOMPARE(newMenu->actions().at(0), actions->action(QStringLiteral("new_folder_dialog")));
+        QCOMPARE(newMenu->actions().at(1), actions->action(QStringLiteral("new_file_from_template")));
+        QCOMPARE(newMenu->actions().at(2), actions->action(QStringLiteral("new_note")));
+        auto *shell = menu.findChild<QMenu *>(QStringLiteral("command_shell_menu"));
+        QVERIFY(shell && shell->actions().contains(actions->action(QStringLiteral("open_terminal_here"))));
         const QString shots = qEnvironmentVariable("COMMANDER_SHOTS");
         if (!shots.isEmpty()) {
             menu.show();
@@ -1883,6 +1926,37 @@ void DolphinCommanderFeaturesTest::testTheRightClickMenusHaveOneCommandersEntrie
             menu.hide();
         }
     }
+}
+
+void DolphinCommanderFeaturesTest::testCreateLinkMakesALinkNextToTheItem()
+{
+    TestDir dir;
+    dir.createFile("thing.txt", "x");
+    QTimer closer;
+    closer.setInterval(200);
+    connect(&closer, &QTimer::timeout, this, [&]() {
+        if (QWidget *modal = QApplication::activeModalWidget()) {
+            modal->close();
+        }
+    });
+    closer.start();
+    DolphinMainWindow window;
+    closer.stop();
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    window.openDirectories({dir.url().toString()}, false);
+    QTRY_VERIFY(window.activeViewContainer());
+    DolphinView *view = window.activeViewContainer()->view();
+    QTRY_COMPARE(view->itemsCount(), 1);
+    view->selectAll();
+    QTRY_COMPARE(view->selectedItemsCount(), 1);
+
+    // "Create shortcut or link" makes a symbolic link beside the item.
+    QAction *createLink = window.actionCollection()->action(QStringLiteral("create_link"));
+    createLink->trigger();
+    const QFileInfo link(dir.path() + QStringLiteral("/thing.txt - Link"));
+    QVERIFY(link.isSymLink());
+    QCOMPARE(link.symLinkTarget(), QFileInfo(dir.path() + QStringLiteral("/thing.txt")).absoluteFilePath());
 }
 
 void DolphinCommanderFeaturesTest::testDotFilesCanBeLeftShown()

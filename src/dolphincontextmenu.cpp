@@ -20,10 +20,13 @@
 #include "views/dolphinview.h"
 
 #include <KActionCollection>
+#include <KActionMenu>
 #include <KFileItemListProperties>
 #include <KHamburgerMenu>
 #include <KIO/EmptyTrashJob>
 #include <KIO/JobUiDelegate>
+#include <KIO/JobUiDelegateFactory>
+#include <KIO/OpenUrlJob>
 #include <KIO/Paste>
 #include <KIO/RestoreJob>
 #include <KJobWidgets>
@@ -31,10 +34,15 @@
 #include <KNewFileMenu>
 #include <KStandardAction>
 
+#include <QAbstractButton>
 #include <QAction>
 #include <QApplication>
 #include <QClipboard>
+#include <QHBoxLayout>
 #include <QKeyEvent>
+#include <QPainter>
+#include <QStyle>
+#include <QWidgetAction>
 
 DolphinContextMenu::DolphinContextMenu(DolphinMainWindow *parent,
                                        const KFileItem &fileInfo,
@@ -286,95 +294,245 @@ void DolphinContextMenu::addItemContextMenu()
     // be situations where there are no selected items.
     m_fileItemActions->setItemListProperties(selectedItemsProps);
 
-    if (m_selectedItems.count() == 1) {
-        // single files
-        if (m_fileInfo.isDir()) {
-            addDirectoryItemContextMenu();
-        } else if (m_context & TimelineContext || m_context & SearchContext || m_context & RecentlyUsedContext || m_context & FileSnapshotsContext) {
-            addOpenWithActions();
+    const KActionCollection *collection = m_mainWindow->actionCollection();
+    const bool single = m_selectedItems.count() == 1;
+    const bool onlyFolders = std::all_of(m_selectedItems.cbegin(), m_selectedItems.cend(), [](const KFileItem &item) {
+        return !DolphinView::openItemAsFolderUrl(item).isEmpty();
+    });
 
-            addOpenParentFolderActions();
-
-            addSeparator();
-        } else {
-            // Insert 'Open With" entries
-            addOpenWithActions();
-        }
-        if (m_fileInfo.isLink()) {
-            addAction(m_mainWindow->actionCollection()->action(QStringLiteral("show_target")));
-            addSeparator();
-        }
+    // The entries and their order are OneCommander's: the tag colors, then what is special to it.
+    addColorSwatches();
+    if (single) {
+        // OneCommander has Rename at the top and again at the bottom; a menu holds an action only once.
+        QAction *rename = collection->action(KStandardAction::name(KStandardAction::RenameFile));
+        QAction *topRename = addAction(rename->icon(), rename->text() + QLatin1Char('\t') + rename->shortcut().toString(QKeySequence::NativeText));
+        topRename->setObjectName(QStringLiteral("rename_top"));
+        topRename->setEnabled(rename->isEnabled());
+        connect(topRename, &QAction::triggered, rename, &QAction::trigger);
     } else {
-        // multiple files
-        bool selectionHasOnlyDirs = true;
-        for (const auto &item : std::as_const(m_selectedItems)) {
-            const QUrl &url = DolphinView::openItemAsFolderUrl(item);
-            if (url.isEmpty()) {
-                selectionHasOnlyDirs = false;
-                break;
-            }
-        }
-
-        if (selectionHasOnlyDirs && ContextMenuSettings::showOpenInNewTab()) {
-            // insert 'Open in new tab' entry
-            addAction(m_mainWindow->actionCollection()->action(QStringLiteral("open_in_new_tabs")));
-        }
-        // Insert 'Open With" entries
-        addOpenWithActions();
+        addNamedAction(QStringLiteral("batch_rename"));
     }
+    if (selectedItemsProps.supportsMoving()) {
+        addNamedAction(QStringLiteral("new_folder_from_selection"));
+    }
+    if (single && !m_fileInfo.isDir()) {
+        addNamedAction(QStringLiteral("save_as_template"));
+    }
+    if (onlyFolders) {
+        addOpenInMenu();
+    }
+    addNamedAction(QStringLiteral("compress_zip"));
+    if (selectedItemsProps.isLocal()) {
+        addNamedAction(QStringLiteral("regenerate_thumbnails"));
+    }
+    // Where OneCommander mounts the folder as a drive letter, it goes to the places.
+    if (single && m_fileInfo.isDir() && ContextMenuSettings::showAddToPlaces() && !placeExists(m_fileInfo.url())) {
+        addNamedAction(QStringLiteral("add_to_places"));
+    }
+    addSeparator();
 
-    insertDefaultItemActions(selectedItemsProps);
+    if (single) {
+        addOpenAction();
+        if (m_context & TimelineContext || m_context & SearchContext || m_context & RecentlyUsedContext || m_context & FileSnapshotsContext) {
+            addOpenParentFolderActions();
+        }
+    }
+    addOpenWithActions();
+    if (single && m_fileInfo.isLink()) {
+        addNamedAction(QStringLiteral("show_target"));
+    }
+    addSeparator();
 
-    addCommanderItemActions(selectedItemsProps);
-
-    addAdditionalActions(selectedItemsProps);
-
-    // insert 'Copy To' and 'Move To' sub menus
+    addAction(collection->action(KStandardAction::name(KStandardAction::Cut)));
+    addAction(collection->action(KStandardAction::name(KStandardAction::Copy)));
+    // OneCommander always has the opposite pane, so its copy and move entries are always there.
+    addNamedAction(QStringLiteral("copy_to_inactive_split_view"));
+    addNamedAction(QStringLiteral("move_to_inactive_split_view"));
+    addNamedAction(QStringLiteral("copy_selected_path"));
+    if (QAction *pasteAction = createPasteAction()) {
+        addAction(pasteAction);
+    }
+    if (ContextMenuSettings::showDuplicateHere()) {
+        addNamedAction(QStringLiteral("duplicate"));
+    }
+    addNamedAction(QStringLiteral("copy_to_recent"));
+    addNamedAction(QStringLiteral("move_to_recent"));
     if (ContextMenuSettings::showCopyMoveMenu()) {
         m_copyToMenu.setUrls(m_selectedItems.urlList());
         m_copyToMenu.setReadOnly(!selectedItemsProps.supportsWriting());
         m_copyToMenu.setAutoErrorHandlingEnabled(true);
         m_copyToMenu.addActionsTo(this);
     }
-
-    // OneCommander always has the opposite pane, so its copy and move entries are always there.
-    if (m_mainWindow->isSplitViewEnabledInCurrentTab() || ContextMenuSettings::showCopyToOtherSplitView()) {
-        addAction(m_mainWindow->actionCollection()->action(QStringLiteral("copy_to_inactive_split_view")));
-    }
-    if (m_mainWindow->isSplitViewEnabledInCurrentTab() || ContextMenuSettings::showMoveToOtherSplitView()) {
-        addAction(m_mainWindow->actionCollection()->action(QStringLiteral("move_to_inactive_split_view")));
-    }
-    for (const char *name : {"copy_to_recent", "move_to_recent"}) {
-        if (QAction *recent = m_mainWindow->actionCollection()->action(QString::fromLatin1(name))) {
-            addAction(recent);
-        }
-    }
-
-    // insert 'Properties...' entry
     addSeparator();
-    QAction *propertiesAction = m_mainWindow->actionCollection()->action(QStringLiteral("properties"));
-    addAction(propertiesAction);
+
+    addNamedAction(QStringLiteral("create_link"));
+    addRemoveAction(selectedItemsProps);
+    addAction(collection->action(KStandardAction::name(KStandardAction::RenameFile)));
+    if (single && m_fileInfo.isLink()) {
+        addNamedAction(QStringLiteral("open_link_target"));
+    }
+
+    // The service menus of KDE take the place of the Explorer entries of Windows.
+    addAdditionalActions(selectedItemsProps);
+
+    addSeparator();
+    addAction(collection->action(QStringLiteral("properties")));
 }
 
-void DolphinContextMenu::addCommanderItemActions(const KFileItemListProperties &properties)
+QAction *DolphinContextMenu::addNamedAction(const QString &name)
+{
+    QAction *action = m_mainWindow->actionCollection()->action(name);
+    if (action) {
+        addAction(action);
+    }
+    return action;
+}
+
+namespace
+{
+/** One circle of the color tag row; the dotted one takes the tag away. */
+class SwatchButton : public QAbstractButton
+{
+public:
+    SwatchButton(const QColor &color, const QString &toolTip, QWidget *parent)
+        : QAbstractButton(parent)
+        , m_color(color)
+    {
+        setToolTip(toolTip);
+        setAccessibleName(toolTip);
+        setFixedSize(26, 24);
+        setCursor(Qt::PointingHandCursor);
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        const QRectF circle = QRectF(rect()).adjusted(3.5, 2.5, -3.5, -2.5);
+        QPen pen(palette().color(QPalette::Text));
+        if (m_color.isValid()) {
+            pen.setWidthF(1.5);
+            painter.setPen(underMouse() ? pen : QPen(Qt::NoPen));
+            painter.setBrush(m_color);
+        } else {
+            pen.setStyle(Qt::DotLine);
+            pen.setWidthF(underMouse() ? 1.5 : 1.0);
+            painter.setPen(pen);
+            painter.setBrush(Qt::NoBrush);
+        }
+        painter.drawEllipse(circle);
+    }
+    void enterEvent(QEnterEvent *event) override
+    {
+        QAbstractButton::enterEvent(event);
+        update();
+    }
+    void leaveEvent(QEvent *event) override
+    {
+        QAbstractButton::leaveEvent(event);
+        update();
+    }
+
+private:
+    QColor m_color;
+};
+}
+
+void DolphinContextMenu::addColorSwatches()
+{
+    auto *labelMenu = qobject_cast<KActionMenu *>(m_mainWindow->actionCollection()->action(QStringLiteral("color_label")));
+    if (!labelMenu) {
+        return;
+    }
+    // OneCommander's softer tag colors; the rows are tinted with the plain ones.
+    static const QHash<QString, QColor> swatchColors = {{QStringLiteral("red"), QColor(239, 112, 99)},
+                                                        {QStringLiteral("orange"), QColor(237, 169, 93)},
+                                                        {QStringLiteral("yellow"), QColor(239, 207, 104)},
+                                                        {QStringLiteral("green"), QColor(136, 200, 102)},
+                                                        {QStringLiteral("blue"), QColor(111, 184, 239)},
+                                                        {QStringLiteral("purple"), QColor(199, 142, 221)},
+                                                        {QStringLiteral("gray"), QColor(124, 124, 127)}};
+    auto *row = new QWidget(this);
+    auto *layout = new QHBoxLayout(row);
+    layout->setContentsMargins(style()->pixelMetric(QStyle::PM_SmallIconSize) + 12, 4, 8, 2);
+    layout->setSpacing(0);
+    QList<QAction *> actions = labelMenu->menu()->actions();
+    // The circle without a color comes first, as in OneCommander.
+    std::stable_partition(actions.begin(), actions.end(), [](QAction *action) {
+        return action->data().toString() == QLatin1String("none");
+    });
+    for (QAction *action : std::as_const(actions)) {
+        const QString name = action->data().toString();
+        if (name.isEmpty()) {
+            continue;
+        }
+        QString text = action->text();
+        if (text.startsWith(QLatin1Char('&'))) {
+            text = text.section(QLatin1Char(' '), 1); // Without the "&1 " accelerator.
+        }
+        auto *button = new SwatchButton(name == QLatin1String("none") ? QColor() : swatchColors.value(name, QColor(name)), text, row);
+        button->setObjectName(name);
+        connect(button, &QAbstractButton::clicked, this, [this, action]() {
+            close();
+            action->trigger();
+        });
+        layout->addWidget(button);
+    }
+    layout->addStretch();
+    auto *swatches = new QWidgetAction(this);
+    swatches->setObjectName(QStringLiteral("color_swatches"));
+    swatches->setDefaultWidget(row);
+    addAction(swatches);
+}
+
+void DolphinContextMenu::addOpenInMenu()
 {
     const KActionCollection *collection = m_mainWindow->actionCollection();
-    addSeparator();
-    // "Tag (Color)", and the batch rename for several items.
-    const auto addNamed = [this, collection](const char *name) {
-        if (QAction *action = collection->action(QString::fromLatin1(name))) {
-            addAction(action);
-        }
+    QMenu *menu = addMenu(QIcon::fromTheme(QStringLiteral("folder-open")), i18nc("@title:menu", "Open in…"));
+    menu->setObjectName(QStringLiteral("open_in_menu"));
+    const QString newTab = m_selectedItems.count() > 1 ? QStringLiteral("open_in_new_tabs") : QStringLiteral("open_in_new_tab");
+    const std::pair<QString, QString> entries[] = {
+        {newTab,
+         i18nc("@action:inmenu", "New Tab") + QLatin1Char('\t')
+             + i18nc("@action:inmenu Shortcut, middle click to trigger menu item, keep short", "Middle Click")},
+        {QStringLiteral("open_in_other_pane_tab"), i18nc("@action:inmenu", "New Tab on the Other Side")},
+        {QStringLiteral("open_in_new_window"), i18nc("@action:inmenu", "New Window")},
     };
-    addNamed("color_label");
-    if (m_selectedItems.count() > 1) {
-        addNamed("batch_rename");
+    for (const auto &[name, text] : entries) {
+        if (QAction *target = collection->action(name)) {
+            QAction *entry = menu->addAction(target->icon(), text);
+            connect(entry, &QAction::triggered, target, &QAction::trigger);
+        }
     }
-    if (m_selectedItems.count() == 1 && m_fileInfo.isLink()) {
-        addNamed("open_link_target");
-    }
-    if (properties.isLocal() && !m_fileInfo.isDir()) {
-        addNamed("regenerate_thumbnails");
+}
+
+void DolphinContextMenu::addOpenAction()
+{
+    QAction *open = addAction(QIcon::fromTheme(QStringLiteral("document-open")), i18nc("@action:inmenu", "Open"));
+    open->setObjectName(QStringLiteral("open_item"));
+    connect(open, &QAction::triggered, m_mainWindow, [mainWindow = m_mainWindow, item = m_fileInfo]() {
+        const QUrl folder = DolphinView::openItemAsFolderUrl(item, GeneralSettings::browseThroughArchives());
+        if (!folder.isEmpty()) {
+            mainWindow->changeUrl(folder);
+            return;
+        }
+        auto *job = new KIO::OpenUrlJob(item.targetUrl(), item.mimetype());
+        job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, mainWindow));
+        job->setShowOpenOrExecuteDialog(true);
+        job->start();
+    });
+}
+
+void DolphinContextMenu::addCommandShellMenu()
+{
+    const KActionCollection *collection = m_mainWindow->actionCollection();
+    QMenu *menu = addMenu(QIcon::fromTheme(QStringLiteral("utilities-terminal")), i18nc("@title:menu", "Open in Command Shell"));
+    menu->setObjectName(QStringLiteral("command_shell_menu"));
+    for (const char *name : {"open_terminal_here", "show_terminal_panel", "open_terminal_as_administrator"}) {
+        if (QAction *action = collection->action(QString::fromLatin1(name))) {
+            menu->addAction(action);
+        }
     }
 }
 
@@ -382,54 +540,54 @@ void DolphinContextMenu::addViewportContextMenu()
 {
     const KFileItemListProperties baseUrlProperties(KFileItemList() << baseFileItem());
     m_fileItemActions->setItemListProperties(baseUrlProperties);
+    const KActionCollection *collection = m_mainWindow->actionCollection();
 
-    // Set up and insert 'Create New' menu
+    // OneCommander's "New…": a folder, a file, a note, and then the templates of KDE.
+    QMenu *newMenu = addMenu(QIcon::fromTheme(QStringLiteral("list-add")), i18nc("@title:menu Create a new folder, file or note", "New…"));
+    newMenu->setObjectName(QStringLiteral("new_menu"));
+    for (const char *name : {"new_folder_dialog", "new_file_from_template", "new_note"}) {
+        if (QAction *action = collection->action(QString::fromLatin1(name))) {
+            newMenu->addAction(action);
+        }
+    }
     KNewFileMenu *newFileMenu = m_mainWindow->newFileMenu();
     newFileMenu->checkUpToDate();
     newFileMenu->setWorkingDirectory(m_baseUrl);
-    addMenu(newFileMenu->menu());
+    newMenu->addSeparator();
+    newMenu->addMenu(newFileMenu->menu());
+
+    // Where OneCommander mounts the folder as a drive letter, it goes to the places.
+    if (ContextMenuSettings::showAddToPlaces() && !placeExists(m_mainWindow->activeViewContainer()->url())) {
+        addNamedAction(QStringLiteral("add_to_places"));
+    }
+    addSeparator();
 
     // Show "open with" menu items even if the dir is empty, because there are legitimate
     // use cases for this, such as opening an empty dir in Kate or VSCode or something
     addOpenWithActions();
-
-    QAction *pasteAction = createPasteAction();
-    if (pasteAction) {
-        addAction(pasteAction);
-    }
-
-    // Insert 'Add to Places' entry if it's not already in the places panel
-    if (ContextMenuSettings::showAddToPlaces() && !placeExists(m_mainWindow->activeViewContainer()->url())) {
-        addAction(m_mainWindow->actionCollection()->action(QStringLiteral("add_to_places")));
+    if (m_baseUrl.isLocalFile()) {
+        addCommandShellMenu();
     }
     addSeparator();
 
-    // OneCommander's "Copy as path", "Open in command shell" and "Refresh everything".
-    if (QAction *copyPath = m_mainWindow->actionCollection()->action(QStringLiteral("copy_selected_path"))) {
-        addAction(copyPath);
-    }
-    if (QAction *refresh = m_mainWindow->actionCollection()->action(KStandardAction::name(KStandardAction::Redisplay))) {
-        addAction(refresh);
+    addNamedAction(QStringLiteral("copy_selected_path"));
+    if (QAction *pasteAction = createPasteAction()) {
+        addAction(pasteAction);
     }
     addSeparator();
 
     // Insert 'Sort By' and 'View Mode'
     if (ContextMenuSettings::showSortBy()) {
-        addAction(m_mainWindow->actionCollection()->action(QStringLiteral("sort")));
+        addNamedAction(QStringLiteral("sort"));
     }
     if (ContextMenuSettings::showViewMode()) {
-        addAction(m_mainWindow->actionCollection()->action(QStringLiteral("view_mode")));
-    }
-    if (ContextMenuSettings::showSortBy() || ContextMenuSettings::showViewMode()) {
-        addSeparator();
+        addNamedAction(QStringLiteral("view_mode"));
     }
 
     addAdditionalActions(baseUrlProperties);
 
     addSeparator();
-
-    QAction *propertiesAction = m_mainWindow->actionCollection()->action(QStringLiteral("properties"));
-    addAction(propertiesAction);
+    addNamedAction(QStringLiteral("properties"));
 }
 
 void DolphinContextMenu::insertDefaultItemActions(const KFileItemListProperties &properties)
@@ -464,6 +622,11 @@ void DolphinContextMenu::insertDefaultItemActions(const KFileItemListProperties 
 
     addSeparator();
 
+    addRemoveAction(properties);
+}
+
+void DolphinContextMenu::addRemoveAction(const KFileItemListProperties &properties)
+{
     // Insert 'Move to Trash' and/or 'Delete'
     const bool showDeleteAction = (KSharedConfig::openConfig()->group(QStringLiteral("KDE")).readEntry("ShowDeleteCommand", false) || !properties.isLocal());
     const bool showMoveToTrashAction = (properties.isLocal() && properties.supportsMoving());
