@@ -143,9 +143,12 @@ Done from it:
 - Menus in OneCommander's lighter grey with a heavy black frame and compact rows; the path in the path bar is large.
 - Next to the folder name: sort, file views, "+", clipboard and scripts buttons, and the size of the selection and of all.
 
-Seen but not matched yet: the path bar's "≡" button with the green dot (the menu button is in the row of view buttons),
-backslash separators in the path, the checkbox column at the right edge, the link icon column, the "Mount folder as new
-drive letter" entry (Windows' subst; Add to Places stands in for it).
+- The "≡" at the left of the path bar: the path to type over or copy, the parent folders and the tab's history.
+- A checkbox at the end of each row of the details view, which selects and deselects the row (not in the Miller
+  columns); a link icon at the end of the name of a link; the folder's icon on every tab.
+
+Seen but not matched yet: the green dot on the "≡", backslash separators in the path (Linux paths use "/"), blue folder
+icons (the icon theme's), and "Mount folder as new drive letter" (Windows' subst; Add to Places stands in for it).
 
 ## OneCommander's own menu captions (read from the strings in its installed program)
 
