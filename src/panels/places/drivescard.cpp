@@ -4,6 +4,8 @@
 
 #include "drivescard.h"
 
+#include "views/draganddrophelper.h"
+
 #include "commandersettings.h"
 #include "dolphinplacesmodelsingleton.h"
 
@@ -13,9 +15,12 @@
 
 #include <QContextMenuEvent>
 #include <QDir>
+#include <QDragEnterEvent>
+#include <QDropEvent>
 #include <QIcon>
 #include <QLocale>
 #include <QMenu>
+#include <QMimeData>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QSet>
@@ -33,6 +38,8 @@ constexpr int Margin = 8;
 DrivesCard::DrivesCard(QWidget *parent)
     : QWidget(parent)
 {
+    // OneCommander takes drops on the folders of the sidebar: what is dropped goes into the folder under the cursor.
+    setAcceptDrops(true);
     setCursor(Qt::PointingHandCursor);
     m_timer = new QTimer(this);
     m_timer->setInterval(15000);
@@ -293,6 +300,11 @@ void DrivesCard::paintEvent(QPaintEvent *)
     for (int i = 0; i < m_drives.size(); ++i) {
         const Drive &drive = m_drives.at(i);
         const QRect fullLine = lineRect(i);
+        if (i == m_dropIndex) {
+            painter.setPen(colors.color(QPalette::Highlight));
+            painter.setBrush(Qt::NoBrush);
+            painter.drawRoundedRect(QRectF(fullLine).adjusted(-3.5, 0.5, 2.5, -0.5), 3, 3);
+        }
         if (!currentMount.isEmpty() && QDir::cleanPath(drive.path) == currentMount) {
             QColor frame = colors.color(QPalette::Highlight);
             painter.setPen(frame);
@@ -355,6 +367,59 @@ void DrivesCard::contextMenuEvent(QContextMenuEvent *event)
         }
     }
     Q_EMIT menuRequested(event->globalPos());
+}
+
+int DrivesCard::dropIndexAt(const QPoint &pos) const
+{
+    for (int i = 0; i < m_drives.size(); ++i) {
+        if (lineRect(i).contains(pos)) {
+            const QUrl url = QUrl::fromLocalFile(m_drives.at(i).path);
+            return url.isValid() && !url.isEmpty() && (url.isLocalFile() ? !url.toLocalFile().isEmpty() : true) ? i : -1;
+        }
+    }
+    return -1;
+}
+
+void DrivesCard::dragEnterEvent(QDragEnterEvent *event)
+{
+    if (event->mimeData()->hasUrls()) {
+        event->acceptProposedAction();
+    }
+}
+
+void DrivesCard::dragMoveEvent(QDragMoveEvent *event)
+{
+    const int index = dropIndexAt(event->position().toPoint());
+    if (index != m_dropIndex) {
+        m_dropIndex = index;
+        update();
+    }
+    if (index >= 0) {
+        event->acceptProposedAction();
+    } else {
+        event->ignore();
+    }
+}
+
+void DrivesCard::dragLeaveEvent(QDragLeaveEvent *event)
+{
+    Q_UNUSED(event)
+    m_dropIndex = -1;
+    update();
+}
+
+void DrivesCard::dropEvent(QDropEvent *event)
+{
+    const int index = dropIndexAt(event->position().toPoint());
+    m_dropIndex = -1;
+    update();
+    if (index < 0) {
+        event->ignore();
+        return;
+    }
+    const int i = index;
+    DragAndDropHelper::dropUrls(QUrl::fromLocalFile(m_drives.at(i).path), event, window());
+    event->acceptProposedAction();
 }
 
 void DrivesCard::mousePressEvent(QMouseEvent *event)

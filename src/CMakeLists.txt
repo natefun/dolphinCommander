@@ -302,6 +302,7 @@ target_sources(dolphinstatic PRIVATE
     animatedheightwidget.cpp
     disabledactionnotifier.cpp
     commandertools.cpp
+    fileautomator.cpp
     settings/commandersettingsdialog.cpp
     dolphinbookmarkhandler.cpp
     dolphindockwidget.cpp

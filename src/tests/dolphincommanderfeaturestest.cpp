@@ -19,6 +19,7 @@
 #include "dolphintabpage.h"
 #include "dolphintabwidget.h"
 #include "dolphinviewcontainer.h"
+#include "fileautomator.h"
 #include "jobqueue.h"
 #include "kitemviews/kfileitemlistview.h"
 #include "kitemviews/kfileitemlistwidget.h"
@@ -52,9 +53,11 @@
 
 #include <KActionCollection>
 #include <KActionMenu>
+#include <KConfigGroup>
 #include <KCoreDirLister>
 #include <KFileItemActions>
 #include <KFileMetaData/UserMetaData>
+#include <KSharedConfig>
 #include <KZip>
 
 #include <KIO/CopyJob>
@@ -67,7 +70,9 @@
 #include <QComboBox>
 #include <QContextMenuEvent>
 #include <QDir>
+#include <QDropEvent>
 #include <QFile>
+#include <QGraphicsSceneDragDropEvent>
 #include <QGraphicsView>
 #include <QHBoxLayout>
 #include <QImage>
@@ -148,6 +153,7 @@ private Q_SLOTS:
     void testItemColoringFocusAndFolderThumbnails();
     void testTheLastOfOneCommandersSettings();
     void testTheSettingsFoundInOneCommandersWindow();
+    void testDraggingIsOneCommanders();
     void testTheMillerColumnsFollowASwappedView();
     void testTypingFiltersAndEscapeClosesTheFilter_data();
     void testTypingFiltersAndEscapeClosesTheFilter();
@@ -211,6 +217,9 @@ private Q_SLOTS:
     void testTheNewFolderWindowHasThreeWays();
     void testPastingTextMakesAFile();
     void testRenamingSeveralFilesOpensTheBatchRename();
+    void testTheFileAutomatorNamesFilesAsOneCommanders();
+    void testTheFileAutomatorWindowIsOneCommanders();
+    void testTheFileAutomatorRenamesAndMoves();
     void testLinksAreMadeFromTheClipboard();
     void testAFileTellsItsMetadata();
     void testAWorkspaceRemembersTheLayoutAndPosition();
@@ -1535,6 +1544,83 @@ void DolphinCommanderFeaturesTest::testTheSettingsFoundInOneCommandersWindow()
     hook(false);
 }
 
+void DolphinCommanderFeaturesTest::testDraggingIsOneCommanders()
+{
+    // OneCommander's label on what is dragged: red for a move, green for a copy.
+    QPixmap items(40, 40);
+    items.fill(Qt::gray);
+    const auto hasColor = [](const QPixmap &pixmap, const QColor &color) {
+        const QImage image = pixmap.toImage();
+        for (int y = 0; y < image.height(); ++y) {
+            for (int x = 0; x < image.width(); ++x) {
+                if (image.pixelColor(x, y) == color) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    };
+    const QPixmap moving = KItemListController::dragLabelPixmap(items, Qt::MoveAction);
+    const QPixmap copying = KItemListController::dragLabelPixmap(items, Qt::CopyAction);
+    QVERIFY(moving.height() > items.height());
+    QVERIFY(hasColor(moving, QColor(207, 34, 46)) && !hasColor(moving, QColor(46, 160, 67)));
+    QVERIFY(hasColor(copying, QColor(46, 160, 67)) && !hasColor(copying, QColor(207, 34, 46)));
+
+    // A file dropped on a folder of the sidebar goes into it (moved, as a plain drag moves in OneCommander).
+    TestDir dir;
+    dir.createDir("target");
+    dir.createFile("dragged.txt");
+    const QUrl target = QUrl::fromLocalFile(dir.path() + QStringLiteral("/target"));
+    const QUrl dragged = QUrl::fromLocalFile(dir.path() + QStringLiteral("/dragged.txt"));
+    FolderCard card;
+    card.setUrls({target});
+    card.resize(card.sizeHint());
+    card.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&card));
+    QMimeData data;
+    data.setUrls({dragged});
+    const QPointF onTheFolder(40, card.height() - 12);
+    QDragEnterEvent enter(onTheFolder.toPoint(), Qt::MoveAction | Qt::CopyAction, &data, Qt::LeftButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(&card, &enter);
+    QVERIFY(enter.isAccepted());
+    QDragMoveEvent move(onTheFolder.toPoint(), Qt::MoveAction | Qt::CopyAction, &data, Qt::LeftButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(&card, &move);
+    QVERIFY(move.isAccepted());
+    QDropEvent drop(onTheFolder, Qt::MoveAction | Qt::CopyAction, &data, Qt::LeftButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(&card, &drop);
+    QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(dir.path() + QStringLiteral("/target/dragged.txt")), 10000);
+    QVERIFY(!QFile::exists(dragged.toLocalFile()));
+
+    // A file dropped on a folder in the column pane goes into that folder too.
+    dir.createDir("other");
+    dir.createFile("second.txt");
+    ColumnsStrip strip;
+    strip.resize(900, 300);
+    strip.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&strip));
+    strip.setUrl(dir.url());
+    KItemListController *column = nullptr;
+    const QUrl other = QUrl::fromLocalFile(dir.path() + QStringLiteral("/other"));
+    QTRY_VERIFY([&]() {
+        for (KItemListContainer *container : strip.findChildren<KItemListContainer *>()) {
+            auto *model = static_cast<KFileItemModel *>(container->controller()->model());
+            if (model && model->directory().matches(dir.url(), QUrl::StripTrailingSlash) && model->index(other) >= 0) {
+                column = container->controller();
+                return true;
+            }
+        }
+        return false;
+    }());
+    QMimeData second;
+    second.setUrls({QUrl::fromLocalFile(dir.path() + QStringLiteral("/second.txt"))});
+    QGraphicsSceneDragDropEvent sceneDrop(QEvent::GraphicsSceneDrop);
+    sceneDrop.setMimeData(&second);
+    sceneDrop.setPossibleActions(Qt::MoveAction | Qt::CopyAction);
+    sceneDrop.setDropAction(Qt::MoveAction);
+    Q_EMIT column->itemDropEvent(static_cast<KFileItemModel *>(column->model())->index(other), &sceneDrop);
+    QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(dir.path() + QStringLiteral("/other/second.txt")), 10000);
+}
+
 void DolphinCommanderFeaturesTest::testTheHeaderSwitchesToColumnsAndBack()
 {
     // The columns view is another view, so the header has to ask the container for it and then
@@ -2218,6 +2304,180 @@ void DolphinCommanderFeaturesTest::testRenamingSeveralFilesOpensTheBatchRename()
     m_container->view()->renameSelectedItems();
     QCOMPARE(calls, 1);
     DolphinView::setMultiRenameHandler(nullptr);
+}
+
+void DolphinCommanderFeaturesTest::testTheFileAutomatorNamesFilesAsOneCommanders()
+{
+    using namespace FileAutomator;
+    const QDateTime modified(QDate(2026, 3, 4), QTime(5, 6, 7));
+    const auto rule = [](RuleType type, const QString &pattern, const QString &replacement = QString(), bool caseSensitive = false) {
+        Rule r;
+        r.type = type;
+        r.pattern = pattern;
+        r.replacement = replacement;
+        r.caseSensitive = caseSensitive;
+        return r;
+    };
+    Job job;
+    // "~" is the name so far, "*" the original one, and a run of "#" the number, as wide as the run.
+    job.rules = {rule(RuleType::Simple, QStringLiteral("~ (##)"))};
+    QCOMPARE(newName(QStringLiteral("photo.jpg"), false, job, 0, modified), QStringLiteral("photo (01).jpg"));
+    QCOMPARE(newName(QStringLiteral("photo.jpg"), false, job, 11, modified), QStringLiteral("photo (12).jpg"));
+    job.options.numberStart = 0;
+    QCOMPARE(newName(QStringLiteral("photo.jpg"), false, job, 0, modified), QStringLiteral("photo (00).jpg"));
+    job.options.numbering = false;
+    QCOMPARE(newName(QStringLiteral("photo.jpg"), false, job, 0, modified), QStringLiteral("photo (##).jpg"));
+    job.options = Options();
+
+    // The rules build on each other: OneCommander's "Add date and time".
+    job.rules = {rule(RuleType::Simple, QStringLiteral("$Y-$M-$D")),
+                 rule(RuleType::Simple, QStringLiteral("~ $H.$m")),
+                 rule(RuleType::Simple, QStringLiteral("~ *"))};
+    QCOMPARE(newName(QStringLiteral("notes.txt"), false, job, 0, modified), QStringLiteral("2026-03-04 05.06 notes.txt"));
+    // A rule that is off does nothing.
+    job.rules[1].enabled = false;
+    QCOMPARE(newName(QStringLiteral("notes.txt"), false, job, 0, modified), QStringLiteral("2026-03-04 notes.txt"));
+
+    // Replace, with or without letter case; a regular expression, with its groups as $1.
+    job.rules = {rule(RuleType::Replace, QStringLiteral("img_"), QStringLiteral("Trip "))};
+    QCOMPARE(newName(QStringLiteral("IMG_0042.JPG"), false, job, 0, modified), QStringLiteral("Trip 0042.JPG"));
+    job.rules.first().caseSensitive = true;
+    QCOMPARE(newName(QStringLiteral("IMG_0042.JPG"), false, job, 0, modified), QStringLiteral("IMG_0042.JPG"));
+    job.rules = {rule(RuleType::RegexReplace, QStringLiteral("(\\w+)-(\\w+)"), QStringLiteral("$2 $1"))};
+    QCOMPARE(newName(QStringLiteral("world-hello.md"), false, job, 0, modified), QStringLiteral("hello world.md"));
+
+    // The tags of the file, as the MP3 preset uses them, with a one-digit track number made two.
+    const QList<Preset> all = presets();
+    const auto mp3 = std::find_if(all.cbegin(), all.cend(), [](const Preset &p) {
+        return p.name == QLatin1String("Fix MP3 song name");
+    });
+    QVERIFY(mp3 != all.cend());
+    const QHash<QString, QString> tags = {{QStringLiteral("Track"), QStringLiteral("3")},
+                                          {QStringLiteral("Artist"), QStringLiteral("Band")},
+                                          {QStringLiteral("Song"), QStringLiteral("Tune")}};
+    QCOMPARE(newName(QStringLiteral("track03.mp3"), false, mp3->job, 0, modified, tags), QStringLiteral("03 - Band - Tune.mp3"));
+    const auto brackets = std::find_if(all.cbegin(), all.cend(), [](const Preset &p) {
+        return p.name == QLatin1String("Remove everything in brackets");
+    });
+    QVERIFY(brackets != all.cend());
+    QCOMPARE(newName(QStringLiteral("song (live) [2020] {x}.mp3"), false, brackets->job, 0, modified), QStringLiteral("song.mp3"));
+
+    // The final options: the extension, invalid characters, letter case.
+    job.rules = {rule(RuleType::Simple, QStringLiteral("~: draft?"))};
+    QCOMPARE(newName(QStringLiteral("a.txt"), false, job, 0, modified), QStringLiteral("a_ draft_.txt"));
+    job.options.invalidReplacement = QStringLiteral("-");
+    job.options.forcedExtension = QStringLiteral(".md");
+    job.options.nameCase = LetterCase::Upper;
+    job.options.extensionCase = LetterCase::Upper;
+    QCOMPARE(newName(QStringLiteral("a.txt"), false, job, 0, modified), QStringLiteral("A- DRAFT-.MD"));
+    // A folder has no extension, and keeps its dots.
+    job.options = Options();
+    job.rules = {rule(RuleType::Simple, QStringLiteral("~ old"))};
+    QCOMPARE(newName(QStringLiteral("v1.2"), true, job, 0, modified), QStringLiteral("v1.2 old"));
+
+    // The destination folder: the folder of the file unless a rule names one.
+    QCOMPARE(destinationFolder(QStringLiteral("/x/y"), QStringLiteral("a.txt"), job, 0, modified), QStringLiteral("/x/y"));
+    job.options.destination = QStringLiteral("$Y/$M");
+    QCOMPARE(destinationFolder(QStringLiteral("/x/y"), QStringLiteral("a.txt"), job, 0, modified), QStringLiteral("/x/y/2026/03"));
+    job.options.destination = QStringLiteral("/sorted/~");
+    QCOMPARE(destinationFolder(QStringLiteral("/x/y"), QStringLiteral("a.txt"), job, 0, modified), QStringLiteral("/sorted/a"));
+
+    // A job keeps everything through JSON, as a saved preset does.
+    job.rules << rule(RuleType::RegexReplace, QStringLiteral("x"), QStringLiteral("y"), true);
+    job.options.nameCase = LetterCase::Lower;
+    job.operation = QStringLiteral("convert:png");
+    const Job back = fromJson(toJson(job));
+    QCOMPARE(toJson(back), toJson(job));
+}
+
+void DolphinCommanderFeaturesTest::testTheFileAutomatorWindowIsOneCommanders()
+{
+    TestDir dir;
+    dir.createFile("b.txt", "x");
+    dir.createFile("a.txt", "x");
+    const KFileItemList items = {KFileItem(QUrl::fromLocalFile(dir.path() + QStringLiteral("/a.txt"))),
+                                 KFileItem(QUrl::fromLocalFile(dir.path() + QStringLiteral("/b.txt")))};
+    FileAutomatorDialog dialog(items, nullptr);
+    // OneCommander's nine presets, starting on Simple rename.
+    auto *presetList = dialog.findChild<QListWidget *>(QStringLiteral("automatorPresets"));
+    QVERIFY(presetList);
+    QStringList names;
+    for (int i = 0; i < presetList->count(); ++i) {
+        names << presetList->item(i)->text();
+    }
+    for (const char *name : {"Add date and time",
+                             "Add text after name",
+                             "Convert to mp4",
+                             "Extract audio track from a video",
+                             "Fix MP3 song name",
+                             "Remove everything in brackets",
+                             "Replace IMG_ with custom album name",
+                             "Simple rename",
+                             "Update number sequence"}) {
+        QVERIFY2(names.contains(QString::fromLatin1(name)), name);
+    }
+    QCOMPARE(presetList->currentItem()->text(), QStringLiteral("Simple rename"));
+    QCOMPARE(dialog.newNames(), QStringList({QStringLiteral("a (01).txt"), QStringLiteral("b (02).txt")}));
+    auto *table = dialog.findChild<QTableWidget *>(QStringLiteral("automatorFiles"));
+    QVERIFY(table);
+    QCOMPARE(table->rowCount(), 2);
+    QCOMPARE(table->item(1, 3)->text(), QStringLiteral("b (02).txt"));
+
+    // A rule added and filled in changes the preview at once.
+    dialog.findChild<QPushButton *>(QStringLiteral("automatorAddRule"))->click();
+    QWidget *lastRule = dialog.findChildren<QWidget *>(QStringLiteral("automatorRule")).last();
+    auto *pattern = lastRule->findChildren<QLineEdit *>().first();
+    pattern->setText(QStringLiteral("~ done"));
+    QCOMPARE(table->item(0, 3)->text(), QStringLiteral("a (01) done.txt"));
+
+    // Two files that would get one name stop the processing.
+    FileAutomator::Job same;
+    same.rules = {FileAutomator::Rule()};
+    same.rules.first().pattern = QStringLiteral("same");
+    same.options.numbering = false;
+    dialog.setJob(same);
+    QVERIFY(!dialog.findChild<QPushButton *>(QStringLiteral("automatorProcess"))->isEnabled());
+    same.rules.first().pattern = QStringLiteral("same #");
+    same.options.numbering = true;
+    dialog.setJob(same);
+    QVERIFY(dialog.findChild<QPushButton *>(QStringLiteral("automatorProcess"))->isEnabled());
+
+    // A preset saved under a name of its own comes back.
+    FileAutomator::savePreset(QStringLiteral("Mine"), same);
+    bool found = false;
+    for (const FileAutomator::Preset &preset : FileAutomator::presets()) {
+        if (preset.name == QLatin1String("Mine")) {
+            found = true;
+            QVERIFY(!preset.builtIn);
+            QCOMPARE(preset.job.rules.first().pattern, QStringLiteral("same #"));
+        }
+    }
+    QVERIFY(found);
+    KConfigGroup(KSharedConfig::openConfig(), QStringLiteral("Commander")).deleteEntry("AutomatorPresets");
+}
+
+void DolphinCommanderFeaturesTest::testTheFileAutomatorRenamesAndMoves()
+{
+    TestDir dir;
+    dir.createFile("IMG_1.jpg", "x");
+    dir.createFile("IMG_2.jpg", "y");
+    const KFileItemList items = {KFileItem(QUrl::fromLocalFile(dir.path() + QStringLiteral("/IMG_1.jpg"))),
+                                 KFileItem(QUrl::fromLocalFile(dir.path() + QStringLiteral("/IMG_2.jpg")))};
+    FileAutomatorDialog dialog(items, nullptr);
+    FileAutomator::Job job;
+    job.rules = {FileAutomator::Rule()};
+    job.rules.first().type = FileAutomator::RuleType::Replace;
+    job.rules.first().pattern = QStringLiteral("IMG_");
+    job.rules.first().replacement = QStringLiteral("Beach ");
+    job.options.destination = QStringLiteral("sorted");
+    dialog.setJob(job);
+    QSignalSpy processed(&dialog, &FileAutomatorDialog::processed);
+    dialog.process();
+    QVERIFY(processed.wait(10000));
+    QCOMPARE(processed.first().first().toInt(), 0);
+    QVERIFY(QFile::exists(dir.path() + QStringLiteral("/sorted/Beach 1.jpg")));
+    QVERIFY(QFile::exists(dir.path() + QStringLiteral("/sorted/Beach 2.jpg")));
+    QVERIFY(!QFile::exists(dir.path() + QStringLiteral("/IMG_1.jpg")));
 }
 
 void DolphinCommanderFeaturesTest::testLinksAreMadeFromTheClipboard()
