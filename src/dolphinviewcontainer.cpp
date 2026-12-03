@@ -232,6 +232,10 @@ DolphinViewContainer::DolphinViewContainer(const QUrl &url, QWidget *parent)
     m_topLayout->addWidget(m_columnsStrip, positionFor.columnsStrip, 0);
     m_viewHeader = new ViewHeader(m_view, m_urlNavigator.get(), this);
     connect(m_viewHeader, &ViewHeader::viewModeRequested, this, &DolphinViewContainer::setViewMode);
+    connect(m_viewHeader, &ViewHeader::millerColumnsRequested, this, [this]() {
+        setMillerColumnsShown(true);
+    });
+    m_viewHeader->setMillerColumnsButtonShown(!m_columnsStrip->isVisibleTo(this));
     connectForkViewSignals();
     m_topLayout->addWidget(m_viewHeader, positionFor.viewHeader, 0);
     m_columnsStrip->installEventFilter(this);
@@ -1168,6 +1172,11 @@ void DolphinViewContainer::applyMillerColumnsSetting()
 void DolphinViewContainer::setMillerColumnsShown(bool shown)
 {
     m_columnsStrip->setVisible(shown);
+    // Hidden, the button at the end of the list's header row shows them again; shown, the toggle on their row hides them.
+    if (m_viewHeader) {
+        m_viewHeader->setMillerColumnsButtonShown(!shown && !isInColumnsLayout());
+    }
+    m_columnsToggle->setVisible(shown);
     updatePathBarPlace();
     updateColumnsTogglePosition();
     m_columnsToggle->setChecked(shown);

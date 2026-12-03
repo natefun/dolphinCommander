@@ -118,8 +118,14 @@ void DrivesCard::refresh()
         if (type == "tmpfs" || type == "devtmpfs" || type == "squashfs" || type == "overlay" || type.startsWith("fuse.portal")) {
             continue;
         }
+        // The system's own mounts are left out; what the desktop mounts for the user (/run/media/<user>/…) is a drive.
+        const bool userMedia = path.startsWith(QLatin1String("/run/media/"));
         if (path.startsWith(QLatin1String("/boot")) || path.startsWith(QLatin1String("/sys")) || path.startsWith(QLatin1String("/proc"))
-            || path.startsWith(QLatin1String("/run")) || path.startsWith(QLatin1String("/var/lib")) || path.startsWith(QLatin1String("/snap"))) {
+            || (path.startsWith(QLatin1String("/run")) && !userMedia) || path.startsWith(QLatin1String("/var/lib"))
+            || path.startsWith(QLatin1String("/snap"))) {
+            continue;
+        }
+        if (type == "nsfs" || type.startsWith("fuse.gvfs")) {
             continue;
         }
         const QByteArray device = volume.device();
@@ -159,7 +165,19 @@ void DrivesCard::refresh()
             continue;
         }
         if (!places->setupNeeded(index)) {
-            continue; // Mounted somewhere this card leaves out.
+            // A disk of the places that is mounted where the list above does not look: a drive all the same.
+            const QStorageInfo volume(path);
+            if (path.isEmpty() || !volume.isValid() || !volume.isReady() || volume.bytesTotal() <= 0) {
+                continue;
+            }
+            Drive drive;
+            drive.path = path;
+            drive.name = places->text(index);
+            drive.icon = places->icon(index);
+            drive.total = volume.bytesTotal();
+            drive.used = volume.bytesTotal() - volume.bytesAvailable();
+            drives << drive;
+            continue;
         }
         Drive drive;
         drive.name = places->text(index);
@@ -189,9 +207,9 @@ void DrivesCard::showEvent(QShowEvent *event)
 
 QString DrivesCard::displayName(const Drive &drive)
 {
-    // OneCommander's "Drive pane title display": the drive (its letter there, its mount point here), the name with it, or
-    // the name alone. A drive that is not mounted has only its name.
-    const QString format = CommanderSettings::stringValue(QStringLiteral("DrivePaneTitle"), QStringLiteral("mount"));
+    // OneCommander's "Drive pane title display": the name, the mount point (the drive letter there), or both. A drive that is not mounted has only its name.
+    // The name by default: OneCommander's short drive letter is a name here, the mount points being long paths.
+    const QString format = CommanderSettings::stringValue(QStringLiteral("DrivePaneTitle"), QStringLiteral("name"));
     if (drive.path.isEmpty() || format == QLatin1String("name")) {
         return drive.name;
     }

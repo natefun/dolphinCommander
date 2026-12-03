@@ -91,6 +91,7 @@
 #include <QSpinBox>
 #include <QSplitterHandle>
 #include <QStandardPaths>
+#include <QStorageInfo>
 #include <QSysInfo>
 #include <QSystemTrayIcon>
 #include <QTableWidget>
@@ -920,6 +921,16 @@ void DolphinCommanderFeaturesTest::testTheMillerColumnsWorkAsOneCommanders()
         }
         return index >= 0;
     };
+
+    // Hidden, the columns come back with the button at the end of the header's row; shown, their own toggle hides them.
+    auto *showColumns = m_container->findChild<QToolButton *>(QStringLiteral("headerMillerColumns"));
+    QVERIFY(showColumns);
+    QVERIFY(showColumns->isHidden());
+    m_container->setMillerColumnsShown(false);
+    QVERIFY(!showColumns->isHidden());
+    showColumns->click();
+    QVERIFY(strip->isVisibleTo(m_container));
+    QVERIFY(showColumns->isHidden());
 
     // The first column is OneCommander's "This PC", with the drives.
     QTRY_VERIFY([strip]() {
@@ -2976,10 +2987,17 @@ void DolphinCommanderFeaturesTest::testTheSidebarAndHeaderAreOneCommanders()
     QVERIFY(window.findChild<QPushButton *>(QStringLiteral("commanderNewGroupButton")));
     auto *drives = window.findChild<DrivesCard *>();
     QVERIFY(drives);
-    // "Drive pane title display": the mount point (OneCommander's drive letter), or with the name.
-    QVERIFY(drives->names().contains(QStringLiteral("/")));
-    CommanderSettings::setValue(QStringLiteral("DrivePaneTitle"), QStringLiteral("name"));
+    // Every disk the desktop mounted for the user (under /run/media) is a drive, as the root is.
+    qInfo() << "drives listed:" << drives->mountPoints();
+    for (const QStorageInfo &volume : QStorageInfo::mountedVolumes()) {
+        if (volume.isValid() && volume.isReady() && volume.bytesTotal() > 0 && volume.rootPath().startsWith(QLatin1String("/run/media/"))) {
+            QVERIFY2(drives->mountPoints().contains(volume.rootPath()), qPrintable(volume.rootPath()));
+        }
+    }
+    // "Drive pane title display": the name, the mount point (OneCommander's drive letter), or both.
     QVERIFY(drives->names().contains(QStringLiteral("Root")));
+    CommanderSettings::setValue(QStringLiteral("DrivePaneTitle"), QStringLiteral("mount"));
+    QVERIFY(drives->names().contains(QStringLiteral("/")));
     CommanderSettings::setValue(QStringLiteral("DrivePaneTitle"), QStringLiteral("name-mount"));
     QVERIFY(drives->names().contains(QStringLiteral("Root (/)")));
     CommanderSettings::remove(QStringLiteral("DrivePaneTitle"));
