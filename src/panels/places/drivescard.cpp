@@ -40,6 +40,7 @@ DrivesCard::DrivesCard(QWidget *parent)
 {
     // OneCommander takes drops on the folders of the sidebar: what is dropped goes into the folder under the cursor.
     setAcceptDrops(true);
+    setMouseTracking(true);
     setCursor(Qt::PointingHandCursor);
     m_timer = new QTimer(this);
     m_timer->setInterval(15000);
@@ -300,6 +301,13 @@ void DrivesCard::paintEvent(QPaintEvent *)
     for (int i = 0; i < m_drives.size(); ++i) {
         const Drive &drive = m_drives.at(i);
         const QRect fullLine = lineRect(i);
+        if (i == m_hoverIndex && i != m_dropIndex) {
+            QColor hover = colors.color(QPalette::WindowText);
+            hover.setAlpha(28);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(hover);
+            painter.drawRoundedRect(QRectF(fullLine).adjusted(-4, 0, 3, 0), 3, 3);
+        }
         if (i == m_dropIndex) {
             painter.setPen(colors.color(QPalette::Highlight));
             painter.setBrush(Qt::NoBrush);
@@ -437,4 +445,29 @@ void DrivesCard::mousePressEvent(QMouseEvent *event)
         }
     }
     QWidget::mousePressEvent(event);
+}
+
+void DrivesCard::mouseMoveEvent(QMouseEvent *event)
+{
+    int index = -1;
+    for (int i = 0; i < m_drives.size(); ++i) {
+        if (lineRect(i).contains(event->position().toPoint())) {
+            index = i;
+            break;
+        }
+    }
+    if (index != m_hoverIndex) {
+        m_hoverIndex = index;
+        update();
+    }
+    QWidget::mouseMoveEvent(event);
+}
+
+void DrivesCard::leaveEvent(QEvent *event)
+{
+    if (m_hoverIndex != -1) {
+        m_hoverIndex = -1;
+        update();
+    }
+    QWidget::leaveEvent(event);
 }

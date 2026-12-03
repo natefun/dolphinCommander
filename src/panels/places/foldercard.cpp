@@ -30,6 +30,7 @@ FolderCard::FolderCard(QWidget *parent)
 {
     // OneCommander takes drops on the folders of the sidebar: what is dropped goes into the folder under the cursor.
     setAcceptDrops(true);
+    setMouseTracking(true);
     setCursor(Qt::PointingHandCursor);
 }
 
@@ -153,6 +154,13 @@ void FolderCard::paintEvent(QPaintEvent *)
     for (int i = 0; i < m_urls.size(); ++i) {
         const QRect line = lineRect(i);
         const QUrl &url = m_urls.at(i);
+        if (i == m_hoverIndex && i != m_dropIndex) {
+            QColor hover = colors.color(QPalette::WindowText);
+            hover.setAlpha(28);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(hover);
+            painter.drawRoundedRect(QRectF(line).adjusted(-4, 0, 3, 0), 3, 3);
+        }
         if (i == m_dropIndex) {
             painter.setPen(colors.color(QPalette::Highlight));
             painter.setBrush(Qt::NoBrush);
@@ -260,4 +268,29 @@ void FolderCard::contextMenuEvent(QContextMenuEvent *event)
         return;
     }
     QWidget::contextMenuEvent(event);
+}
+
+void FolderCard::mouseMoveEvent(QMouseEvent *event)
+{
+    int index = -1;
+    for (int i = 0; i < m_urls.size(); ++i) {
+        if (lineRect(i).contains(event->position().toPoint())) {
+            index = i;
+            break;
+        }
+    }
+    if (index != m_hoverIndex) {
+        m_hoverIndex = index;
+        update();
+    }
+    QWidget::mouseMoveEvent(event);
+}
+
+void FolderCard::leaveEvent(QEvent *event)
+{
+    if (m_hoverIndex != -1) {
+        m_hoverIndex = -1;
+        update();
+    }
+    QWidget::leaveEvent(event);
 }

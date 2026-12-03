@@ -92,6 +92,7 @@
 #include <QRegularExpression>
 #include <QScopeGuard>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QSignalSpy>
 #include <QSpinBox>
 #include <QSplitterHandle>
@@ -107,6 +108,7 @@
 #include <QToolBar>
 #include <QToolButton>
 #include <QTreeWidget>
+#include <QWheelEvent>
 #include <QWidgetAction>
 #include <memory>
 
@@ -1563,6 +1565,8 @@ void DolphinCommanderFeaturesTest::testDraggingIsOneCommanders()
     const QPixmap moving = KItemListController::dragLabelPixmap(items, Qt::MoveAction);
     const QPixmap copying = KItemListController::dragLabelPixmap(items, Qt::CopyAction);
     QVERIFY(moving.height() > items.height());
+    // The one takes the place of the other when Ctrl changes during the drag, so they are the same size.
+    QCOMPARE(moving.size(), copying.size());
     QVERIFY(hasColor(moving, QColor(207, 34, 46)) && !hasColor(moving, QColor(46, 160, 67)));
     QVERIFY(hasColor(copying, QColor(46, 160, 67)) && !hasColor(copying, QColor(207, 34, 46)));
 
@@ -1590,6 +1594,22 @@ void DolphinCommanderFeaturesTest::testDraggingIsOneCommanders()
     QCoreApplication::sendEvent(&card, &drop);
     QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(dir.path() + QStringLiteral("/target/dragged.txt")), 10000);
     QVERIFY(!QFile::exists(dragged.toLocalFile()));
+
+    // The line under the mouse is lit up, as in OneCommander's sidebar, until the mouse leaves.
+    const auto hover = [&card](const QPointF &pos) {
+        QMouseEvent event(QEvent::MouseMove, pos, card.mapToGlobal(pos), Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(&card, &event);
+    };
+    QCOMPARE(card.hoveredIndex(), -1);
+    hover(onTheFolder);
+    QCOMPARE(card.hoveredIndex(), 0);
+    hover(QPointF(40, 4));
+    QCOMPARE(card.hoveredIndex(), -1);
+    hover(onTheFolder);
+    QCOMPARE(card.hoveredIndex(), 0);
+    QEvent leave(QEvent::Leave);
+    QCoreApplication::sendEvent(&card, &leave);
+    QCOMPARE(card.hoveredIndex(), -1);
 
     // A file dropped on a folder in the column pane goes into that folder too.
     dir.createDir("other");
@@ -2417,6 +2437,17 @@ void DolphinCommanderFeaturesTest::testTheFileAutomatorWindowIsOneCommanders()
         QVERIFY2(names.contains(QString::fromLatin1(name)), name);
     }
     QCOMPARE(presetList->currentItem()->text(), QStringLiteral("Simple rename"));
+    // Every preset shows without a scroll bar of its own; the left side scrolls as a whole, and the wheel over a box
+    // that is not being edited scrolls it rather than changing the box.
+    dialog.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&dialog));
+    QCOMPARE(presetList->verticalScrollBar()->maximum(), 0);
+    QVERIFY(presetList->visualItemRect(presetList->item(presetList->count() - 1)).bottom() <= presetList->viewport()->height());
+    auto *operation = dialog.findChild<QComboBox *>(QStringLiteral("automatorOperation"));
+    const int before = operation->currentIndex();
+    QWheelEvent wheel(QPointF(5, 5), operation->mapToGlobal(QPointF(5, 5)), QPoint(), QPoint(0, -120), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+    QCoreApplication::sendEvent(operation, &wheel);
+    QCOMPARE(operation->currentIndex(), before);
     QCOMPARE(dialog.newNames(), QStringList({QStringLiteral("a (01).txt"), QStringLiteral("b (02).txt")}));
     auto *table = dialog.findChild<QTableWidget *>(QStringLiteral("automatorFiles"));
     QVERIFY(table);

@@ -37,6 +37,7 @@
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QSpinBox>
 #include <QSplitter>
 #include <QStandardPaths>
@@ -597,6 +598,7 @@ FileAutomatorDialog::FileAutomatorDialog(const KFileItemList &items, QWidget *pa
 
     // The left side: presets, the operation, the naming, as OneCommander's.
     auto *scroll = new QScrollArea(splitter);
+    m_scroll = scroll;
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     auto *left = new QWidget(scroll);
@@ -613,8 +615,10 @@ FileAutomatorDialog::FileAutomatorDialog(const KFileItemList &items, QWidget *pa
     heading(i18nc("@title:group", "Presets"));
     m_presets = new QListWidget(left);
     m_presets->setObjectName(QStringLiteral("automatorPresets"));
-    m_presets->setMinimumHeight(150);
-    m_presets->setMaximumHeight(190);
+    // All the presets show, as in OneCommander, and the left side scrolls as a whole.
+    m_presets->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_presets->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_presets->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     leftLayout->addWidget(m_presets);
     auto *saveAs = new QPushButton(i18nc("@action:button", "Save as"), left);
     saveAs->setObjectName(QStringLiteral("automatorSaveAs"));
@@ -736,6 +740,10 @@ FileAutomatorDialog::FileAutomatorDialog(const KFileItemList &items, QWidget *pa
     }
     buttons->addWidget(m_progress, 1);
     rightLayout->addLayout(buttons);
+    // The left side scrolls up and down only, and is wide enough for what it holds.
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scroll->setMinimumWidth(left->minimumSizeHint().width() + scroll->verticalScrollBar()->sizeHint().width());
+    splitter->setCollapsible(0, false);
     splitter->setStretchFactor(1, 1);
     splitter->setSizes({430, 590});
 
@@ -782,6 +790,12 @@ FileAutomatorDialog::FileAutomatorDialog(const KFileItemList &items, QWidget *pa
         updatePreview();
     });
 
+    for (QWidget *widget : {static_cast<QWidget *>(m_operation),
+                            static_cast<QWidget *>(m_numberStart),
+                            static_cast<QWidget *>(m_nameCase),
+                            static_cast<QWidget *>(m_extensionCase)}) {
+        scrollPastWheel(widget);
+    }
     m_items = items;
     fillPresets();
     // OneCommander starts with its Simple rename.
@@ -813,6 +827,8 @@ void FileAutomatorDialog::fillPresets()
         item->setData(Qt::UserRole, FileAutomator::toJson(preset.job));
         item->setData(Qt::UserRole + 1, preset.builtIn && i < int(std::size(ids)) ? QString::fromLatin1(ids[i]) : QString());
     }
+    const int rowHeight = qMax(m_presets->sizeHintForRow(0), fontMetrics().height() + 6);
+    m_presets->setFixedHeight(rowHeight * m_presets->count() + 2 * m_presets->frameWidth() + 2);
 }
 
 void FileAutomatorDialog::loadPreset(int index)
@@ -826,6 +842,7 @@ void FileAutomatorDialog::loadPreset(int index)
 void FileAutomatorDialog::addRuleRow(const FileAutomator::Rule &rule)
 {
     auto *row = new RuleRow(rule, this);
+    scrollPastWheel(row->type);
     m_rulesLayout->addWidget(row);
     m_ruleRows << row;
     const auto changed = [this]() {
@@ -1110,6 +1127,24 @@ void FileAutomatorDialog::finishFile(int row, bool success, const QString &statu
         ++m_nextRow;
         processNext();
     }
+}
+
+void FileAutomatorDialog::scrollPastWheel(QWidget *widget)
+{
+    widget->setFocusPolicy(Qt::StrongFocus);
+    widget->installEventFilter(this);
+}
+
+bool FileAutomatorDialog::eventFilter(QObject *watched, QEvent *event)
+{
+    if (event->type() == QEvent::Wheel) {
+        auto *widget = qobject_cast<QWidget *>(watched);
+        if (widget && !widget->hasFocus() && m_scroll->isAncestorOf(widget)) {
+            QCoreApplication::sendEvent(m_scroll->verticalScrollBar(), event);
+            return true;
+        }
+    }
+    return QDialog::eventFilter(watched, event);
 }
 
 void FileAutomatorDialog::dragEnterEvent(QDragEnterEvent *event)

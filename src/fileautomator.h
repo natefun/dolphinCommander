@@ -26,6 +26,7 @@ class QTableWidget;
 class QPlainTextEdit;
 class QVBoxLayout;
 class QProcess;
+class QScrollArea;
 class KJob;
 
 /**
@@ -145,6 +146,7 @@ Q_SIGNALS:
     void processed(int failures);
 
 protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
     void dragEnterEvent(QDragEnterEvent *event) override;
     void dropEvent(QDropEvent *event) override;
 
@@ -153,10 +155,13 @@ private:
     void clearRuleRows();
     void loadPreset(int index);
     void fillPresets();
+    /** The wheel over a box or a number field that is not being edited scrolls the left side instead of changing it. */
+    void scrollPastWheel(QWidget *widget);
     void processNext();
     void finishFile(int row, bool success, const QString &status);
 
     KFileItemList m_items;
+    QScrollArea *m_scroll;
     QListWidget *m_presets;
     QComboBox *m_operation;
     QPlainTextEdit *m_description;
