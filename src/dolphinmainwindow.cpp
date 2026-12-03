@@ -263,6 +263,27 @@ RecentDestinationsFlyout *recentDestinationsFlyout()
 }
 }
 
+namespace
+{
+/** Makes every menu's window see-through before it is shown, for the rounded corners of the menus. */
+class TranslucentMenus : public QObject
+{
+public:
+    using QObject::QObject;
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (event->type() == QEvent::Polish) {
+            if (auto *menu = qobject_cast<QMenu *>(watched); menu && !menu->testAttribute(Qt::WA_TranslucentBackground) && !menu->windowHandle()) {
+                menu->setAttribute(Qt::WA_TranslucentBackground);
+            }
+        }
+        return false;
+    }
+};
+}
+
 DolphinMainWindow::DolphinMainWindow()
     : KXmlGuiWindow(nullptr)
     , m_newFileMenu(nullptr)
@@ -290,6 +311,13 @@ DolphinMainWindow::DolphinMainWindow()
         setAttribute(Qt::WA_TranslucentBackground);
     }
     Q_INIT_RESOURCE(dolphin);
+
+    // The menus are rounded: their windows are see-through, so that the corners show what is behind them.
+    static bool menusTranslucent = false;
+    if (!menusTranslucent) {
+        menusTranslucent = true;
+        qApp->installEventFilter(new TranslucentMenus(qApp));
+    }
 
     new MainWindowAdaptor(this);
 
@@ -3655,8 +3683,9 @@ void DolphinMainWindow::applyStyleSheet(const QString &styleSheet)
         // OneCommander's buttons that open a menu have no arrow.
         "QToolButton[popupMode=\"2\"]::menu-indicator { image: none; width: 0; }"
         "QToolButton[popupMode=\"2\"] { padding-right: 2px; }"
-        // OneCommander's menus: lighter than the panels, in a heavy black frame, with compact rows.
-        "QMenu { background: palette(light); border: 6px solid black; border-radius: 10px; padding: 4px 2px; }"
+        // OneCommander's menus: lighter than the panels, rounded, with compact rows. (Under Wine their frame looks black,
+        // as Wine draws no backdrop; on Windows it is a thin edge, and so it is here.)
+        "QMenu { background: palette(light); border: 1px solid palette(midlight); border-radius: 8px; padding: 5px 2px; }"
         "QMenu::item { padding: 2px 22px 2px 26px; }"
         "QMenu::icon { padding-left: 6px; }"
         "QMenu::item:selected { background: palette(highlight); }"
