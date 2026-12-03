@@ -61,6 +61,8 @@ public:
 
     /** Room at the left of the title row for a button over the strip's corner ("≡"). */
     void setLeadingSpace(int space);
+    /** Room at the right end of the row of names, for the button over that corner. */
+    void setTrailingSpace(int space);
 
     /** The column widened because the cursor rests on it ("Expand Column when cursor enters it"), or -1. */
     int expandedColumn() const;
@@ -74,6 +76,9 @@ Q_SIGNALS:
     void urlRequested(const QUrl &url);
     /** Emitted when the user clicks a file in a column: OneCommander selects it in the list, in its folder. */
     void fileSelectionRequested(const QUrl &folder, const QUrl &file);
+    /** The name over a column was clicked (OneCommander opens its path editor then); @p url is the column's folder,
+     * empty for the first column. */
+    void titleClicked(const QUrl &url);
 
 protected:
     QSplitterHandle *createHandle() override;
@@ -116,6 +121,7 @@ private:
     QList<int> m_columnWidths;
     int m_firstVisibleColumn = 0;
     int m_leadingSpace = 0;
+    int m_trailingSpace = 0;
     int m_hoverColumn = -1;
     int m_pendingHoverColumn = -1;
     QTimer *m_hoverTimer = nullptr;

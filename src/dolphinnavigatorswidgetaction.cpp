@@ -270,7 +270,7 @@ QToolButton *DolphinNavigatorsWidgetAction::newPathMenuButton(DolphinUrlNavigato
     button->setPopupMode(QToolButton::InstantPopup);
     auto *menu = new QMenu(button);
     button->setMenu(menu);
-    connect(menu, &QMenu::aboutToShow, menu, [menu, urlNavigator]() {
+    connect(menu, &QMenu::aboutToShow, menu, [menu, urlNavigator, button]() {
         menu->clear();
         // OneCommander's "Use new Path Edit dropdown": off, the "≡" makes the path editable instead of opening the menu.
         if (!CommanderSettings::boolValue(QStringLiteral("UseNewPathEdit"), true)) {
@@ -281,7 +281,12 @@ QToolButton *DolphinNavigatorsWidgetAction::newPathMenuButton(DolphinUrlNavigato
             });
             return;
         }
-        const QUrl current = urlNavigator->locationUrl();
+        // A click on the name of a column edits that column's path; otherwise the path of the folder shown.
+        QUrl current = button->property("pathToEdit").toUrl();
+        button->setProperty("pathToEdit", QVariant());
+        if (current.isEmpty()) {
+            current = urlNavigator->locationUrl();
+        }
 
         // The path, selected, to type over or copy.
         auto *pathRow = new QWidget(menu);

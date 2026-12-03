@@ -331,6 +331,14 @@ bool ColumnsStrip::isExpandingOnHover()
 
 bool ColumnsStrip::eventFilter(QObject *watched, QEvent *event)
 {
+    if (event->type() == QEvent::MouseButtonRelease && static_cast<QMouseEvent *>(event)->button() == Qt::LeftButton) {
+        for (const Column &column : std::as_const(m_columns)) {
+            if (watched == column.title) {
+                Q_EMIT titleClicked(column.url);
+                return true;
+            }
+        }
+    }
     if ((event->type() == QEvent::Enter || event->type() == QEvent::Leave) && isExpandingOnHover()) {
         for (int i = 0; i < m_columns.size(); ++i) {
             if (watched != m_columns.at(i).widget && watched != m_columns.at(i).label) {
@@ -374,6 +382,15 @@ void ColumnsStrip::setLeadingSpace(int space)
         return;
     }
     m_leadingSpace = space;
+    updateColumnLayout();
+}
+
+void ColumnsStrip::setTrailingSpace(int space)
+{
+    if (space == m_trailingSpace) {
+        return;
+    }
+    m_trailingSpace = space;
     updateColumnLayout();
 }
 
@@ -556,11 +573,14 @@ void ColumnsStrip::updateColumnLayout()
     newSizes.append(leftOver - before);
     applySizes(newSizes);
 
-    // The title of a column at the left edge makes room for the button over the corner.
+    // The title of a column at the left edge makes room for the button over that corner, and the last one, when it
+    // reaches the right edge, for the button over the other corner.
+    const bool lastReachesTheEnd = leftOver - before < m_trailingSpace;
     for (int i = 0; i < count; ++i) {
         if (auto *title = qobject_cast<QLabel *>(m_columns.at(i).title)) {
             const bool atTheEdge = i == 0 && m_firstVisibleColumn == 0;
-            title->setContentsMargins(atTheEdge ? 4 + m_leadingSpace : 4, 2, 4, 2);
+            const bool atTheEnd = i == count - 1 && lastReachesTheEnd;
+            title->setContentsMargins(atTheEdge ? 4 + m_leadingSpace : 4, 2, atTheEnd ? 4 + m_trailingSpace : 4, 2);
         }
     }
 }
@@ -583,6 +603,8 @@ ColumnsStrip::Column ColumnsStrip::createColumn(const QUrl &url, KFileItemModel 
         title->setContentsMargins(4, 2, 4, 2);
         title->setMinimumWidth(1);
         title->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+        title->setCursor(Qt::IBeamCursor);
+        title->installEventFilter(this);
         wrapperLayout->addWidget(title);
         m_firstColumnBody->setParent(wrapper);
         m_firstColumnBody->show();
@@ -648,6 +670,9 @@ ColumnsStrip::Column ColumnsStrip::createColumn(const QUrl &url, KFileItemModel 
     title->setMinimumWidth(1);
     title->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     title->setToolTip(url.toDisplayString(QUrl::PreferLocalFile));
+    // OneCommander's names over the columns open its path editor when clicked.
+    title->setCursor(Qt::IBeamCursor);
+    title->installEventFilter(this);
     wrapperLayout->addWidget(title);
     column.title = title;
     // A folder with nothing in it says so, as OneCommander's columns do.
