@@ -334,7 +334,7 @@ bool ColumnsStrip::eventFilter(QObject *watched, QEvent *event)
     if (event->type() == QEvent::MouseButtonRelease && static_cast<QMouseEvent *>(event)->button() == Qt::LeftButton) {
         for (const Column &column : std::as_const(m_columns)) {
             if (watched == column.title) {
-                Q_EMIT titleClicked(column.url);
+                Q_EMIT titleClicked(column.url == firstColumnUrl() ? QUrl() : column.url);
                 return true;
             }
         }
@@ -603,7 +603,7 @@ ColumnsStrip::Column ColumnsStrip::createColumn(const QUrl &url, KFileItemModel 
         title->setContentsMargins(4, 2, 4, 2);
         title->setMinimumWidth(1);
         title->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-        title->setCursor(Qt::IBeamCursor);
+        title->setCursor(Qt::PointingHandCursor);
         title->installEventFilter(this);
         wrapperLayout->addWidget(title);
         m_firstColumnBody->setParent(wrapper);
@@ -670,8 +670,8 @@ ColumnsStrip::Column ColumnsStrip::createColumn(const QUrl &url, KFileItemModel 
     title->setMinimumWidth(1);
     title->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     title->setToolTip(url.toDisplayString(QUrl::PreferLocalFile));
-    // OneCommander's names over the columns open its path editor when clicked.
-    title->setCursor(Qt::IBeamCursor);
+    // OneCommander's names over the columns open their folders when clicked.
+    title->setCursor(Qt::PointingHandCursor);
     title->installEventFilter(this);
     wrapperLayout->addWidget(title);
     column.title = title;

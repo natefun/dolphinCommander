@@ -16,8 +16,6 @@
 #include "views/itemdetailspane.h"
 #include "views/viewheader.h"
 #include "views/zoomlevelinfo.h"
-#include <KUrlComboBox>
-#include <QLineEdit>
 
 #include "admin/bar.h"
 #include "admin/workerintegration.h"
@@ -237,9 +235,6 @@ DolphinViewContainer::DolphinViewContainer(const QUrl &url, QWidget *parent)
     connect(m_viewHeader, &ViewHeader::viewModeRequested, this, &DolphinViewContainer::setViewMode);
     connect(m_viewHeader, &ViewHeader::millerColumnsRequested, this, [this]() {
         setMillerColumnsShown(true);
-    });
-    connect(m_viewHeader, &ViewHeader::titleClicked, this, [this]() {
-        editPath(m_view->url());
     });
     m_viewHeader->setMillerColumnsButtonShown(!m_columnsStrip->isVisibleTo(this));
     connectForkViewSignals();
@@ -505,7 +500,10 @@ void DolphinViewContainer::connectForkViewSignals()
     connect(m_columnsStrip, &ColumnsStrip::urlRequested, m_view, &DolphinView::setUrl);
     disconnect(m_columnsStrip, &ColumnsStrip::titleClicked, nullptr, nullptr);
     connect(m_columnsStrip, &ColumnsStrip::titleClicked, this, [this](const QUrl &url) {
-        editPath(url.isEmpty() ? m_view->url() : url);
+        // OneCommander's name over a column opens its folder.
+        if (!url.isEmpty()) {
+            setUrl(url);
+        }
     });
     disconnect(m_columnsStrip, &ColumnsStrip::fileSelectionRequested, nullptr, nullptr);
     connect(m_columnsStrip, &ColumnsStrip::fileSelectionRequested, this, [this](const QUrl &folder, const QUrl &file) {
@@ -1892,27 +1890,6 @@ void DolphinViewContainer::updateStatusBarGeometry()
         m_view->setStatusBarOffset(m_statusBar->geometry().height() + smallStatusBarFloat + 1);
     } else {
         m_view->setStatusBarOffset(0);
-    }
-}
-
-void DolphinViewContainer::editPath(const QUrl &url)
-{
-    // OneCommander's path editor: the "≡" menu with the path to type over, or the editable location bar when its
-    // "Use new Path Edit dropdown" is off or the button is not there.
-    if (m_stripMenuButton && m_stripMenuButton->isVisible() && CommanderSettings::boolValue(QStringLiteral("UseNewPathEdit"), true)) {
-        m_stripMenuButton->setProperty("pathToEdit", url);
-        m_stripMenuButton->showMenu();
-        return;
-    }
-    if (m_urlNavigatorConnected) {
-        m_urlNavigatorConnected->setUrlEditable(true);
-        if (KUrlComboBox *editor = m_urlNavigatorConnected->editor()) {
-            editor->setUrl(url);
-            if (QLineEdit *line = editor->lineEdit()) {
-                line->selectAll();
-            }
-        }
-        m_urlNavigatorConnected->setFocus();
     }
 }
 

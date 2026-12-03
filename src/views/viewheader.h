@@ -46,15 +46,10 @@ Q_SIGNALS:
     void viewModeRequested(DolphinView::Mode mode);
     /** Emitted when the button that shows the Miller columns again is clicked. */
     void millerColumnsRequested();
-    /** The folder name was clicked: OneCommander opens its path editor then. */
-    void titleClicked();
 
 public:
     /** Shows the button that brings the Miller columns back, for while they are hidden. */
     void setMillerColumnsButtonShown(bool shown);
-
-protected:
-    bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
     void connectView();
