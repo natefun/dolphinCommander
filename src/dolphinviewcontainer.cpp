@@ -11,10 +11,13 @@
 #include "panels/places/drivescard.h"
 
 #include "commandersettings.h"
+
 #include "views/columnsstrip.h"
 #include "views/itemdetailspane.h"
 #include "views/viewheader.h"
 #include "views/zoomlevelinfo.h"
+#include <KUrlComboBox>
+#include <QLineEdit>
 
 #include "admin/bar.h"
 #include "admin/workerintegration.h"
@@ -234,6 +237,9 @@ DolphinViewContainer::DolphinViewContainer(const QUrl &url, QWidget *parent)
     connect(m_viewHeader, &ViewHeader::viewModeRequested, this, &DolphinViewContainer::setViewMode);
     connect(m_viewHeader, &ViewHeader::millerColumnsRequested, this, [this]() {
         setMillerColumnsShown(true);
+    });
+    connect(m_viewHeader, &ViewHeader::titleClicked, this, [this]() {
+        editPath(m_view->url());
     });
     m_viewHeader->setMillerColumnsButtonShown(!m_columnsStrip->isVisibleTo(this));
     connectForkViewSignals();
@@ -497,6 +503,10 @@ void DolphinViewContainer::connectForkViewSignals()
     connect(m_view, &DolphinView::urlChanged, m_columnsStrip, &ColumnsStrip::setUrl);
     connect(m_view, &DolphinView::hiddenFilesShownChanged, m_columnsStrip, &ColumnsStrip::setShowHiddenFiles);
     connect(m_columnsStrip, &ColumnsStrip::urlRequested, m_view, &DolphinView::setUrl);
+    disconnect(m_columnsStrip, &ColumnsStrip::titleClicked, nullptr, nullptr);
+    connect(m_columnsStrip, &ColumnsStrip::titleClicked, this, [this](const QUrl &url) {
+        editPath(url.isEmpty() ? m_view->url() : url);
+    });
     disconnect(m_columnsStrip, &ColumnsStrip::fileSelectionRequested, nullptr, nullptr);
     connect(m_columnsStrip, &ColumnsStrip::fileSelectionRequested, this, [this](const QUrl &folder, const QUrl &file) {
         // A file clicked in a column is selected in the list, which goes to its folder first if need be.
@@ -782,6 +792,7 @@ void DolphinViewContainer::updatePathBarPlace()
     }
     const int room = titlesInPlace && m_stripMenuButton ? m_stripMenuButton->width() : 0;
     m_columnsStrip->setLeadingSpace(m_columnsStrip->isVisibleTo(this) ? room : 0);
+    m_columnsStrip->setTrailingSpace(m_columnsStrip->isVisibleTo(this) && m_columnsToggle ? m_columnsToggle->width() + 4 : 0);
     if (auto *anyColumnsView = qobject_cast<DolphinColumnsView *>(m_view)) {
         if (QWidget *first = anyColumnsView->findChild<QWidget *>(QStringLiteral("columnsFirstColumn"))) {
             if (auto *heading = first->findChild<QLabel *>(QStringLiteral("firstColumnTitle"))) {
@@ -1881,6 +1892,27 @@ void DolphinViewContainer::updateStatusBarGeometry()
         m_view->setStatusBarOffset(m_statusBar->geometry().height() + smallStatusBarFloat + 1);
     } else {
         m_view->setStatusBarOffset(0);
+    }
+}
+
+void DolphinViewContainer::editPath(const QUrl &url)
+{
+    // OneCommander's path editor: the "≡" menu with the path to type over, or the editable location bar when its
+    // "Use new Path Edit dropdown" is off or the button is not there.
+    if (m_stripMenuButton && m_stripMenuButton->isVisible() && CommanderSettings::boolValue(QStringLiteral("UseNewPathEdit"), true)) {
+        m_stripMenuButton->setProperty("pathToEdit", url);
+        m_stripMenuButton->showMenu();
+        return;
+    }
+    if (m_urlNavigatorConnected) {
+        m_urlNavigatorConnected->setUrlEditable(true);
+        if (KUrlComboBox *editor = m_urlNavigatorConnected->editor()) {
+            editor->setUrl(url);
+            if (QLineEdit *line = editor->lineEdit()) {
+                line->selectAll();
+            }
+        }
+        m_urlNavigatorConnected->setFocus();
     }
 }
 

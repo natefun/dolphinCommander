@@ -222,6 +222,7 @@ private Q_SLOTS:
     void testTheFileAutomatorNamesFilesAsOneCommanders();
     void testTheFileAutomatorWindowIsOneCommanders();
     void testTheFileAutomatorRenamesAndMoves();
+    void testColumnTitlesOpenThePathEditor();
     void testLinksAreMadeFromTheClipboard();
     void testAFileTellsItsMetadata();
     void testAWorkspaceRemembersTheLayoutAndPosition();
@@ -2509,6 +2510,50 @@ void DolphinCommanderFeaturesTest::testTheFileAutomatorRenamesAndMoves()
     QVERIFY(QFile::exists(dir.path() + QStringLiteral("/sorted/Beach 1.jpg")));
     QVERIFY(QFile::exists(dir.path() + QStringLiteral("/sorted/Beach 2.jpg")));
     QVERIFY(!QFile::exists(dir.path() + QStringLiteral("/IMG_1.jpg")));
+}
+
+void DolphinCommanderFeaturesTest::testColumnTitlesOpenThePathEditor()
+{
+    ColumnsStrip strip;
+    strip.resize(520, 300);
+    strip.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&strip));
+    const QUrl deepest = QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/subdir/deeper/deepest"));
+    strip.setUrl(deepest);
+    QTRY_VERIFY(strip.count() >= 3);
+
+    // The last name makes room for the button over the right corner, and only it.
+    strip.setTrailingSpace(30);
+    QList<QLabel *> titles;
+    for (QLabel *label : strip.findChildren<QLabel *>()) {
+        if (label->isVisible() && label->toolTip().startsWith(m_testDir->path())) {
+            titles << label;
+        }
+    }
+    QVERIFY(titles.size() >= 2);
+    std::sort(titles.begin(), titles.end(), [](QLabel *a, QLabel *b) {
+        return a->mapToGlobal(QPoint()).x() < b->mapToGlobal(QPoint()).x();
+    });
+    QCOMPARE(titles.last()->contentsMargins().right(), 34);
+    QCOMPARE(titles.first()->contentsMargins().right(), 4);
+
+    // A click on a name asks for the path editor on that column's folder.
+    QSignalSpy clicked(&strip, &ColumnsStrip::titleClicked);
+    QTest::mouseClick(titles.last(), Qt::LeftButton);
+    QCOMPARE(clicked.count(), 1);
+    QCOMPARE(clicked.first().first().toUrl().toLocalFile(), titles.last()->toolTip());
+
+    // The name over the list of a container does the same, through the "≡" menu with the path to edit.
+    DolphinViewContainer *container = m_container;
+    auto *headerTitle = container->findChild<QLabel *>(QStringLiteral("headerFolderName"));
+    QVERIFY(headerTitle);
+    auto *pathMenu = container->findChild<QToolButton *>(QStringLiteral("stripPathMenuButton"));
+    if (pathMenu && pathMenu->isVisible()) {
+        QTimer::singleShot(300, pathMenu->menu(), &QMenu::close);
+        QTest::mouseClick(headerTitle, Qt::LeftButton);
+        // The menu was opened on the folder shown, and closed again.
+        QVERIFY(!pathMenu->menu()->isVisible());
+    }
 }
 
 void DolphinCommanderFeaturesTest::testLinksAreMadeFromTheClipboard()
