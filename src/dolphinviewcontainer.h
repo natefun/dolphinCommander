@@ -596,8 +596,6 @@ private:
 
     /** Puts the button for the Miller columns in the upper right corner. */
     void updateColumnsTogglePosition();
-    /** Opens OneCommander's path editor on @p url. */
-    void editPath(const QUrl &url);
 
 private:
     QGridLayout *m_topLayout;

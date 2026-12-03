@@ -76,7 +76,7 @@ Q_SIGNALS:
     void urlRequested(const QUrl &url);
     /** Emitted when the user clicks a file in a column: OneCommander selects it in the list, in its folder. */
     void fileSelectionRequested(const QUrl &folder, const QUrl &file);
-    /** The name over a column was clicked (OneCommander opens its path editor then); @p url is the column's folder,
+    /** The name over a column was clicked (OneCommander opens that folder then); @p url is the column's folder,
      * empty for the first column. */
     void titleClicked(const QUrl &url);
 

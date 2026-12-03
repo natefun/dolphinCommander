@@ -9,6 +9,7 @@
 
 #include "commandersettings.h"
 
+#include "panels/favorites/favoritespanel.h"
 #include "views/greendot.h"
 
 #include "trash/dolphintrash.h"
@@ -26,15 +27,19 @@
 
 #include <QApplication>
 #include <QClipboard>
+#include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
+#include <QMouseEvent>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QStyle>
 #include <QTimer>
 #include <QToolBar>
 #include <QToolButton>
+#include <QVBoxLayout>
 #include <QWidgetAction>
 
 DolphinNavigatorsWidgetAction::DolphinNavigatorsWidgetAction(QWidget *parent)
@@ -257,112 +262,257 @@ QWidget *DolphinNavigatorsWidgetAction::createNavigatorWidget(Side side) const
     return navigatorWidget;
 }
 
+namespace
+{
+/** Turns a click on the empty part of the path (KUrlNavigator's toggle button) into a click on the "≡". */
+class EmptyPathClick : public QObject
+{
+public:
+    EmptyPathClick(DolphinUrlNavigator *navigator, QToolButton *button)
+        : QObject(button)
+        , m_navigator(navigator)
+        , m_button(button)
+    {
+    }
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        Q_UNUSED(watched)
+        if ((event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonRelease)
+            && static_cast<QMouseEvent *>(event)->button() == Qt::LeftButton && !m_navigator->isUrlEditable()
+            && CommanderSettings::boolValue(QStringLiteral("UseNewPathEdit"), true)) {
+            if (event->type() == QEvent::MouseButtonRelease) {
+                m_button->click();
+            }
+            return true;
+        }
+        return false;
+    }
+
+private:
+    DolphinUrlNavigator *m_navigator;
+    QToolButton *m_button;
+};
+
+/** A card of OneCommander's path editor: a title over folders, a click on one of which opens it. */
+QWidget *pathEditorCard(const QString &title,
+                        const QList<QUrl> &urls,
+                        const std::function<void(const QUrl &)> &open,
+                        QWidget *parent,
+                        const std::function<QString(const QUrl &)> &nameOf = {})
+{
+    auto *card = new QFrame(parent);
+    card->setObjectName(QStringLiteral("pathEditorCard"));
+    card->setAccessibleName(title);
+    auto *layout = new QVBoxLayout(card);
+    layout->setContentsMargins(10, 8, 10, 8);
+    layout->setSpacing(0);
+    auto *heading = new QLabel(title, card);
+    QFont font = heading->font();
+    font.setPointSizeF(font.pointSizeF() * 1.25);
+    heading->setFont(font);
+    heading->setContentsMargins(0, 0, 0, 6);
+    layout->addWidget(heading);
+    for (const QUrl &url : urls) {
+        QString name = nameOf ? nameOf(url) : QString();
+        if (name.isEmpty()) {
+            name = url.adjusted(QUrl::StripTrailingSlash).fileName();
+        }
+        if (name.isEmpty()) {
+            name = url.toDisplayString(QUrl::PreferLocalFile);
+        }
+        const QIcon icon = url.isLocalFile() ? QIcon::fromTheme(QStringLiteral("folder")) : QIcon::fromTheme(KIO::iconNameForUrl(url));
+        auto *row = new QPushButton(icon, name, card);
+        row->setObjectName(QStringLiteral("pathEditorFolder"));
+        row->setFlat(true);
+        row->setFocusPolicy(Qt::NoFocus);
+        row->setToolTip(url.toDisplayString(QUrl::PreferLocalFile));
+        row->setCursor(Qt::PointingHandCursor);
+        QObject::connect(row, &QPushButton::clicked, card, [open, url]() {
+            open(url);
+        });
+        layout->addWidget(row);
+    }
+    return card;
+}
+}
+
 QToolButton *DolphinNavigatorsWidgetAction::newPathMenuButton(DolphinUrlNavigator *urlNavigator, QWidget *parent)
 {
-    // OneCommander's "≡" at the left of the path: the path to edit or copy, the parent folders and the tab's history.
+    // OneCommander's "≡" at the left of the path: its path editor, a panel as wide as the pane over the path, with the
+    // path to type over or copy, and cards of folders to go to: the parent folders, the tab's history, the groups of
+    // favorites and the history.
     auto *button = new QToolButton(parent);
     button->setObjectName(QStringLiteral("pathMenuButton"));
     new GreenDot(button);
     button->setIcon(QIcon::fromTheme(QStringLiteral("application-menu")));
-    button->setToolTip(i18nc("@info:tooltip", "Path, parent folders and history"));
+    button->setToolTip(i18nc("@info:tooltip", "Edit the path, or go to a parent folder, a favorite or a folder of the history"));
     button->setAutoRaise(true);
     button->setFocusPolicy(Qt::NoFocus);
-    button->setPopupMode(QToolButton::InstantPopup);
+    // A click on the empty part of the path opens the editor too, as in OneCommander.
+    urlNavigator->setProperty("pathMenuButton", QVariant::fromValue<QObject *>(button));
+    // KUrlNavigator makes the path editable on a click on its empty part, which is the navigator itself or its
+    // toggle button at the end.
+    auto *emptyClick = new EmptyPathClick(urlNavigator, button);
+
+    urlNavigator->installEventFilter(emptyClick);
+    for (QAbstractButton *child : urlNavigator->findChildren<QAbstractButton *>()) {
+        if (QByteArray(child->metaObject()->className()).endsWith("KUrlNavigatorToggleButton")) {
+            child->installEventFilter(emptyClick);
+        }
+    }
     auto *menu = new QMenu(button);
-    button->setMenu(menu);
-    connect(menu, &QMenu::aboutToShow, menu, [menu, urlNavigator, button]() {
-        menu->clear();
-        // OneCommander's "Use new Path Edit dropdown": off, the "≡" makes the path editable instead of opening the menu.
+    menu->setObjectName(QStringLiteral("pathEditor"));
+    menu->setStyleSheet(
+        QStringLiteral("QMenu#pathEditor { padding: 8px; }"
+                       "QFrame#pathEditorCard { background: palette(button); border-radius: 6px; }"
+                       "QPushButton#pathEditorFolder { text-align: left; border: none; padding: 2px 4px; }"
+                       "QPushButton#pathEditorFolder:hover { background: rgba(128, 128, 128, 50); border-radius: 3px; }"));
+    button->setProperty("pathEditor", QVariant::fromValue<QObject *>(menu));
+    QObject::connect(button, &QToolButton::clicked, button, [button, menu, urlNavigator]() {
+        // OneCommander's "Use new Path Edit dropdown": off, the "≡" makes the path editable instead.
         if (!CommanderSettings::boolValue(QStringLiteral("UseNewPathEdit"), true)) {
-            QTimer::singleShot(0, menu, [menu, urlNavigator]() {
-                menu->close();
-                urlNavigator->setUrlEditable(true);
-                urlNavigator->setFocus();
-            });
+            urlNavigator->setUrlEditable(true);
+            urlNavigator->setFocus();
             return;
         }
-        // A click on the name of a column edits that column's path; otherwise the path of the folder shown.
+        Q_EMIT menu->aboutToShow();
+        // Over the path, from the left edge of the pane to its right edge: the row of the "≡", or of the path bar when
+        // the "≡" is not shown (one over the Miller columns, while they are hidden).
+        QWidget *anchor = button->isVisible() ? static_cast<QWidget *>(button) : static_cast<QWidget *>(urlNavigator);
+        QWidget *pane = button->isVisible() ? button->parentWidget() : urlNavigator->parentWidget();
+        if (!pane) {
+            pane = anchor;
+        }
+        const QPoint topLeft(pane->mapToGlobal(QPoint(0, 0)).x(), anchor->mapToGlobal(QPoint(0, 0)).y());
+        menu->setFixedWidth(qMax(360, pane->width()));
+        menu->popup(topLeft);
+    });
+    connect(menu, &QMenu::aboutToShow, menu, [menu, button, urlNavigator]() {
+        if (!CommanderSettings::boolValue(QStringLiteral("UseNewPathEdit"), true)) {
+            return;
+        }
+        // One panel, made again inside each time the editor opens.
+        auto *panel = menu->findChild<QWidget *>(QStringLiteral("pathEditorPanel"));
+        if (!panel) {
+            panel = new QWidget(menu);
+            panel->setObjectName(QStringLiteral("pathEditorPanel"));
+            auto *panelAction = new QWidgetAction(menu);
+            panelAction->setDefaultWidget(panel);
+            menu->addAction(panelAction);
+        }
+        qDeleteAll(panel->findChildren<QWidget *>(Qt::FindDirectChildrenOnly));
+        delete panel->layout();
         QUrl current = button->property("pathToEdit").toUrl();
         button->setProperty("pathToEdit", QVariant());
         if (current.isEmpty()) {
             current = urlNavigator->locationUrl();
         }
+        const auto open = [menu, urlNavigator](const QUrl &url) {
+            menu->close();
+            urlNavigator->setLocationUrl(url);
+        };
 
-        // The path, selected, to type over or copy.
-        auto *pathRow = new QWidget(menu);
-        auto *pathLayout = new QHBoxLayout(pathRow);
-        pathLayout->setContentsMargins(6, 4, 6, 4);
-        auto *pathEdit = new QLineEdit(current.toDisplayString(QUrl::PreferLocalFile), pathRow);
+        auto *panelLayout = new QVBoxLayout(panel);
+        panelLayout->setContentsMargins(0, 0, 0, 0);
+        panelLayout->setSpacing(8);
+
+        // The path, selected, to type over or copy; the field clears with its ×, and the panel closes with the last one.
+        auto *pathRow = new QHBoxLayout;
+        pathRow->setSpacing(4);
+        auto *pathEdit = new QLineEdit(current.toDisplayString(QUrl::PreferLocalFile), panel);
         pathEdit->setObjectName(QStringLiteral("pathMenuEdit"));
-        pathEdit->setMinimumWidth(360);
+        pathEdit->setClearButtonEnabled(true);
         pathEdit->selectAll();
-        pathLayout->addWidget(pathEdit);
-        auto *copy = new QToolButton(pathRow);
+        pathRow->addWidget(pathEdit, 1);
+        auto *copy = new QToolButton(panel);
+        copy->setObjectName(QStringLiteral("pathEditorCopy"));
         copy->setIcon(QIcon::fromTheme(QStringLiteral("edit-copy")));
         copy->setToolTip(i18nc("@info:tooltip", "Copy the path"));
         copy->setAutoRaise(true);
-        pathLayout->addWidget(copy);
+        pathRow->addWidget(copy);
+        auto *close = new QToolButton(panel);
+        close->setIcon(QIcon::fromTheme(QStringLiteral("window-close")));
+        close->setToolTip(i18nc("@info:tooltip", "Close"));
+        close->setAutoRaise(true);
+        pathRow->addWidget(close);
+        panelLayout->addLayout(pathRow);
         QObject::connect(copy, &QToolButton::clicked, menu, [pathEdit, menu]() {
             QApplication::clipboard()->setText(pathEdit->text());
             menu->close();
         });
-        QObject::connect(pathEdit, &QLineEdit::returnPressed, menu, [pathEdit, menu, urlNavigator]() {
+        QObject::connect(close, &QToolButton::clicked, menu, &QMenu::close);
+        QObject::connect(pathEdit, &QLineEdit::returnPressed, menu, [pathEdit, open]() {
             const QUrl url = QUrl::fromUserInput(pathEdit->text(), QString(), QUrl::AssumeLocalFile);
-            menu->close();
             if (url.isValid()) {
-                urlNavigator->setLocationUrl(url);
+                open(url);
             }
-        });
-        auto *pathAction = new QWidgetAction(menu);
-        pathAction->setDefaultWidget(pathRow);
-        menu->addAction(pathAction);
-        QTimer::singleShot(0, pathEdit, [pathEdit]() {
-            pathEdit->setFocus();
         });
 
-        const auto addFolder = [menu, urlNavigator](const QUrl &url) {
-            QString name = url.adjusted(QUrl::StripTrailingSlash).fileName();
-            if (name.isEmpty()) {
-                name = url.toDisplayString(QUrl::PreferLocalFile);
-            }
-            QAction *action = menu->addAction(QIcon::fromTheme(QStringLiteral("folder")), name);
-            action->setToolTip(url.toDisplayString(QUrl::PreferLocalFile));
-            QObject::connect(action, &QAction::triggered, urlNavigator, [urlNavigator, url]() {
-                urlNavigator->setLocationUrl(url);
-            });
-        };
-        // OneCommander's headings over the lists; a section of a menu is only a line with a style sheet.
-        const auto addHeading = [menu](const QString &text) {
-            auto *heading = new QLabel(text, menu);
-            QFont font = heading->font();
-            font.setPointSizeF(font.pointSizeF() * 1.2);
-            heading->setFont(font);
-            heading->setContentsMargins(10, 8, 10, 2);
-            auto *headingAction = new QWidgetAction(menu);
-            headingAction->setDefaultWidget(heading);
-            headingAction->setEnabled(false);
-            menu->addAction(headingAction);
-        };
-        addHeading(i18nc("@title:menu", "Parent folders"));
+        // The cards, in a list that scrolls when they are more than the window has room for.
+        auto *scroll = new QScrollArea(panel);
+        scroll->setFrameShape(QFrame::NoFrame);
+        scroll->setWidgetResizable(true);
+        scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        auto *cards = new QWidget(scroll);
+        cards->setAutoFillBackground(false);
+        auto *cardsLayout = new QVBoxLayout(cards);
+        cardsLayout->setContentsMargins(0, 0, 0, 0);
+        cardsLayout->setSpacing(8);
+        scroll->setWidget(cards);
+        scroll->viewport()->setAutoFillBackground(false);
+
+        QList<QUrl> parents;
         for (QUrl up = KIO::upUrl(current); up.isValid() && up != current && !up.path().isEmpty();) {
-            addFolder(up);
+            parents << up;
             const QUrl next = KIO::upUrl(up);
             if (next == up) {
                 break;
             }
             up = next;
         }
-        addHeading(i18nc("@title:menu", "Tab's history"));
+        if (!parents.isEmpty()) {
+            cardsLayout->addWidget(pathEditorCard(i18nc("@title:group", "Parent folders"), parents, open, cards));
+        }
         // OneCommander's "Remove duplicates from tab's path history": a folder is listed once, or each time it was visited.
         const bool withoutDuplicates = CommanderSettings::boolValue(QStringLiteral("RemoveDuplicatesFromTabsHistory"), true);
-        QList<QUrl> seen;
-        for (int i = 0; i < urlNavigator->historySize() && seen.size() < 15; ++i) {
+        QList<QUrl> tabHistory;
+        for (int i = 0; i < urlNavigator->historySize() && tabHistory.size() < 15; ++i) {
             const QUrl url = urlNavigator->locationUrl(i);
-            if (url.isValid() && !url.isEmpty() && (!withoutDuplicates || !seen.contains(url))) {
-                seen << url;
-                addFolder(url);
+            if (url.isValid() && !url.isEmpty() && (!withoutDuplicates || !tabHistory.contains(url))) {
+                tabHistory << url;
             }
         }
+        if (!tabHistory.isEmpty()) {
+            cardsLayout->addWidget(pathEditorCard(i18nc("@title:group", "Tab's history"), tabHistory, open, cards));
+        }
+        if (auto *favorites = button->window()->findChild<FavoritesPanel *>()) {
+            // The names the sidebar gives the folders, aliases included.
+            const auto nameOf = [favorites](const QUrl &url) {
+                return url.scheme() == QLatin1String("trash") ? i18nc("@item the trash folder", "Trash") : favorites->displayName(url);
+            };
+            for (const QString &group : favorites->groups()) {
+                const QList<QUrl> urls = favorites->favorites(group);
+                if (!urls.isEmpty()) {
+                    cardsLayout->addWidget(pathEditorCard(group, urls, open, cards, nameOf));
+                }
+            }
+            const QList<QUrl> history = favorites->history();
+            if (!history.isEmpty()) {
+                cardsLayout->addWidget(pathEditorCard(i18nc("@title:group", "History"), history, open, cards, nameOf));
+            }
+        }
+        cardsLayout->addStretch();
+        // As tall as the cards, up to most of the window.
+        const int room = qMax(200, button->window()->height() - (button->mapTo(button->window(), QPoint(0, 0)).y()) - 80);
+        scroll->setFixedHeight(qMin(room, cards->sizeHint().height() + 2));
+        panelLayout->addWidget(scroll);
+
+        QTimer::singleShot(0, pathEdit, [pathEdit]() {
+            pathEdit->setFocus();
+            pathEdit->selectAll();
+        });
     });
     return button;
 }

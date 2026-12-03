@@ -57,8 +57,6 @@ ViewHeader::ViewHeader(DolphinView *view, DolphinUrlNavigator *navigator, QWidge
     titleFont.setPointSizeF(titleFont.pointSizeF() * 1.6);
     m_title->setFont(titleFont);
     m_title->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-    m_title->setCursor(Qt::IBeamCursor);
-    m_title->installEventFilter(this);
     titleRow->addWidget(m_title, 1);
     addTitleButtons(titleRow);
     // OneCommander's column toggle at the end of the row: while the Miller columns are hidden, the way to show them
@@ -402,13 +400,4 @@ void ViewHeader::setMenuHandler(std::function<void(QWidget *)> handler)
 void ViewHeader::setActionProvider(std::function<QAction *(QWidget *, const QString &)> provider)
 {
     s_actionProvider = std::move(provider);
-}
-
-bool ViewHeader::eventFilter(QObject *watched, QEvent *event)
-{
-    if (watched == m_title && event->type() == QEvent::MouseButtonRelease && static_cast<QMouseEvent *>(event)->button() == Qt::LeftButton) {
-        Q_EMIT titleClicked();
-        return true;
-    }
-    return QWidget::eventFilter(watched, event);
 }

@@ -222,7 +222,8 @@ private Q_SLOTS:
     void testTheFileAutomatorNamesFilesAsOneCommanders();
     void testTheFileAutomatorWindowIsOneCommanders();
     void testTheFileAutomatorRenamesAndMoves();
-    void testColumnTitlesOpenThePathEditor();
+    void testColumnTitlesOpenTheirFolders();
+    void testThePathEditorIsOneCommanders();
     void testLinksAreMadeFromTheClipboard();
     void testAFileTellsItsMetadata();
     void testAWorkspaceRemembersTheLayoutAndPosition();
@@ -1016,7 +1017,7 @@ void DolphinCommanderFeaturesTest::testTheColumnTitlesTakeThePlaceOfThePathBar()
     container->setMillerColumnsShown(true);
     QTRY_VERIFY(!pathRow->isVisible());
     auto *corner = container->findChild<QToolButton *>(QStringLiteral("stripPathMenuButton"));
-    QVERIFY(corner && corner->isVisible() && corner->menu());
+    QVERIFY(corner && corner->isVisible() && corner->property("pathEditor").value<QObject *>());
     QCOMPARE(corner->mapTo(container, QPoint(0, 0)), container->findChild<ColumnsStrip *>()->pos());
 
     // Typing a location brings the path bar back for the time it takes.
@@ -1067,12 +1068,18 @@ void DolphinCommanderFeaturesTest::testMenuPaddingLiveSortAndHistorySettings()
         QTRY_COMPARE(container->url().adjusted(QUrl::StripTrailingSlash), url.adjusted(QUrl::StripTrailingSlash));
     }
     auto *pathMenu = container->urlNavigator()->parentWidget()->findChild<QToolButton *>(QStringLiteral("pathMenuButton"));
-    QVERIFY(pathMenu && pathMenu->menu());
-    const auto historyEntries = [pathMenu, &subdir]() {
-        Q_EMIT pathMenu->menu()->aboutToShow();
+    QVERIFY(pathMenu);
+    auto *pathEditor = qobject_cast<QMenu *>(pathMenu->property("pathEditor").value<QObject *>());
+    QVERIFY(pathEditor);
+    const auto historyEntries = [pathEditor, &subdir]() {
+        Q_EMIT pathEditor->aboutToShow();
         int count = 0;
-        for (QAction *action : pathMenu->menu()->actions()) {
-            count += action->toolTip() == subdir.toLocalFile() ? 1 : 0;
+        for (QFrame *card : pathEditor->findChildren<QFrame *>(QStringLiteral("pathEditorCard"))) {
+            if (card->accessibleName() == QLatin1String("Tab's history")) {
+                for (QPushButton *row : card->findChildren<QPushButton *>(QStringLiteral("pathEditorFolder"))) {
+                    count += row->toolTip() == subdir.toLocalFile() ? 1 : 0;
+                }
+            }
         }
         return count;
     };
@@ -1515,9 +1522,9 @@ void DolphinCommanderFeaturesTest::testTheSettingsFoundInOneCommandersWindow()
     container->setMillerColumnsShown(false);
     QTRY_VERIFY(container->urlNavigator());
     auto *pathMenu = container->urlNavigator()->parentWidget()->findChild<QToolButton *>(QStringLiteral("pathMenuButton"));
-    QVERIFY(pathMenu && pathMenu->menu());
+    QVERIFY(pathMenu);
     CommanderSettings::setValue(QStringLiteral("UseNewPathEdit"), false);
-    Q_EMIT pathMenu->menu()->aboutToShow();
+    pathMenu->click();
     QTRY_VERIFY(container->urlNavigator()->isUrlEditable());
     container->urlNavigator()->setUrlEditable(false);
 
@@ -2512,7 +2519,7 @@ void DolphinCommanderFeaturesTest::testTheFileAutomatorRenamesAndMoves()
     QVERIFY(!QFile::exists(dir.path() + QStringLiteral("/IMG_1.jpg")));
 }
 
-void DolphinCommanderFeaturesTest::testColumnTitlesOpenThePathEditor()
+void DolphinCommanderFeaturesTest::testColumnTitlesOpenTheirFolders()
 {
     ColumnsStrip strip;
     strip.resize(520, 300);
@@ -2537,23 +2544,61 @@ void DolphinCommanderFeaturesTest::testColumnTitlesOpenThePathEditor()
     QCOMPARE(titles.last()->contentsMargins().right(), 34);
     QCOMPARE(titles.first()->contentsMargins().right(), 4);
 
-    // A click on a name asks for the path editor on that column's folder.
+    // A click on a name opens that column's folder, as in OneCommander.
     QSignalSpy clicked(&strip, &ColumnsStrip::titleClicked);
-    QTest::mouseClick(titles.last(), Qt::LeftButton);
+    QTest::mouseClick(titles.first(), Qt::LeftButton);
     QCOMPARE(clicked.count(), 1);
-    QCOMPARE(clicked.first().first().toUrl().toLocalFile(), titles.last()->toolTip());
+    QCOMPARE(clicked.first().first().toUrl().toLocalFile(), titles.first()->toolTip());
+    const QUrl folder = QUrl::fromLocalFile(titles.first()->toolTip());
+    m_container->setMillerColumnsShown(true);
+    m_container->setUrl(deepest);
+    QTRY_COMPARE(m_container->url().adjusted(QUrl::StripTrailingSlash), deepest.adjusted(QUrl::StripTrailingSlash));
+    auto *containerStrip = m_container->findChild<ColumnsStrip *>();
+    QVERIFY(containerStrip);
+    Q_EMIT containerStrip->titleClicked(folder);
+    QTRY_COMPARE(m_container->url().adjusted(QUrl::StripTrailingSlash), folder.adjusted(QUrl::StripTrailingSlash));
+}
 
-    // The name over the list of a container does the same, through the "≡" menu with the path to edit.
-    DolphinViewContainer *container = m_container;
-    auto *headerTitle = container->findChild<QLabel *>(QStringLiteral("headerFolderName"));
-    QVERIFY(headerTitle);
-    auto *pathMenu = container->findChild<QToolButton *>(QStringLiteral("stripPathMenuButton"));
-    if (pathMenu && pathMenu->isVisible()) {
-        QTimer::singleShot(300, pathMenu->menu(), &QMenu::close);
-        QTest::mouseClick(headerTitle, Qt::LeftButton);
-        // The menu was opened on the folder shown, and closed again.
-        QVERIFY(!pathMenu->menu()->isVisible());
+void DolphinCommanderFeaturesTest::testThePathEditorIsOneCommanders()
+{
+    // OneCommander's path editor: the path to type over or copy, then cards of folders: the parent folders, the tab's
+    // history, the groups of favorites and the history.
+    DolphinMainWindow window;
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    const QUrl deepest = QUrl::fromLocalFile(m_testDir->path() + QStringLiteral("/subdir/deeper/deepest"));
+    window.openDirectories({deepest}, false);
+    QTRY_VERIFY(window.activeViewContainer() && window.activeViewContainer()->urlNavigator());
+    DolphinViewContainer *container = window.activeViewContainer();
+    QTRY_COMPARE(container->url().adjusted(QUrl::StripTrailingSlash), deepest.adjusted(QUrl::StripTrailingSlash));
+    auto *button = container->urlNavigator()->property("pathMenuButton").value<QObject *>();
+    auto *pathMenu = qobject_cast<QToolButton *>(button);
+    QVERIFY(pathMenu);
+    auto *pathEditor = qobject_cast<QMenu *>(pathMenu->property("pathEditor").value<QObject *>());
+    QVERIFY(pathEditor);
+    Q_EMIT pathEditor->aboutToShow();
+    auto *edit = pathEditor->findChild<QLineEdit *>(QStringLiteral("pathMenuEdit"));
+    QVERIFY(edit);
+    QCOMPARE(edit->text(), deepest.toLocalFile());
+    QVERIFY(edit->isClearButtonEnabled());
+    QVERIFY(pathEditor->findChild<QToolButton *>(QStringLiteral("pathEditorCopy")));
+    QStringList cards;
+    for (QFrame *card : pathEditor->findChildren<QFrame *>(QStringLiteral("pathEditorCard"))) {
+        cards << card->accessibleName();
     }
+    QCOMPARE(cards.first(), QStringLiteral("Parent folders"));
+    QVERIFY(cards.contains(QStringLiteral("Tab's history")));
+    // A folder of a card opens it.
+    QPushButton *deeper = nullptr;
+    for (QPushButton *row : pathEditor->findChildren<QPushButton *>(QStringLiteral("pathEditorFolder"))) {
+        if (QDir::cleanPath(row->toolTip()) == m_testDir->path() + QStringLiteral("/subdir/deeper")) {
+            deeper = row;
+            break;
+        }
+    }
+    QVERIFY(deeper);
+    deeper->click();
+    QTRY_COMPARE(container->url().adjusted(QUrl::StripTrailingSlash).toLocalFile(), m_testDir->path() + QStringLiteral("/subdir/deeper"));
 }
 
 void DolphinCommanderFeaturesTest::testLinksAreMadeFromTheClipboard()
@@ -3385,10 +3430,12 @@ void DolphinCommanderFeaturesTest::testTheSidebarAndHeaderAreOneCommanders()
 
     // The "≡" at the left of the path bar lists the parent folders.
     auto *pathMenu = window.findChild<QToolButton *>(QStringLiteral("pathMenuButton"));
-    QVERIFY(pathMenu && pathMenu->menu());
-    Q_EMIT pathMenu->menu()->aboutToShow();
-    QVERIFY(pathMenu->menu()->findChild<QLineEdit *>(QStringLiteral("pathMenuEdit")));
-    QVERIFY(pathMenu->menu()->actions().size() > 3);
+    QVERIFY(pathMenu);
+    auto *pathEditor = qobject_cast<QMenu *>(pathMenu->property("pathEditor").value<QObject *>());
+    QVERIFY(pathEditor);
+    Q_EMIT pathEditor->aboutToShow();
+    QVERIFY(pathEditor->findChild<QLineEdit *>(QStringLiteral("pathMenuEdit")));
+    QVERIFY(!pathEditor->findChildren<QPushButton *>(QStringLiteral("pathEditorFolder")).isEmpty());
 }
 
 void DolphinCommanderFeaturesTest::testDotFilesCanBeLeftShown()
