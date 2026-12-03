@@ -3497,8 +3497,10 @@ void DolphinMainWindow::applyColorTheme(const QString &theme)
     if (theme == QLatin1String("dark") || theme == QLatin1String("light") || theme == QLatin1String("custom") || theme == QLatin1String("nord")) {
         const bool dark = theme == QLatin1String("dark") || theme == QLatin1String("nord");
         QPalette palette;
-        // The dark colors are the ones measured in OneCommander's own window: panels, lists and the alternate row.
-        QColor window = dark ? QColor(13, 11, 14) : QColor(244, 244, 246);
+        // The dark colors are the ones measured in OneCommander's own window: panels, lists and the alternate row. What shows
+        // between the panels is Windows' Mica backdrop there, a dark grey (it was measured nearly black, as Wine draws no
+        // backdrop, and that made a black border around everything): here a grey a step darker than the lists.
+        QColor window = dark ? QColor(24, 23, 26) : QColor(244, 244, 246);
         QColor base = dark ? QColor(32, 31, 34) : QColor(255, 255, 255);
         QColor text = dark ? QColor(230, 232, 236) : QColor(30, 32, 36);
         QColor highlight = dark ? QColor(13, 66, 110) : QColor(42, 110, 200);
