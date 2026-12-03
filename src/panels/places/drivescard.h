@@ -61,6 +61,8 @@ Q_SIGNALS:
 
 protected:
     void paintEvent(QPaintEvent *event) override;
+    void mouseMoveEvent(QMouseEvent *event) override;
+    void leaveEvent(QEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;
     void dragEnterEvent(QDragEnterEvent *event) override;
     void dragMoveEvent(QDragMoveEvent *event) override;
@@ -85,6 +87,17 @@ private:
     /** The line a drop at @p pos goes to, or -1. */
     int dropIndexAt(const QPoint &pos) const;
     int m_dropIndex = -1;
+    /** The line under the mouse, lit up as OneCommander's sidebar does, or -1. */
+    int m_hoverIndex = -1;
+
+public:
+    /** The line the mouse is over, or -1. */
+    int hoveredIndex() const
+    {
+        return m_hoverIndex;
+    }
+
+private:
     QRect menuRect() const;
     void activate(int index);
 

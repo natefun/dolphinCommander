@@ -262,6 +262,11 @@ if(HAVE_BALOO)
     )
 endif()
 
+# The label of a drag changes with Ctrl by painting the picture Qt shows (qpa/qplatformpixmap.h).
+if (TARGET Qt::GuiPrivate)
+    target_link_libraries(dolphinprivate PRIVATE Qt::GuiPrivate)
+endif()
+
 set_target_properties(dolphinprivate PROPERTIES
     VERSION ${DOLPHINPRIVATE_VERSION}
     SOVERSION ${DOLPHINPRIVATE_SOVERSION}

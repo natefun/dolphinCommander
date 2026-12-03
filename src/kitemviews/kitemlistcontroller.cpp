@@ -30,9 +30,12 @@
 #include <QGraphicsView>
 #include <QGuiApplication>
 #include <QMimeData>
+#include <QPaintDeviceWindow>
 #include <QPainter>
+#include <QPointer>
 #include <QTimer>
 #include <QTouchEvent>
+#include <qpa/qplatformpixmap.h>
 
 KItemListController::KItemListController(KItemModelBase *model, KItemListView *view, QObject *parent)
     : QObject(parent)
@@ -1524,6 +1527,74 @@ void KItemListController::slotRubberBandChanged()
     }
 }
 
+namespace
+{
+/**
+ * Qt draws the picture of a drag once, in a window of its own (the drag icon on Wayland and X11) that keeps a copy of
+ * the QDrag's pixmap. While the drag goes on this watches Ctrl, and when it changes paints the other label into the
+ * pixmap data the two share, and has the window painted again.
+ */
+class DragLabelUpdater : public QObject
+{
+public:
+    DragLabelUpdater(QDrag *drag, const QPixmap &move, const QPixmap &copy)
+        : m_drag(drag)
+        , m_move(move.toImage())
+        , m_copy(copy.toImage())
+        , m_copying(QGuiApplication::queryKeyboardModifiers() & Qt::ControlModifier)
+    {
+        m_drag->setPixmap(m_copying ? copy : move);
+        m_timer.setInterval(40);
+        QObject::connect(&m_timer, &QTimer::timeout, this, [this]() {
+            check();
+        });
+        m_timer.start();
+    }
+
+    bool copying() const
+    {
+        return m_copying;
+    }
+
+private:
+    void check()
+    {
+        const bool copying = QGuiApplication::queryKeyboardModifiers() & Qt::ControlModifier;
+        if (copying == m_copying || !m_drag) {
+            return;
+        }
+        m_copying = copying;
+        // The pixmap of the drag is the one the window paints (they share their data): its picture is replaced
+        // in place, which a QPainter on the pixmap itself would not do (it would get a copy of its own).
+        const QPixmap pixmap = m_drag->pixmap();
+        QPlatformPixmap *data = pixmap.handle();
+        QImage *buffer = data ? data->buffer() : nullptr;
+        if (!buffer || buffer->size() != m_move.size()) {
+            return;
+        }
+        {
+            QPainter painter(buffer);
+            painter.setCompositionMode(QPainter::CompositionMode_Source);
+            painter.drawImage(QPoint(0, 0), m_copying ? m_copy : m_move);
+        }
+        const auto windows = QGuiApplication::allWindows();
+        for (QWindow *window : windows) {
+            if (window->inherits("QShapedPixmapWindow")) {
+                if (auto *paintWindow = qobject_cast<QPaintDeviceWindow *>(window)) {
+                    paintWindow->update();
+                }
+            }
+        }
+    }
+
+    QPointer<QDrag> m_drag;
+    QImage m_move;
+    QImage m_copy;
+    bool m_copying;
+    QTimer m_timer;
+};
+}
+
 void KItemListController::startDragging()
 {
     if (!m_view || !m_model) {
@@ -1546,14 +1617,13 @@ void KItemListController::startDragging()
     QDrag *drag = new QDrag(QApplication::activeWindow());
     drag->setMimeData(data);
 
-    // OneCommander's label on what is dragged: red when it is moved, green when it is copied (Ctrl). The picture has the
-    // one of the start; where the platform lets a drag change its cursor (X11), the cursor follows Ctrl as it changes.
+    // OneCommander's label on what is dragged: red when it is moved, green when it is copied (Ctrl), and it changes
+    // when Ctrl is pressed or let go during the drag.
     const QPixmap itemsPixmap = m_view->createDragPixmap(selectedItems);
-    const bool copies = QGuiApplication::queryKeyboardModifiers() & Qt::ControlModifier;
-    const QPixmap pixmap = dragLabelPixmap(itemsPixmap, copies ? Qt::CopyAction : Qt::MoveAction);
-    drag->setPixmap(pixmap);
-    drag->setDragCursor(dragLabelPixmap(QPixmap(), Qt::MoveAction), Qt::MoveAction);
-    drag->setDragCursor(dragLabelPixmap(QPixmap(), Qt::CopyAction), Qt::CopyAction);
+    const QPixmap movePixmap = dragLabelPixmap(itemsPixmap, Qt::MoveAction);
+    const QPixmap copyPixmap = dragLabelPixmap(itemsPixmap, Qt::CopyAction);
+    DragLabelUpdater updater(drag, movePixmap, copyPixmap);
+    const QPixmap pixmap = drag->pixmap();
 
     const QPoint hotSpot((pixmap.width() / pixmap.devicePixelRatio()) / 2, 0);
     drag->setHotSpot(hotSpot);
@@ -1585,7 +1655,10 @@ QPixmap KItemListController::dragLabelPixmap(const QPixmap &items, Qt::DropActio
     QFont font = QApplication::font();
     font.setBold(true);
     const QFontMetrics metrics(font);
-    const QSize labelSize(metrics.horizontalAdvance(text) + 14, metrics.height() + 6);
+    // Both labels are as wide as the wider word, so the one can take the place of the other during the drag.
+    const int textWidth = qMax(metrics.horizontalAdvance(i18nc("@info:tooltip the dragged items are copied", "Copy")),
+                               metrics.horizontalAdvance(i18nc("@info:tooltip the dragged items are moved", "Move")));
+    const QSize labelSize(textWidth + 14, metrics.height() + 6);
     const qreal ratio = items.isNull() ? qApp->devicePixelRatio() : items.devicePixelRatio();
     const QSizeF itemsSize = items.isNull() ? QSizeF(0, 0) : QSizeF(items.size()) / ratio;
     const QSize size(qMax(qRound(itemsSize.width()), labelSize.width() + 8), qRound(itemsSize.height()) + labelSize.height() + 2);
