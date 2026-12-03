@@ -958,9 +958,9 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              advancedHeader,
              QStringLiteral("DrivePaneTitle"),
              i18nc("@label", "Drive pane title display"),
-             {{QStringLiteral("mount"), i18nc("@item:inlistbox drive title", "/mnt/disk")},
+             {{QStringLiteral("name"), i18nc("@item:inlistbox drive title", "Name")},
+              {QStringLiteral("mount"), i18nc("@item:inlistbox drive title", "/mnt/disk")},
               {QStringLiteral("name-mount"), i18nc("@item:inlistbox drive title", "Name (/mnt/disk)")},
-              {QStringLiteral("name"), i18nc("@item:inlistbox drive title", "Name")},
               {QStringLiteral("mount-name"), i18nc("@item:inlistbox drive title", "/mnt/disk [Name]")}},
              live);
         button(advanced, advancedHeader, QStringLiteral("RecentDestinationsClear"), i18nc("@action:button", "Clear recent destinations"), live);

@@ -20,6 +20,7 @@
 #include <KTwoFingerTap>
 #include <KUrlMimeData>
 
+#include <KLocalizedString>
 #include <QAccessible>
 #include <QApplication>
 #include <QDrag>
@@ -27,7 +28,9 @@
 #include <QGraphicsScene>
 #include <QGraphicsSceneEvent>
 #include <QGraphicsView>
+#include <QGuiApplication>
 #include <QMimeData>
+#include <QPainter>
 #include <QTimer>
 #include <QTouchEvent>
 
@@ -1543,8 +1546,14 @@ void KItemListController::startDragging()
     QDrag *drag = new QDrag(QApplication::activeWindow());
     drag->setMimeData(data);
 
-    const QPixmap pixmap = m_view->createDragPixmap(selectedItems);
+    // OneCommander's label on what is dragged: red when it is moved, green when it is copied (Ctrl). The picture has the
+    // one of the start; where the platform lets a drag change its cursor (X11), the cursor follows Ctrl as it changes.
+    const QPixmap itemsPixmap = m_view->createDragPixmap(selectedItems);
+    const bool copies = QGuiApplication::queryKeyboardModifiers() & Qt::ControlModifier;
+    const QPixmap pixmap = dragLabelPixmap(itemsPixmap, copies ? Qt::CopyAction : Qt::MoveAction);
     drag->setPixmap(pixmap);
+    drag->setDragCursor(dragLabelPixmap(QPixmap(), Qt::MoveAction), Qt::MoveAction);
+    drag->setDragCursor(dragLabelPixmap(QPixmap(), Qt::CopyAction), Qt::CopyAction);
 
     const QPoint hotSpot((pixmap.width() / pixmap.devicePixelRatio()) / 2, 0);
     drag->setHotSpot(hotSpot);
@@ -1567,6 +1576,35 @@ void KItemListController::startDragging()
     QAccessible::updateAccessibility(&accessibilityEvent);
 
     Q_EMIT draggingFinished();
+}
+
+QPixmap KItemListController::dragLabelPixmap(const QPixmap &items, Qt::DropAction action)
+{
+    const bool copy = action == Qt::CopyAction;
+    const QString text = copy ? i18nc("@info:tooltip the dragged items are copied", "Copy") : i18nc("@info:tooltip the dragged items are moved", "Move");
+    QFont font = QApplication::font();
+    font.setBold(true);
+    const QFontMetrics metrics(font);
+    const QSize labelSize(metrics.horizontalAdvance(text) + 14, metrics.height() + 6);
+    const qreal ratio = items.isNull() ? qApp->devicePixelRatio() : items.devicePixelRatio();
+    const QSizeF itemsSize = items.isNull() ? QSizeF(0, 0) : QSizeF(items.size()) / ratio;
+    const QSize size(qMax(qRound(itemsSize.width()), labelSize.width() + 8), qRound(itemsSize.height()) + labelSize.height() + 2);
+    QPixmap result(size * ratio);
+    result.setDevicePixelRatio(ratio);
+    result.fill(Qt::transparent);
+    QPainter painter(&result);
+    painter.setRenderHint(QPainter::Antialiasing);
+    if (!items.isNull()) {
+        painter.drawPixmap(QPointF((size.width() - itemsSize.width()) / 2, 0), items);
+    }
+    const QRectF label(8, itemsSize.height() + 2, labelSize.width(), labelSize.height());
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(copy ? QColor(46, 160, 67) : QColor(207, 34, 46));
+    painter.drawRoundedRect(label, 4, 4);
+    painter.setPen(Qt::white);
+    painter.setFont(font);
+    painter.drawText(label, Qt::AlignCenter, text);
+    return result;
 }
 
 std::function<void(bool)> KItemListController::s_dragHook;

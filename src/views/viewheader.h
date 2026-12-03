@@ -44,6 +44,12 @@ public:
 Q_SIGNALS:
     /** Emitted when a button of a view mode is clicked. The container sets the mode, as it may have to replace the view for it. */
     void viewModeRequested(DolphinView::Mode mode);
+    /** Emitted when the button that shows the Miller columns again is clicked. */
+    void millerColumnsRequested();
+
+public:
+    /** Shows the button that brings the Miller columns back, for while they are hidden. */
+    void setMillerColumnsButtonShown(bool shown);
 
 private:
     void connectView();
@@ -60,6 +66,7 @@ private:
     DolphinView *m_view;
     DolphinUrlNavigator *m_navigator;
     QLabel *m_title = nullptr;
+    QToolButton *m_millerColumnsButton = nullptr;
     QLabel *m_counts = nullptr;
     /** The size of what is selected and of everything shown, under the buttons. */
     QLabel *m_sizes = nullptr;

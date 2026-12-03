@@ -91,6 +91,9 @@ public:
     /** Called with true right before a drag of items starts and with false when it ended. */
     static void setDragHook(const std::function<void(bool)> &hook);
     static std::function<void(bool)> dragHook();
+
+    /** @p items with OneCommander's label under them: a red "Move" or a green "Copy" for @p action. */
+    static QPixmap dragLabelPixmap(const QPixmap &items, Qt::DropAction action);
     KItemModelBase *model() const;
 
     void setView(KItemListView *view);

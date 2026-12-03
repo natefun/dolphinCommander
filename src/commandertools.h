@@ -165,26 +165,6 @@ private:
     QLineEdit *m_values[3];
 };
 
-/** Renames the given files by a pattern, with a preview. */
-class BatchRenameDialog : public QDialog
-{
-    Q_OBJECT
-public:
-    BatchRenameDialog(const KFileItemList &items, QWidget *parent);
-
-    /** The new names for the current pattern, in the order of the items. */
-    QStringList newNames() const;
-
-private:
-    void updatePreview();
-    void rename();
-
-    KFileItemList m_items;
-    QLineEdit *m_pattern;
-    QTableWidget *m_table;
-    QDialogButtonBox *m_buttons;
-};
-
 /** OneCommander's New File window (Ctrl+N): pick a template, give the file a name and create it, and open it if wanted. */
 class NewFromTemplateDialog : public QDialog
 {

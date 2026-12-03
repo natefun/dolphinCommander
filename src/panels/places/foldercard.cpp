@@ -4,11 +4,16 @@
 
 #include "foldercard.h"
 
+#include "views/draganddrophelper.h"
+
 #include <KIO/Global>
 #include <KLocalizedString>
 
 #include <QContextMenuEvent>
+#include <QDragEnterEvent>
+#include <QDropEvent>
 #include <QIcon>
+#include <QMimeData>
 #include <QMouseEvent>
 #include <QPainter>
 
@@ -23,6 +28,8 @@ FolderCard::FolderCard(QWidget *parent)
     : QWidget(parent)
     , m_title(i18nc("@title:group", "History"))
 {
+    // OneCommander takes drops on the folders of the sidebar: what is dropped goes into the folder under the cursor.
+    setAcceptDrops(true);
     setCursor(Qt::PointingHandCursor);
 }
 
@@ -146,6 +153,11 @@ void FolderCard::paintEvent(QPaintEvent *)
     for (int i = 0; i < m_urls.size(); ++i) {
         const QRect line = lineRect(i);
         const QUrl &url = m_urls.at(i);
+        if (i == m_dropIndex) {
+            painter.setPen(colors.color(QPalette::Highlight));
+            painter.setBrush(Qt::NoBrush);
+            painter.drawRoundedRect(QRectF(line).adjusted(-3.5, 0.5, 2.5, -0.5), 3, 3);
+        }
         const QString name = nameAt(i);
         // Folders have OneCommander's plain folder icon; the trash and the like keep their own.
         const QIcon icon = url.isLocalFile() ? folder : QIcon::fromTheme(KIO::iconNameForUrl(url), folder);
@@ -155,6 +167,59 @@ void FolderCard::paintEvent(QPaintEvent *)
                          Qt::AlignVCenter | Qt::AlignLeft,
                          painter.fontMetrics().elidedText(name, Qt::ElideMiddle, line.width() - 22));
     }
+}
+
+int FolderCard::dropIndexAt(const QPoint &pos) const
+{
+    for (int i = 0; i < m_urls.size(); ++i) {
+        if (lineRect(i).contains(pos)) {
+            const QUrl url = m_urls.at(i);
+            return url.isValid() && !url.isEmpty() && (url.isLocalFile() ? !url.toLocalFile().isEmpty() : true) ? i : -1;
+        }
+    }
+    return -1;
+}
+
+void FolderCard::dragEnterEvent(QDragEnterEvent *event)
+{
+    if (event->mimeData()->hasUrls()) {
+        event->acceptProposedAction();
+    }
+}
+
+void FolderCard::dragMoveEvent(QDragMoveEvent *event)
+{
+    const int index = dropIndexAt(event->position().toPoint());
+    if (index != m_dropIndex) {
+        m_dropIndex = index;
+        update();
+    }
+    if (index >= 0) {
+        event->acceptProposedAction();
+    } else {
+        event->ignore();
+    }
+}
+
+void FolderCard::dragLeaveEvent(QDragLeaveEvent *event)
+{
+    Q_UNUSED(event)
+    m_dropIndex = -1;
+    update();
+}
+
+void FolderCard::dropEvent(QDropEvent *event)
+{
+    const int index = dropIndexAt(event->position().toPoint());
+    m_dropIndex = -1;
+    update();
+    if (index < 0) {
+        event->ignore();
+        return;
+    }
+    const int i = index;
+    DragAndDropHelper::dropUrls(m_urls.at(i), event, window());
+    event->acceptProposedAction();
 }
 
 void FolderCard::mousePressEvent(QMouseEvent *event)

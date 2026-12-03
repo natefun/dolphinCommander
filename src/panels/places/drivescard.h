@@ -62,6 +62,10 @@ Q_SIGNALS:
 protected:
     void paintEvent(QPaintEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;
+    void dragEnterEvent(QDragEnterEvent *event) override;
+    void dragMoveEvent(QDragMoveEvent *event) override;
+    void dragLeaveEvent(QDragLeaveEvent *event) override;
+    void dropEvent(QDropEvent *event) override;
     void showEvent(QShowEvent *event) override;
     void contextMenuEvent(QContextMenuEvent *event) override;
 
@@ -78,6 +82,9 @@ private:
     void refresh();
     static QString displayName(const Drive &drive);
     QRect lineRect(int index) const;
+    /** The line a drop at @p pos goes to, or -1. */
+    int dropIndexAt(const QPoint &pos) const;
+    int m_dropIndex = -1;
     QRect menuRect() const;
     void activate(int index);
 

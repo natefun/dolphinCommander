@@ -4,6 +4,8 @@
 
 #include "drivescard.h"
 
+#include "views/draganddrophelper.h"
+
 #include "commandersettings.h"
 #include "dolphinplacesmodelsingleton.h"
 
@@ -13,9 +15,12 @@
 
 #include <QContextMenuEvent>
 #include <QDir>
+#include <QDragEnterEvent>
+#include <QDropEvent>
 #include <QIcon>
 #include <QLocale>
 #include <QMenu>
+#include <QMimeData>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QSet>
@@ -33,6 +38,8 @@ constexpr int Margin = 8;
 DrivesCard::DrivesCard(QWidget *parent)
     : QWidget(parent)
 {
+    // OneCommander takes drops on the folders of the sidebar: what is dropped goes into the folder under the cursor.
+    setAcceptDrops(true);
     setCursor(Qt::PointingHandCursor);
     m_timer = new QTimer(this);
     m_timer->setInterval(15000);
@@ -118,8 +125,14 @@ void DrivesCard::refresh()
         if (type == "tmpfs" || type == "devtmpfs" || type == "squashfs" || type == "overlay" || type.startsWith("fuse.portal")) {
             continue;
         }
+        // The system's own mounts are left out; what the desktop mounts for the user (/run/media/<user>/…) is a drive.
+        const bool userMedia = path.startsWith(QLatin1String("/run/media/"));
         if (path.startsWith(QLatin1String("/boot")) || path.startsWith(QLatin1String("/sys")) || path.startsWith(QLatin1String("/proc"))
-            || path.startsWith(QLatin1String("/run")) || path.startsWith(QLatin1String("/var/lib")) || path.startsWith(QLatin1String("/snap"))) {
+            || (path.startsWith(QLatin1String("/run")) && !userMedia) || path.startsWith(QLatin1String("/var/lib"))
+            || path.startsWith(QLatin1String("/snap"))) {
+            continue;
+        }
+        if (type == "nsfs" || type.startsWith("fuse.gvfs")) {
             continue;
         }
         const QByteArray device = volume.device();
@@ -159,7 +172,19 @@ void DrivesCard::refresh()
             continue;
         }
         if (!places->setupNeeded(index)) {
-            continue; // Mounted somewhere this card leaves out.
+            // A disk of the places that is mounted where the list above does not look: a drive all the same.
+            const QStorageInfo volume(path);
+            if (path.isEmpty() || !volume.isValid() || !volume.isReady() || volume.bytesTotal() <= 0) {
+                continue;
+            }
+            Drive drive;
+            drive.path = path;
+            drive.name = places->text(index);
+            drive.icon = places->icon(index);
+            drive.total = volume.bytesTotal();
+            drive.used = volume.bytesTotal() - volume.bytesAvailable();
+            drives << drive;
+            continue;
         }
         Drive drive;
         drive.name = places->text(index);
@@ -189,9 +214,9 @@ void DrivesCard::showEvent(QShowEvent *event)
 
 QString DrivesCard::displayName(const Drive &drive)
 {
-    // OneCommander's "Drive pane title display": the drive (its letter there, its mount point here), the name with it, or
-    // the name alone. A drive that is not mounted has only its name.
-    const QString format = CommanderSettings::stringValue(QStringLiteral("DrivePaneTitle"), QStringLiteral("mount"));
+    // OneCommander's "Drive pane title display": the name, the mount point (the drive letter there), or both. A drive that is not mounted has only its name.
+    // The name by default: OneCommander's short drive letter is a name here, the mount points being long paths.
+    const QString format = CommanderSettings::stringValue(QStringLiteral("DrivePaneTitle"), QStringLiteral("name"));
     if (drive.path.isEmpty() || format == QLatin1String("name")) {
         return drive.name;
     }
@@ -275,6 +300,11 @@ void DrivesCard::paintEvent(QPaintEvent *)
     for (int i = 0; i < m_drives.size(); ++i) {
         const Drive &drive = m_drives.at(i);
         const QRect fullLine = lineRect(i);
+        if (i == m_dropIndex) {
+            painter.setPen(colors.color(QPalette::Highlight));
+            painter.setBrush(Qt::NoBrush);
+            painter.drawRoundedRect(QRectF(fullLine).adjusted(-3.5, 0.5, 2.5, -0.5), 3, 3);
+        }
         if (!currentMount.isEmpty() && QDir::cleanPath(drive.path) == currentMount) {
             QColor frame = colors.color(QPalette::Highlight);
             painter.setPen(frame);
@@ -337,6 +367,59 @@ void DrivesCard::contextMenuEvent(QContextMenuEvent *event)
         }
     }
     Q_EMIT menuRequested(event->globalPos());
+}
+
+int DrivesCard::dropIndexAt(const QPoint &pos) const
+{
+    for (int i = 0; i < m_drives.size(); ++i) {
+        if (lineRect(i).contains(pos)) {
+            const QUrl url = QUrl::fromLocalFile(m_drives.at(i).path);
+            return url.isValid() && !url.isEmpty() && (url.isLocalFile() ? !url.toLocalFile().isEmpty() : true) ? i : -1;
+        }
+    }
+    return -1;
+}
+
+void DrivesCard::dragEnterEvent(QDragEnterEvent *event)
+{
+    if (event->mimeData()->hasUrls()) {
+        event->acceptProposedAction();
+    }
+}
+
+void DrivesCard::dragMoveEvent(QDragMoveEvent *event)
+{
+    const int index = dropIndexAt(event->position().toPoint());
+    if (index != m_dropIndex) {
+        m_dropIndex = index;
+        update();
+    }
+    if (index >= 0) {
+        event->acceptProposedAction();
+    } else {
+        event->ignore();
+    }
+}
+
+void DrivesCard::dragLeaveEvent(QDragLeaveEvent *event)
+{
+    Q_UNUSED(event)
+    m_dropIndex = -1;
+    update();
+}
+
+void DrivesCard::dropEvent(QDropEvent *event)
+{
+    const int index = dropIndexAt(event->position().toPoint());
+    m_dropIndex = -1;
+    update();
+    if (index < 0) {
+        event->ignore();
+        return;
+    }
+    const int i = index;
+    DragAndDropHelper::dropUrls(QUrl::fromLocalFile(m_drives.at(i).path), event, window());
+    event->acceptProposedAction();
 }
 
 void DrivesCard::mousePressEvent(QMouseEvent *event)

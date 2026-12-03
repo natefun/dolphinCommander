@@ -58,6 +58,12 @@ ViewHeader::ViewHeader(DolphinView *view, DolphinUrlNavigator *navigator, QWidge
     m_title->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     titleRow->addWidget(m_title, 1);
     addTitleButtons(titleRow);
+    // OneCommander's column toggle at the end of the row: while the Miller columns are hidden, the way to show them
+    // again (the container hides it while they show and has a toggle on their row then).
+    m_millerColumnsButton = createButton(this, QStringLiteral("view-split-left-right"), i18nc("@info:tooltip", "Show the parent folders as columns"));
+    m_millerColumnsButton->setObjectName(QStringLiteral("headerMillerColumns"));
+    connect(m_millerColumnsButton, &QToolButton::clicked, this, &ViewHeader::millerColumnsRequested);
+    titleRow->addWidget(m_millerColumnsButton);
 
     auto *countsRow = new QHBoxLayout;
     countsRow->setSpacing(0);
@@ -233,6 +239,11 @@ void ViewHeader::updateCounts()
         }
     }
     m_sizes->setText(selected > 0 ? QStringLiteral("%1 / %2").arg(KIO::convertSize(selectedSize), KIO::convertSize(total)) : KIO::convertSize(total));
+}
+
+void ViewHeader::setMillerColumnsButtonShown(bool shown)
+{
+    m_millerColumnsButton->setVisible(shown);
 }
 
 void ViewHeader::addTitleButtons(QBoxLayout *row)

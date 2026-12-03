@@ -4,6 +4,8 @@
 
 #include "columnsstrip.h"
 
+#include "draganddrophelper.h"
+
 #include "commandersettings.h"
 
 #include "kitemviews/kfileitemlistview.h"
@@ -19,9 +21,11 @@
 #include <KNotificationJobUiDelegate>
 
 #include <QApplication>
+#include <QDropEvent>
 #include <QEasingCurve>
 #include <QElapsedTimer>
 #include <QEnterEvent>
+#include <QGraphicsSceneDragDropEvent>
 #include <QLabel>
 #include <QMouseEvent>
 #include <QPainter>
@@ -665,6 +669,24 @@ ColumnsStrip::Column ColumnsStrip::createColumn(const QUrl &url, KFileItemModel 
         connect(container, &QObject::destroyed, column.model, &QObject::deleteLater);
     }
     connect(container, &QObject::destroyed, column.controller, &QObject::deleteLater);
+
+    // OneCommander takes drops on the folders of the column pane: into a folder that is dropped onto, or into the
+    // folder of the column when dropped beside its items.
+    connect(column.controller,
+            &KItemListController::itemDropEvent,
+            this,
+            [this, model = QPointer<KFileItemModel>(column.model), url](int index, QGraphicsSceneDragDropEvent *event) {
+                QUrl destination = url;
+                if (model && index >= 0) {
+                    const KFileItem item = model->fileItem(index);
+                    if (!item.isNull() && item.isDir()) {
+                        destination = item.url();
+                    }
+                }
+                QDropEvent dropEvent(event->pos().toPoint(), event->possibleActions(), event->mimeData(), event->buttons(), event->modifiers());
+                dropEvent.setDropAction(event->dropAction());
+                DragAndDropHelper::dropUrls(destination, &dropEvent, window());
+            });
 
     // Column storage may be reallocated, so look the column up by url when it is used.
     const QUrl columnUrl = url;

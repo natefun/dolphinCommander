@@ -33,6 +33,7 @@
 #include "dolphintabpage.h"
 #include "dolphinurlnavigatorscontroller.h"
 #include "dolphinviewcontainer.h"
+#include "fileautomator.h"
 #include "global.h"
 #include "jobqueue.h"
 #include "middleclickactioneventfilter.h"
@@ -3873,14 +3874,17 @@ void DolphinMainWindow::showDuplicateFinder()
 
 void DolphinMainWindow::showBatchRename()
 {
+    // OneCommander's File Automator: it opens with the selected files, and takes more dropped onto it.
     const KFileItemList items = m_activeViewContainer->view()->selectedItems();
-    if (items.isEmpty()) {
-        m_activeViewContainer->showMessage(i18nc("@info", "Select the items to rename."), KMessageWidget::Information);
-        return;
-    }
-    auto *dialog = new BatchRenameDialog(items, this);
+    auto *dialog = new FileAutomatorDialog(items, this);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
-    dialog->open();
+    connect(dialog, &FileAutomatorDialog::processed, this, [this]() {
+        m_activeViewContainer->reload();
+        if (DolphinViewContainer *other = inactiveViewContainer()) {
+            other->reload();
+        }
+    });
+    dialog->show();
 }
 
 void DolphinMainWindow::runArk(bool unpack)
@@ -5486,8 +5490,8 @@ void DolphinMainWindow::setupActions()
     connect(duplicates, &QAction::triggered, this, &DolphinMainWindow::showDuplicateFinder);
 
     QAction *batchRename = actionCollection()->addAction(QStringLiteral("batch_rename"));
-    batchRename->setText(i18nc("@action:inmenu", "Rename by Pattern…"));
-    batchRename->setToolTip(i18nc("@info:tooltip", "Rename the selected items by a pattern, with a preview."));
+    batchRename->setText(i18nc("@action:inmenu", "File Automator…"));
+    batchRename->setToolTip(i18nc("@info:tooltip", "Rename, move, convert or run a script with the selected items, by rules, with a preview."));
     batchRename->setIcon(QIcon::fromTheme(QStringLiteral("edit-rename")));
     actionCollection()->setDefaultShortcut(batchRename, Qt::CTRL | Qt::SHIFT | Qt::Key_F6);
     connect(batchRename, &QAction::triggered, this, &DolphinMainWindow::showBatchRename);
