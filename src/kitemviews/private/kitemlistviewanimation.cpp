@@ -107,8 +107,9 @@ void KItemListViewAnimation::start(QGraphicsWidget *widget, AnimationType type, 
     // OneCommander's "Enable Animations" and "Animation duration (ms)".
     if (CommanderSettings::has(QStringLiteral("EnableAnimations")) && !CommanderSettings::boolValue(QStringLiteral("EnableAnimations"), true)) {
         animationDuration = 1;
-    } else if (CommanderSettings::has(QStringLiteral("AnimationDuration"))) {
-        animationDuration = qMax(1, CommanderSettings::intValue(QStringLiteral("AnimationDuration"), animationDuration));
+    } else if (animationDuration > 1) {
+        // OneCommander's 250 ms unless the setting says otherwise (and none while the desktop turns animations off).
+        animationDuration = qMax(1, CommanderSettings::intValue(QStringLiteral("AnimationDuration"), 250));
     }
 
     switch (type) {

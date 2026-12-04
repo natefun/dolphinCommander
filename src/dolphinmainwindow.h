@@ -682,6 +682,8 @@ private Q_SLOTS:
     /** Sets the style sheet of the whole program (Qt's CSS-like language); empty removes it. */
     void applyStyleSheet(const QString &styleSheet);
     void editStyleSheet();
+    /** OneCommander's "Open new or saved window" menu, under @p anchor. */
+    void showNewWindowMenu(QWidget *anchor);
     /** Writes the color theme, the custom colors, the text size and the icon theme into a file that can be shared, and reads such a file. */
     bool exportTheme(const QString &path);
     bool importTheme(const QString &path);

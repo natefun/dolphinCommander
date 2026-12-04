@@ -1831,7 +1831,7 @@ void DolphinView::slotMouseButtonPressed(int itemIndex, Qt::MouseButtons buttons
 
 void DolphinView::slotSelectedItemTextPressed(int index)
 {
-    if (GeneralSettings::renameInline() && CommanderSettings::boolValue(QStringLiteral("RenameItemsOnSecondClick"), false)
+    if (GeneralSettings::renameInline() && CommanderSettings::boolValue(QStringLiteral("RenameItemsOnSecondClick"), true)
         && !m_container->controller()->singleClickActivationFor(index)) {
         const KFileItem item = m_model->fileItem(index);
         const KFileItemListProperties capabilities(KFileItemList() << item);

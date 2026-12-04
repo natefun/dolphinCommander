@@ -120,17 +120,18 @@ void KFileItemModelFilter::setHiddenRulesActive(bool active)
 
 void KFileItemModelFilter::reloadHiddenRules()
 {
-    auto list = [](const QString &key) {
-        QStringList items = CommanderSettings::stringValue(key).split(QLatin1Char(','), Qt::SkipEmptyParts);
+    auto list = [](const QString &key, const QString &defaultValue) {
+        QStringList items = CommanderSettings::stringValue(key, defaultValue).split(QLatin1Char(','), Qt::SkipEmptyParts);
         for (QString &item : items) {
             item = item.trimmed();
         }
         items.removeAll(QString());
         return items;
     };
-    m_hiddenPrefixes = list(QStringLiteral("HiddenFilesPrefixList"));
-    m_hiddenNames = list(QStringLiteral("HiddenFilesList"));
-    m_hiddenExtensions = list(QStringLiteral("HiddenFilesExtList"));
+    // OneCommander's defaults: Office's "~$" lock files and .tmp/.temp files are hidden.
+    m_hiddenPrefixes = list(QStringLiteral("HiddenFilesPrefixList"), QStringLiteral("~$"));
+    m_hiddenNames = list(QStringLiteral("HiddenFilesList"), QString());
+    m_hiddenExtensions = list(QStringLiteral("HiddenFilesExtList"), QStringLiteral("tmp,temp"));
     for (QString &extension : m_hiddenExtensions) {
         extension = extension.startsWith(QLatin1Char('.')) ? extension.mid(1).toLower() : extension.toLower();
     }

@@ -39,7 +39,7 @@ bool colorTagBackgrounds()
                 tinted = CommanderSettings::stringValue(key, QStringLiteral("tag")) != QLatin1String("none");
             }
         });
-        return CommanderSettings::stringValue(QStringLiteral("ItemBackgroundColorSource"), QStringLiteral("tag")) != QLatin1String("none");
+        return CommanderSettings::stringValue(QStringLiteral("ItemBackgroundColorSource"), QStringLiteral("none")) != QLatin1String("none");
     }();
     return tinted;
 }

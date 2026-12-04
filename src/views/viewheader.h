@@ -41,6 +41,16 @@ public:
     /** Gives the header the actions by name of the window @p from is in, for the buttons next to the folder name. */
     static void setActionProvider(std::function<QAction *(QWidget *from, const QString &name)> provider);
 
+    /**
+     * OneCommander's file views: "name-only", "default", "detailed", "thumbs-details", "adaptive" and
+     * "thumbnail-grid". The mode a file view needs; the view has to be switched to it first.
+     */
+    static DolphinView::Mode fileViewMode(const QString &fileView);
+    /** Gives @p view the previews, columns and size of @p fileView (its mode is set apart, see fileViewMode()). */
+    static void applyFileView(DolphinView *view, const QString &fileView);
+    /** The file view @p view looks like, or an empty string for none of them. */
+    static QString fileViewOf(const DolphinView *view);
+
 Q_SIGNALS:
     /** Emitted when a button of a view mode is clicked. The container sets the mode, as it may have to replace the view for it. */
     void viewModeRequested(DolphinView::Mode mode);
@@ -76,6 +86,9 @@ private:
     QList<QToolButton *> m_modeButtons;
     /** OneCommander's toggle for listing folders above files, shown when the settings ask for it. */
     QToolButton *m_foldersFirst = nullptr;
+    /** OneCommander's A-Z and Z-A buttons after it: the order of the current sorting. */
+    QToolButton *m_ascending = nullptr;
+    QToolButton *m_descending = nullptr;
     QHash<QByteArray, QToolButton *> m_sortButtons;
 };
 

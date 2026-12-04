@@ -502,7 +502,7 @@ void ViewProperties::applyCommanderDefaults()
     }
 
     // OneCommander's "Inherit files view": a folder with nothing saved takes the view and sorting of the nearest parent that has.
-    if (CommanderSettings::boolValue(QStringLiteral("InheritFilesView"), false) && m_url.isLocalFile()) {
+    if (CommanderSettings::boolValue(QStringLiteral("InheritFilesView"), true) && m_url.isLocalFile()) {
         QDir dir(m_url.toLocalFile());
         while (dir.cdUp()) {
             ViewProperties parent(QUrl::fromLocalFile(dir.path()));

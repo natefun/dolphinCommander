@@ -72,3 +72,15 @@ DolphinMainWindowTest::testThumbnailAfterRename()
 # Sidebar shows it. These tests wait for that list to show up with the sidebar.
 DolphinMainWindowTest::testFocusPlacesPanel()
 DolphinMainWindowTest::testPlacesPanelWidthResistance()
+
+# OneCommander's "After renaming or updating file: Keep file location in the list" is the default, so a
+# renamed or changed item stays where it is until the folder is sorted again.
+KFileItemModelTest::testRefreshItemsWithFilter()
+KFileItemModelTest::testResortAfterChangingName()
+KFileItemModelTest::testSetDataWithModifiedSortRole(Index 0: Rating 5)
+KFileItemModelTest::testSetDataWithModifiedSortRole(Index 0: Rating 8)
+KFileItemModelTest::testSetDataWithModifiedSortRole(Index 2: Rating 1)
+KFileItemModelTest::testSetDataWithModifiedSortRole(Index 2: Rating 3)
+
+# OneCommander's "Clicking outside during rename operation should: Cancel rename" is the default.
+KItemListRoleEditorTest::finishesEditingWhenTheFocusMovesOnInTheSameWindow()

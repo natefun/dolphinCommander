@@ -224,6 +224,7 @@ private Q_SLOTS:
     void testTheFileAutomatorRenamesAndMoves();
     void testColumnTitlesOpenTheirFolders();
     void testThePathEditorIsOneCommanders();
+    void testTheNavigationRowAndDefaultsAreOneCommanders();
     void testLinksAreMadeFromTheClipboard();
     void testAFileTellsItsMetadata();
     void testAWorkspaceRemembersTheLayoutAndPosition();
@@ -431,17 +432,18 @@ void DolphinCommanderFeaturesTest::testSettingsChangeWhatTheProgramDoes()
     QVERIFY(!network->isHidden());
     CommanderSettings::remove(QStringLiteral("ShowNetworksInSidebar"));
 
-    // The Scripts button appears when it is asked for.
-    auto *scripts = window.findChild<QToolButton *>(QStringLiteral("scripts_menu"));
-    QVERIFY(scripts);
-    CommanderSettings::setValue(QStringLiteral("ShowScriptsButton"), true);
-    QVERIFY(!scripts->isHidden());
-    CommanderSettings::remove(QStringLiteral("ShowScriptsButton"));
-    QVERIFY(scripts->isHidden());
-
     // Tabs show the full path when asked to.
     window.openDirectories(QList<QUrl>{QUrl::fromLocalFile(QDir::tempPath())}, false);
     QTRY_VERIFY_WITH_TIMEOUT(window.activeViewContainer(), 5000);
+    // The Scripts button at the end of the folder's buttons shows unless "Show Scripts button" is off.
+    auto *scripts = window.findChild<QToolButton *>(QStringLiteral("headerScripts"));
+    QVERIFY(scripts);
+    QVERIFY(!scripts->isHidden());
+    CommanderSettings::setValue(QStringLiteral("ShowScriptsButton"), false);
+    QVERIFY(scripts->isHidden());
+    CommanderSettings::remove(QStringLiteral("ShowScriptsButton"));
+    QVERIFY(!scripts->isHidden());
+
     DolphinTabWidget *tabsWithATab = nullptr;
     const auto tabWidgets = window.findChildren<DolphinTabWidget *>();
     for (DolphinTabWidget *tabs : tabWidgets) {
@@ -471,6 +473,7 @@ void DolphinCommanderFeaturesTest::testSettingsChangeWhatTheProgramDoes()
     }
     QVERIFY(activeTabs);
     const int tabsNow = activeTabs->count();
+    CommanderSettings::setValue(QStringLiteral("SwitchToNewTab"), false);
     Q_EMIT middleContainer->view()->tabRequested(QUrl::fromLocalFile(QStringLiteral("/etc")));
     QCOMPARE(activeTabs->count(), tabsNow + 1);
     QVERIFY(activeTabs->currentTabPage()->activeViewContainer()->url().toLocalFile() != QStringLiteral("/etc"));
@@ -735,8 +738,9 @@ void DolphinCommanderFeaturesTest::testAFolderCanInheritItsParentsViewAndShowThe
         props.save();
     }
     const QUrl child = QUrl::fromLocalFile(parent.path() + QStringLiteral("/child"));
+    CommanderSettings::setValue(QStringLiteral("InheritFilesView"), false);
     QVERIFY(ViewProperties(child).viewMode() != DolphinView::CompactView);
-    CommanderSettings::setValue(QStringLiteral("InheritFilesView"), true);
+    CommanderSettings::remove(QStringLiteral("InheritFilesView")); // on, as in OneCommander
     QCOMPARE(int(ViewProperties(child).viewMode()), int(DolphinView::CompactView));
 
     // The details view shows the date modified unless the date created is asked for.
@@ -756,14 +760,14 @@ void DolphinCommanderFeaturesTest::testClickingOutsideARenameRenamesOrCancels()
     QSignalSpy finished(&editor, &KItemListRoleEditor::roleEditingFinished);
     QSignalSpy canceled(&editor, &KItemListRoleEditor::roleEditingCanceled);
 
-    // By default a click elsewhere finishes the rename.
+    // By default (OneCommander's "Cancel rename") a click elsewhere cancels the rename.
     QFocusEvent out(QEvent::FocusOut, Qt::MouseFocusReason);
     QApplication::sendEvent(&editor, &out);
-    QCOMPARE(finished.count(), 1);
-    QCOMPARE(canceled.count(), 0);
+    QCOMPARE(finished.count(), 0);
+    QCOMPARE(canceled.count(), 1);
 
-    // With the setting "cancel rename" it is cancelled instead.
-    CommanderSettings::setValue(QStringLiteral("RenameOnLostFocus"), QStringLiteral("cancel"));
+    // With the setting "Rename" it finishes instead.
+    CommanderSettings::setValue(QStringLiteral("RenameOnLostFocus"), QStringLiteral("rename"));
     QApplication::sendEvent(&editor, &out);
     CommanderSettings::remove(QStringLiteral("RenameOnLostFocus"));
     QCOMPARE(finished.count(), 1);
@@ -796,6 +800,8 @@ void DolphinCommanderFeaturesTest::testALongNameIsCutShortAndKeepsItsExtension()
     const QString longName = QString(60, QLatin1Char('a')) + QStringLiteral(".txt");
     editor.setPlainText(longName);
     QSignalSpy finished(&editor, &KItemListRoleEditor::roleEditingFinished);
+    CommanderSettings::setValue(QStringLiteral("RenameOnLostFocus"), QStringLiteral("rename"));
+    CommanderSettings::setValue(QStringLiteral("LimitFileNameLength"), false);
     auto finish = [&]() {
         QApplication::sendEvent(&editor, new QFocusEvent(QEvent::FocusOut, Qt::MouseFocusReason));
         return finished.takeLast().at(1).value<EditResult>().newName;
@@ -804,6 +810,7 @@ void DolphinCommanderFeaturesTest::testALongNameIsCutShortAndKeepsItsExtension()
     CommanderSettings::setValue(QStringLiteral("LimitFileNameLength"), true);
     CommanderSettings::setValue(QStringLiteral("MaximumFilenameLength"), 20);
     const auto cleanUp = qScopeGuard([]() {
+        CommanderSettings::remove(QStringLiteral("RenameOnLostFocus"));
         CommanderSettings::remove(QStringLiteral("LimitFileNameLength"));
         CommanderSettings::remove(QStringLiteral("MaximumFilenameLength"));
     });
@@ -1054,9 +1061,9 @@ void DolphinCommanderFeaturesTest::testMenuPaddingLiveSortAndHistorySettings()
 
     // "Context Menu Item padding" puts room around the entries of every menu.
     CommanderSettings::setValue(QStringLiteral("ContextMenuItemPadding"), 10);
-    QTRY_VERIFY(qApp->styleSheet().contains(QStringLiteral("QMenu::item { padding: 12px")));
-    CommanderSettings::setValue(QStringLiteral("ContextMenuItemPadding"), 0);
-    QTRY_VERIFY(!qApp->styleSheet().contains(QStringLiteral("QMenu::item { padding: 12px")));
+    QTRY_VERIFY(qApp->styleSheet().contains(QStringLiteral("QMenu::item { padding: 11px")));
+    CommanderSettings::setValue(QStringLiteral("ContextMenuItemPadding"), 1);
+    QTRY_VERIFY(!qApp->styleSheet().contains(QStringLiteral("QMenu::item { padding:")));
 
     // "Remove duplicates from tab's path history": a folder visited twice is in the "≡" menu once, or twice.
     window.openDirectories({m_testDir->url()}, false);
@@ -1083,9 +1090,9 @@ void DolphinCommanderFeaturesTest::testMenuPaddingLiveSortAndHistorySettings()
         }
         return count;
     };
+    QCOMPARE(historyEntries(), 2); // OneCommander keeps the duplicates
+    CommanderSettings::setValue(QStringLiteral("RemoveDuplicatesFromTabsHistory"), true);
     QCOMPARE(historyEntries(), 1);
-    CommanderSettings::setValue(QStringLiteral("RemoveDuplicatesFromTabsHistory"), false);
-    QCOMPARE(historyEntries(), 2);
 
     // "After renaming or updating file: Keep file location in the list": a file that grows stays where it is in a
     // list sorted by size, instead of going down to its new place.
@@ -1272,7 +1279,7 @@ void DolphinCommanderFeaturesTest::testItemColoringFocusAndFolderThumbnails()
         }
     });
     // "Item coloring": a color tag tints the row, or not.
-    QVERIFY(KItemListWidget::colorTagBackgroundsShown());
+    QVERIFY(!KItemListWidget::colorTagBackgroundsShown()); // OneCommander's "None"
     CommanderSettings::setValue(QStringLiteral("ItemBackgroundColorSource"), QStringLiteral("none"));
     QVERIFY(!KItemListWidget::colorTagBackgroundsShown());
     CommanderSettings::setValue(QStringLiteral("ItemBackgroundColorSource"), QStringLiteral("tag"));
@@ -1651,27 +1658,48 @@ void DolphinCommanderFeaturesTest::testDraggingIsOneCommanders()
 
 void DolphinCommanderFeaturesTest::testTheHeaderSwitchesToColumnsAndBack()
 {
-    // The columns view is another view, so the header has to ask the container for it and then
-    // follow the view that replaced the one it had.
-    QToolButton *columns = headerModeButton(DolphinView::ColumnsView);
-    QVERIFY(columns);
-    columns->click();
-    QVERIFY(qobject_cast<DolphinColumnsView *>(m_container->view()));
-    waitForViewReady(m_container);
+    // The header's buttons are OneCommander's file views. From the columns view (another view) the header
+    // has to ask the container for the mode and then follow the view that replaced the one it had.
+    auto *header = m_container->findChild<ViewHeader *>();
+    QVERIFY(header);
+    auto *defaultView = header->findChild<QToolButton *>(QStringLiteral("headerFileView-default"));
+    auto *thumbs = header->findChild<QToolButton *>(QStringLiteral("headerFileView-thumbs-details"));
+    auto *adaptive = header->findChild<QToolButton *>(QStringLiteral("headerFileView-adaptive"));
+    auto *grid = header->findChild<QToolButton *>(QStringLiteral("headerFileView-thumbnail-grid"));
+    QVERIFY(defaultView && thumbs && adaptive && grid);
+    QCOMPARE(defaultView->toolTip(), QStringLiteral("Default"));
+    QCOMPARE(thumbs->toolTip(), QStringLiteral("Thumbs+Details"));
+    QCOMPARE(adaptive->toolTip(), QStringLiteral("Adaptive"));
+    QCOMPARE(grid->toolTip(), QStringLiteral("ThumbnailGrid"));
 
-    QToolButton *details = headerModeButton(DolphinView::DetailsView);
-    QVERIFY(details);
-    details->click();
-    QVERIFY(!qobject_cast<DolphinColumnsView *>(m_container->view()));
-    QCOMPARE(m_container->view()->viewMode(), DolphinView::DetailsView);
-    QVERIFY(details->isChecked());
-
-    // A switch that does not come from the header shows in it too, which it only can if it
-    // follows the view that took the place of the old one.
     m_container->setViewMode(DolphinView::ColumnsView);
     QVERIFY(qobject_cast<DolphinColumnsView *>(m_container->view()));
-    QTRY_VERIFY(columns->isChecked());
-    QVERIFY(!details->isChecked());
+    waitForViewReady(m_container);
+    QTRY_VERIFY(!defaultView->isChecked() && !thumbs->isChecked() && !adaptive->isChecked() && !grid->isChecked());
+
+    defaultView->click();
+    QVERIFY(!qobject_cast<DolphinColumnsView *>(m_container->view()));
+    QCOMPARE(m_container->view()->viewMode(), DolphinView::DetailsView);
+    QVERIFY(!m_container->view()->previewsShown());
+    QVERIFY(defaultView->isChecked());
+
+    thumbs->click();
+    QCOMPARE(m_container->view()->viewMode(), DolphinView::DetailsView);
+    QVERIFY(m_container->view()->previewsShown());
+    QVERIFY(thumbs->isChecked() && !defaultView->isChecked());
+    adaptive->click();
+    QVERIFY(adaptive->isChecked() && !thumbs->isChecked());
+    grid->click();
+    QCOMPARE(m_container->view()->viewMode(), DolphinView::IconsView);
+    QVERIFY(grid->isChecked());
+    defaultView->click();
+    QVERIFY(defaultView->isChecked());
+
+    // A switch that does not come from the header shows in it too.
+    m_container->setViewMode(DolphinView::ColumnsView);
+    QVERIFY(qobject_cast<DolphinColumnsView *>(m_container->view()));
+    QTRY_VERIFY(!defaultView->isChecked());
+    m_container->setViewMode(DolphinView::DetailsView);
 }
 
 void DolphinCommanderFeaturesTest::testTheMillerColumnsFollowASwappedView()
@@ -1966,7 +1994,7 @@ void DolphinCommanderFeaturesTest::testTheMainToolbarHasOneCommandersButtons()
     QCOMPARE(tips,
              QStringList({QStringLiteral("Program settings"),
                           QStringLiteral("About/Help"),
-                          QStringLiteral("Switch between Standard and Columns layouts"),
+                          QStringLiteral("Window layout"),
                           QStringLiteral("Search files starting from currently opened folder"),
                           QStringLiteral("File Automator"),
                           QStringLiteral("Open new or saved window")}));
@@ -2146,7 +2174,7 @@ void DolphinCommanderFeaturesTest::testTheFavoritesPanelKeepsAHistoryAndAliases(
         for (int i = 0; i < 30; ++i) {
             panel.addHistory(QUrl::fromLocalFile(QStringLiteral("/tmp/many%1").arg(i)));
         }
-        QCOMPARE(panel.history().size(), 20);
+        QCOMPARE(panel.history().size(), 8);
         QCOMPARE(panel.history().first(), QUrl::fromLocalFile(QStringLiteral("/tmp/many29")));
 
         panel.addFavorite(a, QStringLiteral("Work"));
@@ -2157,7 +2185,7 @@ void DolphinCommanderFeaturesTest::testTheFavoritesPanelKeepsAHistoryAndAliases(
     {
         // What was kept comes back, and a group made later goes in front of the history.
         FavoritesPanel panel;
-        QCOMPARE(panel.history().size(), 20);
+        QCOMPARE(panel.history().size(), 8);
         QCOMPARE(panel.topLevelItem(0)->child(0)->text(0), QStringLiteral("Alpha"));
         panel.addGroup(QStringLiteral("Home"));
         QCOMPARE(panel.groups(), QStringList({QStringLiteral("Work"), QStringLiteral("Home")}));
@@ -3491,11 +3519,13 @@ void DolphinCommanderFeaturesTest::testTheHeaderCanToggleFoldersAboveFiles()
     QVERIFY(header);
     QToolButton *toggle = nullptr;
     for (QToolButton *button : header->findChildren<QToolButton *>()) {
-        if (button->toolTip() == QLatin1String("List folders above files")) {
+        if (button->toolTip() == QLatin1String("Keep folders above files (On/Off)")) {
             toggle = button;
         }
     }
     QVERIFY(toggle);
+    QVERIFY(!toggle->isHidden()); // shown, as in OneCommander's own configuration
+    CommanderSettings::setValue(QStringLiteral("ShowKeepFoldersOnTopToggle"), false);
     QVERIFY(toggle->isHidden());
     CommanderSettings::setValue(QStringLiteral("ShowKeepFoldersOnTopToggle"), true);
     QVERIFY(!toggle->isHidden());
@@ -3641,6 +3671,10 @@ void DolphinCommanderFeaturesTest::testJobsRunOneAfterAnother()
 
 void DolphinCommanderFeaturesTest::testColorLabelsAndAgeStripesArePainted()
 {
+    CommanderSettings::setValue(QStringLiteral("ItemBackgroundColorSource"), QStringLiteral("tag"));
+    const auto restoreColoring = qScopeGuard([]() {
+        CommanderSettings::remove(QStringLiteral("ItemBackgroundColorSource"));
+    });
     const KFileItemList items = m_container->view()->items();
     QVERIFY(!items.isEmpty());
     const QString path = items.first().localPath();
@@ -3921,7 +3955,12 @@ void DolphinCommanderFeaturesTest::testToDosFileViewsAndLayoutsWork()
     QVERIFY(applyView(QStringLiteral("Thumbnail Grid")));
     QTRY_COMPARE(window.activeViewContainer()->view()->viewMode(), DolphinView::IconsView);
     QVERIFY(window.activeViewContainer()->view()->previewsShown());
-    QVERIFY(applyView(QStringLiteral("Details")));
+    QVERIFY(applyView(QStringLiteral("Thumbs+Details")));
+    QTRY_COMPARE(window.activeViewContainer()->view()->viewMode(), DolphinView::DetailsView);
+    QVERIFY(window.activeViewContainer()->view()->previewsShown());
+    QVERIFY(applyView(QStringLiteral("Detailed")));
+    QVERIFY(window.activeViewContainer()->view()->visibleRoles().contains("creationtime"));
+    QVERIFY(applyView(QStringLiteral("Default")));
     QTRY_COMPARE(window.activeViewContainer()->view()->viewMode(), DolphinView::DetailsView);
     QVERIFY(!window.activeViewContainer()->view()->previewsShown());
 
@@ -5084,7 +5123,15 @@ void DolphinCommanderFeaturesTest::testTheQuickViewSeeksAndStepsThroughSound()
     QVERIFY(qAbs(quick.mediaDuration() - 20000) < 500);
     QCOMPARE(quick.shownName(), QStringLiteral("silence.wav"));
 
-    // Right and Left seek by five seconds, Shift by an eighth of the length, [ and ] by a frame.
+    // Right and Left seek by five seconds (when the setting asks for seconds), Shift by an eighth of the length, [ and ] by a frame.
+    CommanderSettings::setValue(QStringLiteral("MediaJumpUnit"), QStringLiteral("seconds"));
+    CommanderSettings::setValue(QStringLiteral("MediaJumpSecondsBack"), 5);
+    CommanderSettings::setValue(QStringLiteral("MediaJumpSecondsForward"), 5);
+    const auto cleanUp = qScopeGuard([]() {
+        for (const char *key : {"MediaJumpUnit", "MediaJumpSecondsBack", "MediaJumpSecondsForward"}) {
+            CommanderSettings::remove(QString::fromLatin1(key));
+        }
+    });
     QTest::keyClick(&quick, Qt::Key_Right);
     QTRY_COMPARE_WITH_TIMEOUT(quick.mediaPosition(), qint64(5000), 3000);
     QTest::keyClick(&quick, Qt::Key_Right, Qt::ShiftModifier);
@@ -5497,5 +5544,78 @@ void DolphinCommanderFeaturesTest::testATabDroppedAmongPinnedTabsGoesAfterThem()
 }
 
 QTEST_MAIN(DolphinCommanderFeaturesTest)
+
+void DolphinCommanderFeaturesTest::testTheNavigationRowAndDefaultsAreOneCommanders()
+{
+    // OneCommander's row: back, forward, up, keep folders above files, A-Z, Z-A, then the views.
+    ViewHeader *header = m_container->findChild<ViewHeader *>();
+    QVERIFY(header);
+    auto *foldersFirst = header->findChild<QToolButton *>(QStringLiteral("headerFoldersFirst"));
+    auto *ascending = header->findChild<QToolButton *>(QStringLiteral("headerSortAscending"));
+    auto *descending = header->findChild<QToolButton *>(QStringLiteral("headerSortDescending"));
+    QVERIFY(foldersFirst && ascending && descending);
+    QVERIFY(!foldersFirst->isHidden() && !ascending->isHidden() && !descending->isHidden());
+    QCOMPARE(foldersFirst->toolTip(), QStringLiteral("Keep folders above files (On/Off)"));
+    QVERIFY(ascending->x() > foldersFirst->x() || !header->isVisible());
+
+    DolphinView *view = m_container->view();
+    view->setSortRole("text");
+    descending->click();
+    QCOMPARE(view->sortOrder(), Qt::DescendingOrder);
+    QVERIFY(descending->isChecked() && !ascending->isChecked());
+    QCOMPARE(ascending->toolTip(), QStringLiteral("Sorts items by name (A-Z)"));
+    QCOMPARE(descending->toolTip(), QStringLiteral("Sorts items by name (Z-A)"));
+    ascending->click();
+    QCOMPARE(view->sortOrder(), Qt::AscendingOrder);
+    QVERIFY(ascending->isChecked() && !descending->isChecked());
+
+    // The settings window starts from OneCommander's own defaults (read from its configuration).
+    const struct {
+        const char *key;
+        QVariant value;
+    } defaults[] = {
+        {"RenameOnLostFocus", QStringLiteral("cancel")},
+        {"LiveSort", QStringLiteral("keep")},
+        {"RenameItemsOnSecondClick", true},
+        {"SwitchToNewTab", true},
+        {"ClearHistoryOnClose", true},
+        {"HistoryMaxItems", 8},
+        {"RemoveDuplicatesFromTabsHistory", false},
+        {"InheritFilesView", true},
+        {"ItemBackgroundColorSource", QStringLiteral("none")},
+        {"ShowFolderSize", true},
+        {"ShowKeepFoldersOnTopToggle", true},
+        {"ContextMenuItemPadding", 1},
+        {"AnimationDuration", 250},
+        {"MediaJumpUnit", QStringLiteral("percent")},
+        {"MediaJumpSecondsBack", 10},
+        {"MediaJumpSecondsForward", 30},
+        {"PreviewTextMaxLength", 10000},
+        {"HiddenFilesExtList", QStringLiteral("tmp,temp")},
+        {"HiddenFilesPrefixList", QStringLiteral("~$")},
+    };
+    for (const auto &d : defaults) {
+        QVERIFY2(!CommanderSettings::has(QString::fromLatin1(d.key)), d.key);
+        bool found = false;
+        for (const CommanderSettingsDialog::Setting &setting : CommanderSettingsDialog::settings()) {
+            if (setting.key == QLatin1String(d.key)) {
+                found = true;
+                QCOMPARE(setting.defaultValue.toString(), d.value.toString());
+            }
+        }
+        QVERIFY2(found, d.key);
+    }
+
+    // Office's lock files and .tmp files are hidden as there.
+    KFileItemModelFilter filter;
+    filter.reloadHiddenRules();
+    filter.setHiddenRulesActive(true);
+    auto file = [](const QString &name) {
+        return KFileItem(QUrl::fromLocalFile(QStringLiteral("/tmp/") + name), QString(), KFileItem::Unknown);
+    };
+    QVERIFY(!filter.matches(file(QStringLiteral("~$report.docx"))));
+    QVERIFY(!filter.matches(file(QStringLiteral("build.temp"))));
+    QVERIFY(filter.matches(file(QStringLiteral("report.docx"))));
+}
 
 #include "dolphincommanderfeaturestest.moc"
