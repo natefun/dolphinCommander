@@ -17,6 +17,7 @@
 #include <QDir>
 #include <QDragEnterEvent>
 #include <QDropEvent>
+#include <QFileInfo>
 #include <QIcon>
 #include <QLocale>
 #include <QMenu>
@@ -123,7 +124,13 @@ void DrivesCard::refresh()
         const QString path = volume.rootPath();
         // Only real drives: the root, home and what is mounted by the user, not the system's own pseudo file systems.
         const QByteArray type = volume.fileSystemType();
-        if (type == "tmpfs" || type == "devtmpfs" || type == "squashfs" || type == "overlay" || type.startsWith("fuse.portal")) {
+        // The root is a drive whatever its file system (an overlay on a live system or in a container).
+        if (path != QLatin1String("/")
+            && (type == "tmpfs" || type == "devtmpfs" || type == "squashfs" || type == "overlay" || type.startsWith("fuse.portal"))) {
+            continue;
+        }
+        // A file mounted on its own (a container's /etc/hostname) is no drive.
+        if (!QFileInfo(path).isDir()) {
             continue;
         }
         // The system's own mounts are left out; what the desktop mounts for the user (/run/media/<user>/…) is a drive.
@@ -180,7 +187,7 @@ void DrivesCard::refresh()
             }
             Drive drive;
             drive.path = path;
-            drive.name = places->text(index);
+            drive.name = path == QLatin1String("/") ? i18nc("@item the root folder as a drive", "Root") : places->text(index);
             drive.icon = places->icon(index);
             drive.total = volume.bytesTotal();
             drive.used = volume.bytesTotal() - volume.bytesAvailable();
