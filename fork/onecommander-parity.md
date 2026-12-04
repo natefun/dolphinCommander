@@ -350,3 +350,41 @@ updater, rename through Explorer, the task switcher fix and the 3ds Max thumbnai
 - Dragging, from OneCommander's help (DragDrop.html): a drag moves, Ctrl copies, and the dragged items carry a red "Move" or green "Copy" label. Folders in the other side's Miller columns, the Drives card and the favorites take drops.
 - Hidden Miller columns come back with a button in the folder header.
 - File Automator (Ctrl+Shift+F6, F2 on several files, the toolbar button): OneCommander's window, captured from its program. Its nine presets plus saved ones ("Save as"), the operations (Rename, Run script, image conversions through ImageMagick, video and sound through ffmpeg, extract audio), destination folder rules, naming rules (Simple, Replace, RegEx Replace with a case toggle, MP3, Image, Video, Document) that build on each other with ~, *, #, $Y $M $D $H $m $S and the tags ($Track, $Artist, $Song, $Album, $Width, $Height, $Camera, $Author, $Pages, ...), forced extension, numbering, invalid characters and letter case, and the file list with its preview, status, progress and Cancel. Files dropped on it join the list. Rules are reordered with up and down buttons rather than OneCommander's drag handle. "[PRO]" is not a thing here.
+
+## Consistency pass (2026-12-03)
+
+The real OneCommander (3.108, Wine) and dolphinCommander were put side by side again, and OneCommander's own
+configuration (`Settings/OneCommanderV3.json`) was compared key by key with the defaults of the settings window.
+
+Matched from it:
+
+- The row under the folder name: back, forward, up, "Keep folders above files (On/Off)", "Sorts items by name (A-Z)"
+  and "(Z-A)" (the name follows the sorting), then the four file views. Those toggles show their state as there: bright
+  when on, dim when off.
+- The four view buttons are OneCommander's file views, with its names: Default, Thumbs+Details, Adaptive and
+  ThumbnailGrid (they were Dolphin's Details, Compact, Icons and Columns). The File Views menu lists its views in its
+  order: Name Only, Default, Detailed, Thumbs+Details, Adaptive, Thumbnail Grid.
+- The buttons next to the folder name have its tooltips: Sort files, Change files view, New..., Paste from Clipboard,
+  Scripts (with a lightning icon). "Show Scripts button" is that button, and it is on; the lower-left row has no
+  Scripts button, as there. The Layout button's tooltip is "Window layout".
+- "Open new or saved window" is also beside the program's name at the top of the left column.
+- Defaults now as in OneCommander's configuration: Show toggle for listing folders above files (on), Rename items by
+  clicking again (on), Clicking outside during rename: Cancel rename, After renaming or updating file: Keep file location,
+  Switch to newly created tab on middle-click (on), History: 8 paths and Clear History on close (on), Remove
+  duplicates from tab's path history (off), Inherit files view (on), Item coloring: None, Show folder sizes (on, the size
+  of what a folder holds), Show a dialog to confirm running script (on), Limit file name length (on), Context Menu Item
+  padding 1 (the menus as they are), Animation duration 250 ms, media keys jump by a percentage (12 %; 10 and 30 seconds
+  when set to seconds), Preview text length 10000 characters, and the files treated as hidden: prefix "~$",
+  extensions "tmp,temp".
+- Sizes are in decimal megabytes (MB = 1000 x 1000 bytes) unless "Use old definition of Megabyte" is on.
+
+Left as they are, on purpose:
+
+- Keep running in background (Close to System Tray) and Hide last window instead of close are on in OneCommander;
+  here they stay off, as a Linux program normally quits when its window closes. Both are in the Window tab.
+- Files starting with a dot stay hidden (Linux's own rule); OneCommander's list of Windows system file names is not used.
+- Use custom shortcuts stays on, so the keys set in KDE's shortcut editor work.
+- The drive titles show the drive's name: Linux has no drive letter for OneCommander's "C:".
+- The "≡" menu button at the start of the row stays: OneCommander has no program menu, and this is where Dolphin's
+  menus are.
+- OneCommander's other Windows-only defaults (Acrylic, the local thumbnail database, the updater, OneDrive).

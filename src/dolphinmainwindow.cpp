@@ -620,9 +620,7 @@ DolphinMainWindow::DolphinMainWindow()
     addMainButton(QStringLiteral("configure"), i18nc("@info:tooltip", "Program settings"), QStringLiteral("commander_settings"));
     addMainButton(QStringLiteral("help-about"), i18nc("@info:tooltip", "About/Help"), KStandardAction::name(KStandardAction::AboutApp));
     // OneCommander's Layout button opens its three layouts to choose from.
-    auto *layoutButton = addMainButton(QStringLiteral("view-split-left-right"),
-                                       i18nc("@info:tooltip", "Switch between Standard and Columns layouts"),
-                                       QStringLiteral("cycle_layout"));
+    auto *layoutButton = addMainButton(QStringLiteral("view-split-left-right"), i18nc("@info:tooltip", "Window layout"), QStringLiteral("cycle_layout"));
     new GreenDot(layoutButton);
     layoutButton->disconnect(this);
     connect(layoutButton, &QToolButton::clicked, this, [this, layoutButton]() {
@@ -636,31 +634,8 @@ DolphinMainWindow::DolphinMainWindow()
     auto *newWindow = addMainButton(QStringLiteral("window-new"), i18nc("@info:tooltip", "Open new or saved window"), QStringLiteral("file_new"));
     newWindow->disconnect(this);
     connect(newWindow, &QToolButton::clicked, this, [this, newWindow]() {
-        QMenu menu(this);
-        if (QAction *create = actionCollection()->action(KStandardAction::name(KStandardAction::New))) {
-            menu.addAction(i18nc("@action:inmenu", "Create new window"), create, &QAction::trigger);
-        }
-        if (auto *workspacesAction = qobject_cast<KActionMenu *>(actionCollection()->action(QStringLiteral("workspaces_menu")))) {
-            menu.addAction(i18nc("@action:inmenu", "Saved windows"))->setMenu(workspacesAction->menu());
-        }
-        if (QAction *center = actionCollection()->action(QStringLiteral("center_window"))) {
-            menu.addAction(i18nc("@action:inmenu", "Center current window"), center, &QAction::trigger);
-        }
-        menu.exec(newWindow->mapToGlobal(QPoint(0, newWindow->height())));
+        showNewWindowMenu(newWindow);
     });
-    // OneCommander's Scripts button: only when "Show Scripts button" is on.
-    auto *scriptsButton = new QToolButton(mainBar);
-    scriptsButton->setObjectName(QStringLiteral("scripts_menu"));
-    scriptsButton->setAutoRaise(true);
-    scriptsButton->setFocusPolicy(Qt::NoFocus);
-    scriptsButton->setIcon(QIcon::fromTheme(QStringLiteral("text-x-script")));
-    scriptsButton->setToolTip(i18nc("@info:tooltip", "Scripts"));
-    scriptsButton->setPopupMode(QToolButton::InstantPopup);
-    if (auto *scriptsAction = qobject_cast<KActionMenu *>(actionCollection()->action(QStringLiteral("scripts_menu")))) {
-        scriptsButton->setMenu(scriptsAction->menu());
-    }
-    scriptsButton->setVisible(CommanderSettings::boolValue(QStringLiteral("ShowScriptsButton"), false));
-    mainBarLayout->addWidget(scriptsButton);
     mainBarLayout->addStretch();
     if (auto *placesBox = qobject_cast<QBoxLayout *>(m_placesDock->widget()->layout())) {
         placesBox->insertWidget(qMax(placesBox->count() - 1, 0), mainBar);
@@ -693,7 +668,7 @@ DolphinMainWindow::DolphinMainWindow()
 DolphinMainWindow::~DolphinMainWindow()
 {
     // OneCommander's "Clear History on close".
-    if (m_favoritesPanel && CommanderSettings::boolValue(QStringLiteral("ClearHistoryOnClose"), false)) {
+    if (m_favoritesPanel && CommanderSettings::boolValue(QStringLiteral("ClearHistoryOnClose"), true)) {
         m_favoritesPanel->clearHistory();
     }
 
@@ -2345,10 +2320,6 @@ void DolphinMainWindow::applyCommanderSetting(const QString &key)
         if (auto *card = findChild<FolderCard *>(QStringLiteral("commanderHistoryCard"))) {
             card->setVisible(CommanderSettings::boolValue(key, true) && !card->urls().isEmpty());
         }
-    } else if (key == QLatin1String("ShowScriptsButton")) {
-        if (auto *scripts = findChild<QWidget *>(QStringLiteral("scripts_menu"))) {
-            scripts->setVisible(on);
-        }
     } else if (key == QLatin1String("WinERegister") || key == QLatin1String("GlobalHotkey")) {
         if (QAction *bringBack = actionCollection()->action(QStringLiteral("bring_window_back"))) {
             KGlobalAccel::self()->setShortcut(bringBack, bringBackShortcuts(), KGlobalAccel::NoAutoloading);
@@ -3138,16 +3109,11 @@ void DolphinMainWindow::applyFileView(const QString &name)
             a->trigger();
         }
     };
-    if (name == QLatin1String("name-only")) {
-        trigger("compact");
-        view->setPreviewsShown(false);
-    } else if (name == QLatin1String("thumbnail-grid")) {
-        trigger("icons");
-        view->setPreviewsShown(true);
-    } else if (name == QLatin1String("details")) {
-        trigger("details");
-        view->setPreviewsShown(false);
-        view->setVisibleRoles({"text", "size", "modificationtime"});
+    if (!name.startsWith(QLatin1String("saved:"))) {
+        // OneCommander's own file views (and the names they had here before: "details" and "rich").
+        const DolphinView::Mode mode = ViewHeader::fileViewMode(name);
+        trigger(mode == DolphinView::IconsView ? "icons" : mode == DolphinView::CompactView ? "compact" : "details");
+        ViewHeader::applyFileView(m_activeViewContainer->view(), name);
     } else if (name.startsWith(QLatin1String("saved:"))) {
         const KConfigGroup saved(KSharedConfig::openConfig(), QStringLiteral("Commander FileViews"));
         const QStringList parts = saved.readEntry(name.mid(6), QStringList());
@@ -3176,16 +3142,6 @@ void DolphinMainWindow::applyFileView(const QString &name)
                 view->readSettings();
             }
         }
-    } else if (name == QLatin1String("rich")) {
-        // OneCommander's rich file view: tall rows with the start of a text and a picture of the other files.
-        trigger("details");
-        view->setPreviewsShown(true);
-        view->setVisibleRoles({"text", "size", "modificationtime", "type"});
-        view->setZoomLevel(qMin(ZoomLevelInfo::minimumLevel() + 6, ZoomLevelInfo::maximumLevel()));
-    } else if (name == QLatin1String("thumbs-details")) {
-        trigger("details");
-        view->setPreviewsShown(true);
-        view->setVisibleRoles({"text", "size", "modificationtime", "type"});
     }
 }
 
@@ -3710,16 +3666,32 @@ void DolphinMainWindow::applyStyleSheet(const QString &styleSheet)
         look.remove(scrollbarRule);
     }
     QString sheet = ownLook ? look + QLatin1Char('\n') + styleSheet : styleSheet;
-    // OneCommander's "Context Menu Item padding": more room around each entry, for touch screens.
-    const int menuPadding = qBound(0, CommanderSettings::intValue(QStringLiteral("ContextMenuItemPadding"), 0), 20);
-    if (menuPadding > 0) {
-        sheet += QStringLiteral("\nQMenu::item { padding: %1px 22px %1px 26px; }").arg(2 + menuPadding);
+    // OneCommander's "Context Menu Item padding": more room around each entry, for touch screens. Its default, 1, is
+    // the menus as they are.
+    const int menuPadding = qBound(0, CommanderSettings::intValue(QStringLiteral("ContextMenuItemPadding"), 1), 20);
+    if (menuPadding > 1) {
+        sheet += QStringLiteral("\nQMenu::item { padding: %1px 22px %1px 26px; }").arg(1 + menuPadding);
     }
     if (thin || scrollbarStyle == QLatin1String("thin")) {
         sheet += QLatin1Char('\n') + thinScrollbars;
     }
     qApp->setStyleSheet(sheet);
     KConfigGroup(KSharedConfig::openConfig(), QStringLiteral("Commander")).writeEntry("StyleSheet", styleSheet);
+}
+
+void DolphinMainWindow::showNewWindowMenu(QWidget *anchor)
+{
+    QMenu menu(this);
+    if (QAction *create = actionCollection()->action(KStandardAction::name(KStandardAction::New))) {
+        menu.addAction(i18nc("@action:inmenu", "Create new window"), create, &QAction::trigger);
+    }
+    if (auto *workspacesAction = qobject_cast<KActionMenu *>(actionCollection()->action(QStringLiteral("workspaces_menu")))) {
+        menu.addAction(i18nc("@action:inmenu", "Saved windows"))->setMenu(workspacesAction->menu());
+    }
+    if (QAction *center = actionCollection()->action(QStringLiteral("center_window"))) {
+        menu.addAction(i18nc("@action:inmenu", "Center current window"), center, &QAction::trigger);
+    }
+    menu.exec(anchor->mapToGlobal(QPoint(0, anchor->height())));
 }
 
 void DolphinMainWindow::editStyleSheet()
@@ -3843,7 +3815,7 @@ void DolphinMainWindow::fillScriptsMenu(QMenu *menu)
         }
         menu->addAction(script.completeBaseName(), this, [this, scriptPath, interpreter, executable = script.isExecutable()]() {
             // OneCommander's "Show a dialog to confirm running script".
-            if (CommanderSettings::boolValue(QStringLiteral("ShowScriptRunConfirmationDialog"), false)
+            if (CommanderSettings::boolValue(QStringLiteral("ShowScriptRunConfirmationDialog"), true)
                 && QMessageBox::question(this, i18nc("@title:window", "Run Script"), i18nc("@info", "Run the script %1?", QFileInfo(scriptPath).fileName()))
                     != QMessageBox::Yes) {
                 return;
@@ -4643,10 +4615,11 @@ void DolphinMainWindow::setupActions()
         const char *id;
         const char *label;
     } fileViews[] = {{"name-only", "Name Only"},
-                     {"details", "Details"},
-                     {"thumbnail-grid", "Thumbnail Grid"},
-                     {"thumbs-details", "Thumbs + Details"},
-                     {"rich", "Rich (Text and Pictures)"}};
+                     {"default", "Default"},
+                     {"detailed", "Detailed"},
+                     {"thumbs-details", "Thumbs+Details"},
+                     {"adaptive", "Adaptive"},
+                     {"thumbnail-grid", "Thumbnail Grid"}};
     for (const auto &entry : fileViews) {
         auto *fileViewAction = new QAction(i18nc("@action:inmenu", entry.label), fileViewsMenu);
         fileViewsMenu->addAction(fileViewAction);
@@ -6146,6 +6119,18 @@ void DolphinMainWindow::setupDockWidgets()
     appIcon->setPixmap(QApplication::windowIcon().pixmap(16, 16));
     appStripLayout->addWidget(appIcon);
     appStripLayout->addWidget(new QLabel(QGuiApplication::applicationDisplayName(), appStrip), 1);
+    // OneCommander has its "Open new or saved window" button here too, beside the name.
+    auto *appStripWindow = new QToolButton(appStrip);
+    appStripWindow->setObjectName(QStringLiteral("commanderAppStripWindow"));
+    appStripWindow->setAutoRaise(true);
+    appStripWindow->setFocusPolicy(Qt::NoFocus);
+    appStripWindow->setIcon(QIcon::fromTheme(QStringLiteral("window-new")));
+    appStripWindow->setIconSize(QSize(16, 16));
+    appStripWindow->setToolTip(i18nc("@info:tooltip", "Open new or saved window"));
+    connect(appStripWindow, &QToolButton::clicked, this, [this, appStripWindow]() {
+        showNewWindowMenu(appStripWindow);
+    });
+    appStripLayout->addWidget(appStripWindow);
     placesLayout->addWidget(appStrip);
 
     // OneCommander's Drives card, above the places.
@@ -6753,7 +6738,7 @@ void DolphinMainWindow::connectViewSignals(DolphinViewContainer *container)
     connect(view, &DolphinView::fileItemsChanged, this, &DolphinMainWindow::fileItemsChanged);
     // OneCommander's "Switch to newly created tab on middle-click on folder".
     connect(view, &DolphinView::tabRequested, this, [this](const QUrl &url) {
-        if (CommanderSettings::boolValue(QStringLiteral("SwitchToNewTab"), false)) {
+        if (CommanderSettings::boolValue(QStringLiteral("SwitchToNewTab"), true)) {
             openNewTabAndActivate(url);
         } else {
             openNewTab(url);

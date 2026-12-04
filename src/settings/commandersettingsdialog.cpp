@@ -146,7 +146,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              interaction,
              QStringLiteral("RenameItemsOnSecondClick"),
              i18nc("@option:check", "Rename items by clicking again without moving cursor"),
-             false,
+             true,
              live);
         flag(general,
              interaction,
@@ -161,6 +161,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              i18nc("@label", "Clicking outside during rename operation should:"),
              {{QStringLiteral("rename"), i18nc("@item:inlistbox", "Rename")}, {QStringLiteral("cancel"), i18nc("@item:inlistbox", "Cancel rename")}},
              live);
+        rows.last().defaultValue = QStringLiteral("cancel");
         flag(general,
              interaction,
              QStringLiteral("PasteClipboardTextAsFile"),
@@ -235,7 +236,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              tabsHeader,
              QStringLiteral("SwitchToNewTab"),
              i18nc("@option:check", "Switch to newly created tab on middle-click on folder"),
-             false,
+             true,
              live);
         pick(general,
              tabsHeader,
@@ -254,13 +255,13 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              live);
 
         const QString historyHeader = i18nc("@title:group", "History");
-        number(general, historyHeader, QStringLiteral("HistoryMaxItems"), i18nc("@label", "Max number of paths saved"), 20, 1, 200, QString(), live);
-        flag(general, historyHeader, QStringLiteral("ClearHistoryOnClose"), i18nc("@option:check", "Clear History on close"), false, live);
+        number(general, historyHeader, QStringLiteral("HistoryMaxItems"), i18nc("@label", "Max number of paths saved"), 8, 1, 200, QString(), live);
+        flag(general, historyHeader, QStringLiteral("ClearHistoryOnClose"), i18nc("@option:check", "Clear History on close"), true, live);
         flag(general,
              historyHeader,
              QStringLiteral("RemoveDuplicatesFromTabsHistory"),
              i18nc("@option:check", "Remove duplicates from tab's path history"),
-             true,
+             false,
              live);
 
         // ---- View ----
@@ -277,7 +278,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              files,
              QStringLiteral("InheritFilesView"),
              i18nc("@option:check", "Inherit files view"),
-             false,
+             true,
              live,
              i18nc("@info", "Files view and sorting will be inherited from the parent folder."));
         flag(view, files, QStringLiteral("ShowFilesViewToolbar"), i18nc("@option:check", "Show Files View toolbar buttons"), true, live);
@@ -314,7 +315,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              {{QStringLiteral("ascending"), i18nc("@item:inlistbox", "Ascending")}, {QStringLiteral("descending"), i18nc("@item:inlistbox", "Descending")}},
              live);
         flag(view, sorting, QStringLiteral("SortKeepFoldersOnTop"), i18nc("@option:check", "Keep folders above files"), true, live);
-        flag(view, sorting, QStringLiteral("ShowKeepFoldersOnTopToggle"), i18nc("@option:check", "Show toggle for listing folders above files"), false, live);
+        flag(view, sorting, QStringLiteral("ShowKeepFoldersOnTopToggle"), i18nc("@option:check", "Show toggle for listing folders above files"), true, live);
         flag(view,
              sorting,
              QStringLiteral("FoldersSortedByName"),
@@ -329,6 +330,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              {{QStringLiteral("sort"), i18nc("@item:inlistbox", "Sort with other files")},
               {QStringLiteral("keep"), i18nc("@item:inlistbox", "Keep file location in the list")}},
              live);
+        rows.last().defaultValue = QStringLiteral("keep");
 
         const QString visibility = i18nc("@title:group", "Visibility");
         flag(view,
@@ -348,13 +350,13 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              i18nc("@info", "Shows .tmp files, files that start with ~$, and files with the temporary attribute."));
         flag(view, visibility, QStringLiteral("HideTemporary"), i18nc("@option:check", "Hide temporary files"), false, live);
         flag(view, visibility, QStringLiteral("TreatDotFilesAsHidden"), i18nc("@option:check", "Files starting with dot"), true, live);
-        text(view, visibility, QStringLiteral("HiddenFilesPrefixList"), i18nc("@label", "Prefixed files"), QString(), live);
+        text(view, visibility, QStringLiteral("HiddenFilesPrefixList"), i18nc("@label", "Prefixed files"), QStringLiteral("~$"), live);
         text(view, visibility, QStringLiteral("HiddenFilesList"), i18nc("@label", "Full names"), QString(), live);
         text(view,
              visibility,
              QStringLiteral("HiddenFilesExtList"),
              i18nc("@label", "Extensions"),
-             QString(),
+             QStringLiteral("tmp,temp"),
              live,
              i18nc("@info", "Visibility is controlled by the checkbox above or the shortcut."));
         flag(view, visibility, QStringLiteral("ShowFileExtension"), i18nc("@option:check", "Show file extensions"), true, live);
@@ -364,7 +366,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              i18nc("@option:check", "Hide file extension after filename if extension column is visible"),
              false,
              live);
-        flag(view, visibility, QStringLiteral("ShowFolderSize"), i18nc("@option:check", "Show folder sizes"), false, live);
+        flag(view, visibility, QStringLiteral("ShowFolderSize"), i18nc("@option:check", "Show folder sizes"), true, live);
         flag(view,
              visibility,
              QStringLiteral("ShowFolderSizeOnNetwork"),
@@ -449,6 +451,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              i18nc("@label", "Item coloring"),
              {{QStringLiteral("tag"), i18nc("@item:inlistbox", "Color tag")}, {QStringLiteral("none"), i18nc("@item:inlistbox", "None")}},
              live);
+        rows.last().defaultValue = QStringLiteral("none");
         number(view,
                itemProps,
                QStringLiteral("FileNameMaxLines"),
@@ -466,6 +469,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              {{QStringLiteral("end"), i18nc("@item:inlistbox", "End")}, {QStringLiteral("middle"), i18nc("@item:inlistbox", "Middle")}},
              live,
              i18nc("@info", "Determines where the file name will be trimmed when it cannot fit the available space."));
+        rows.last().defaultValue = QStringLiteral("middle");
         pick(view,
              itemProps,
              QStringLiteral("GridViewFileNamePosition"),
@@ -484,7 +488,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              itemProps,
              QStringLiteral("LimitFileNameLength"),
              i18nc("@option:check", "Limit file name length for maximum compatibility with other software"),
-             false,
+             true,
              live);
         number(view, itemProps, QStringLiteral("MaximumFilenameLength"), i18nc("@label", "Maximum file name length"), 255, 16, 255, QString(), live);
         flag(view,
@@ -685,12 +689,12 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
                previewWindow,
                QStringLiteral("PreviewTextMaxLength"),
                i18nc("@label", "Preview text length"),
-               100,
-               1,
                10000,
-               QStringLiteral(" K"),
+               100,
+               10000000,
+               QString(),
                live,
-               i18nc("@info", "Number of characters (in thousands) to read from a file to show in the preview."));
+               i18nc("@info", "Number of characters to read from file to show in preview pane"));
         flag(preview, previewWindow, QStringLiteral("PreviewDownloadsCloudFiles"), i18nc("@option:check", "Download cloud files when previewing"), false, win);
         flag(preview, previewWindow, QStringLiteral("EnableSFP"), i18nc("@option:check", "Enable Explorer Preview (Shell File Preview)"), false, win);
         pick(preview,
@@ -700,9 +704,10 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              {{QStringLiteral("seconds"), i18nc("@item:inlistbox", "Specific number of seconds")},
               {QStringLiteral("percent"), i18nc("@item:inlistbox", "Percentage of total length")}},
              live);
+        rows.last().defaultValue = QStringLiteral("percent");
         number(preview, previewWindow, QStringLiteral("MediaJumpPercent"), i18nc("@label", "Percent jump"), 12, 1, 50, QStringLiteral(" %"), live);
-        number(preview, previewWindow, QStringLiteral("MediaJumpSecondsBack"), i18nc("@label", "Rewind seconds"), 5, 1, 600, QStringLiteral(" s"), live);
-        number(preview, previewWindow, QStringLiteral("MediaJumpSecondsForward"), i18nc("@label", "Forward seconds"), 10, 1, 600, QStringLiteral(" s"), live);
+        number(preview, previewWindow, QStringLiteral("MediaJumpSecondsBack"), i18nc("@label", "Rewind seconds"), 10, 1, 600, QStringLiteral(" s"), live);
+        number(preview, previewWindow, QStringLiteral("MediaJumpSecondsForward"), i18nc("@label", "Forward seconds"), 30, 1, 600, QStringLiteral(" s"), live);
         const QString paneHeader = i18nc("@title:group", "Preview pane");
         pick(preview,
              paneHeader,
@@ -766,14 +771,14 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
                ui,
                QStringLiteral("ContextMenuItemPadding"),
                i18nc("@label", "Context Menu Item padding"),
-               0,
+               1,
                0,
                20,
                QStringLiteral(" px"),
                live,
                i18nc("@info", "Make it larger for easier touchscreen access."));
         flag(theme, ui, QStringLiteral("EnableAnimations"), i18nc("@option:check", "Enable Animations"), true, live);
-        number(theme, ui, QStringLiteral("AnimationDuration"), i18nc("@label", "Animation duration (ms)"), 200, 0, 1000, QStringLiteral(" ms"), live);
+        number(theme, ui, QStringLiteral("AnimationDuration"), i18nc("@label", "Animation duration (ms)"), 250, 0, 1000, QStringLiteral(" ms"), live);
         button(theme,
                ui,
                QStringLiteral("LanguageDialog"),
@@ -842,7 +847,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              sidebar,
              QStringLiteral("ShowScriptsButton"),
              i18nc("@option:check", "Show Scripts button"),
-             false,
+             true,
              live,
              i18nc("@info", "Know the scripts you are running! Security risk!"));
         button(window,
@@ -988,7 +993,7 @@ const QList<CommanderSettingsDialog::Setting> &CommanderSettingsDialog::settings
              advancedHeader,
              QStringLiteral("ShowScriptRunConfirmationDialog"),
              i18nc("@option:check", "Show a dialog to confirm running script"),
-             false,
+             true,
              live);
         text(advanced,
              advancedHeader,

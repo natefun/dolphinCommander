@@ -24,7 +24,7 @@ namespace
 {
 constexpr int UrlRole = Qt::UserRole;
 constexpr int HistoryRole = Qt::UserRole + 1;
-constexpr int HistoryLimit = 20;
+constexpr int HistoryLimit = 8;
 
 KConfigGroup settings()
 {

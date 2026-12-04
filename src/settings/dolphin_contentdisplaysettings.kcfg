@@ -19,8 +19,8 @@
                     <label>Do not show any directory size</label>
                 </choice>
             </choices>
-            <!-- OneCommander leaves the size of a folder empty until Folder Sizes works it out. -->
-            <default>None</default>
+            <!-- OneCommander's "Show folder sizes" is on: the size of what a folder holds. -->
+            <default>ContentSize</default>
         </entry>
         <entry name="RecursiveDirectorySizeLimit" type="UInt">
             <label>Recursive directory size limit</label>

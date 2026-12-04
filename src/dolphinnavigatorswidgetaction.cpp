@@ -476,7 +476,7 @@ QToolButton *DolphinNavigatorsWidgetAction::newPathMenuButton(DolphinUrlNavigato
             cardsLayout->addWidget(pathEditorCard(i18nc("@title:group", "Parent folders"), parents, open, cards));
         }
         // OneCommander's "Remove duplicates from tab's path history": a folder is listed once, or each time it was visited.
-        const bool withoutDuplicates = CommanderSettings::boolValue(QStringLiteral("RemoveDuplicatesFromTabsHistory"), true);
+        const bool withoutDuplicates = CommanderSettings::boolValue(QStringLiteral("RemoveDuplicatesFromTabsHistory"), false);
         QList<QUrl> tabHistory;
         for (int i = 0; i < urlNavigator->historySize() && tabHistory.size() < 15; ++i) {
             const QUrl url = urlNavigator->locationUrl(i);

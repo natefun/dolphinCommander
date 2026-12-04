@@ -5,6 +5,7 @@
  */
 
 #include "dolphinmainwindow.h"
+#include "commandersettings.h"
 #include "dolphin_detailsmodesettings.h"
 #include "dolphin_generalsettings.h"
 #include "dolphincontextmenu.h"
@@ -2784,9 +2785,12 @@ void DolphinMainWindowTest::testARestoredTabReopensItsColumnsWithAModePerFolder(
     }
     settings->setGlobalViewProps(false);
     settings->save();
+    // Without OneCommander's "Inherit files view", which would give the folders inside the columns mode.
+    CommanderSettings::setValue(QStringLiteral("InheritFilesView"), false);
     const auto restoreSetting = qScopeGuard([settings, globalViewProps] {
         settings->setGlobalViewProps(globalViewProps);
         settings->save();
+        CommanderSettings::remove(QStringLiteral("InheritFilesView"));
     });
 
     QScopedPointer<TestDir> testDir{new TestDir()};

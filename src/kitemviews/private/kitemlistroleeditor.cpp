@@ -72,7 +72,7 @@ bool KItemListRoleEditor::event(QEvent *event)
         const bool focusWentToAnotherWindow = focusEvent->reason() == Qt::PopupFocusReason || focusEvent->reason() == Qt::ActiveWindowFocusReason;
         if (!focusWentToAnotherWindow) {
             // OneCommander's "Clicking outside during rename operation should: rename / cancel rename".
-            if (CommanderSettings::stringValue(QStringLiteral("RenameOnLostFocus")) == QLatin1String("cancel")) {
+            if (CommanderSettings::stringValue(QStringLiteral("RenameOnLostFocus"), QStringLiteral("cancel")) == QLatin1String("cancel")) {
                 m_blockFinishedSignal = true;
                 Q_EMIT roleEditingCanceled(m_role, KIO::encodeFileName(toPlainText()));
                 m_blockFinishedSignal = false;
@@ -208,7 +208,7 @@ void KItemListRoleEditor::emitRoleEditingFinished(EditResultDirection direction)
     QString name = toPlainText();
     // OneCommander's "Limit file name length for maximum compatibility with other software" and "Maximum file name length":
     // a longer name is cut short, and keeps its extension.
-    if (m_role == "text" && CommanderSettings::boolValue(QStringLiteral("LimitFileNameLength"), false)) {
+    if (m_role == "text" && CommanderSettings::boolValue(QStringLiteral("LimitFileNameLength"), true)) {
         const int maximum = qMax(8, CommanderSettings::intValue(QStringLiteral("MaximumFilenameLength"), 255));
         if (name.size() > maximum) {
             const QString extension = QFileInfo(name).suffix();

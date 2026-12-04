@@ -64,7 +64,8 @@ QString KFileItemListWidgetInformant::roleText(const QByteArray &role, const Sma
         if (sizeInMegabytes) {
             return local.toString(double(size) / (oldMegabyte ? 1024.0 * 1024.0 : 1000.0 * 1000.0), 'f', 2);
         }
-        return formatter.formatByteSize(size, 1, oldMegabyte ? KFormat::JEDECBinaryDialect : KFormat::DefaultBinaryDialect);
+        // OneCommander's megabyte is 1000 * 1000 bytes (MB), or Windows Explorer's 1024 * 1024 when asked for.
+        return formatter.formatByteSize(size, 1, oldMegabyte ? KFormat::JEDECBinaryDialect : KFormat::MetricBinaryDialect);
     };
     auto formatDate = [formatter, local, forUsageAs, dateChoice, timeChoice](const QDateTime &time) -> QString {
         if (dateChoice != QLatin1String("system") || timeChoice != QLatin1String("system")) {

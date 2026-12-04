@@ -978,12 +978,13 @@ void QuickViewDialog::keyPressEvent(QKeyEvent *event)
         qint64 jump = (event->modifiers() & Qt::ShiftModifier) ? qMax<qint64>(1000, m_player->duration() / 8) : 5000;
         if (!(event->modifiers() & Qt::ShiftModifier)) {
             // OneCommander's "Left and Right arrow control for media playback": a share of the length, or a number of seconds.
-            if (CommanderSettings::stringValue(QStringLiteral("MediaJumpUnit"), QStringLiteral("seconds")) == QLatin1String("percent")) {
+            if (CommanderSettings::stringValue(QStringLiteral("MediaJumpUnit"), QStringLiteral("percent")) == QLatin1String("percent")) {
                 jump = qMax<qint64>(1000, m_player->duration() * qBound(1, CommanderSettings::intValue(QStringLiteral("MediaJumpPercent"), 12), 50) / 100);
             } else {
                 const bool back = event->key() == Qt::Key_Left;
-                jump =
-                    qint64(qMax(1, CommanderSettings::intValue(back ? QStringLiteral("MediaJumpSecondsBack") : QStringLiteral("MediaJumpSecondsForward"), 5)))
+                jump = qint64(qMax(1,
+                                   (back ? CommanderSettings::intValue(QStringLiteral("MediaJumpSecondsBack"), 10)
+                                         : CommanderSettings::intValue(QStringLiteral("MediaJumpSecondsForward"), 30))))
                     * 1000;
             }
         }

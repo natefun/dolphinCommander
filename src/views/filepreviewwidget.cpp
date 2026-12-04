@@ -135,7 +135,7 @@ void FilePreviewWidget::setItem(const KFileItem &item)
     } else if (!path.isEmpty() && mime.inherits(QStringLiteral("text/plain"))) {
         QFile file(path);
         if (file.open(QIODevice::ReadOnly)) {
-            m_text->setPlainText(QString::fromUtf8(file.read(qint64(qMax(1, CommanderSettings::intValue(QStringLiteral("PreviewTextMaxLength"), 64))) * 1024)));
+            m_text->setPlainText(QString::fromUtf8(file.read(qint64(qMax(100, CommanderSettings::intValue(QStringLiteral("PreviewTextMaxLength"), 10000))))));
             m_text->show();
         }
     } else if (!path.isEmpty() && mime.name().startsWith(QLatin1String("image/")) && QImageReader(path).canRead()) {
