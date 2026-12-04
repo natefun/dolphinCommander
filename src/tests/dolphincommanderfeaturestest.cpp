@@ -639,7 +639,8 @@ public:
 void DolphinCommanderFeaturesTest::testDatesAndSizesFollowTheirFormats()
 {
     OpenInformant informant;
-    const QDateTime when(QDate(2026, 11, 24), QTime(15, 7), QTimeZone::systemTimeZone());
+    // Local time, as the view shows it (the system time zone can be off by seconds from it where there is no /etc/localtime).
+    const QDateTime when(QDate(2026, 11, 24), QTime(15, 7));
     SmallHash values;
     values.insert("modificationtime", qint64(when.toSecsSinceEpoch()));
     values.insert("size", qulonglong(5 * 1000 * 1000));
