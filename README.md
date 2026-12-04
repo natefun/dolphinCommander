@@ -7,7 +7,6 @@
 **A fast, keyboard-friendly, two-sided file manager for Linux, built on KDE's Dolphin.**
 
 [![Latest release](https://img.shields.io/github/v/release/natefun/dolphinCommander?label=release)](https://github.com/natefun/dolphinCommander/releases/latest)
-[![AUR version](https://img.shields.io/aur/version/dolphincommander?logo=archlinux&label=AUR)](https://aur.archlinux.org/packages/dolphincommander)
 [![Release workflow](https://github.com/natefun/dolphinCommander/actions/workflows/release.yml/badge.svg)](https://github.com/natefun/dolphinCommander/actions/workflows/release.yml)
 [![License: GPL-2.0-or-later](https://img.shields.io/badge/license-GPL--2.0--or--later-blue.svg)](LICENSES/)
 [![Qt 6 / KDE Frameworks 6](https://img.shields.io/badge/Qt%206%20%C2%B7%20KF6-6.23%2B-1d99f3?logo=kde&logoColor=white)](https://develop.kde.org/frameworks/)
@@ -93,25 +92,13 @@ All shortcuts can be changed from the menu button, under Configure → Configure
 
 ### Arch Linux and Manjaro
 
-dolphinCommander is in the AUR as `dolphincommander`. With an AUR helper:
-
-```bash
-yay -S dolphincommander      # or: paru -S dolphincommander
-```
-
-Without a helper:
-
-```bash
-git clone https://aur.archlinux.org/dolphincommander.git
-cd dolphincommander
-makepkg -si
-```
-
-Or download the package of the latest [release](https://github.com/natefun/dolphinCommander/releases) and install it with:
+Download the package of the latest [release](https://github.com/natefun/dolphinCommander/releases/latest) and install it with:
 
 ```bash
 sudo pacman -U dolphincommander-*.pkg.tar.zst
 ```
+
+dolphinCommander is not in the AUR yet; it will be once the AUR takes new accounts again.
 
 The package installs under `/opt/dolphincommander`, with a `dolphincommander` launcher in `/usr/bin` and an entry in the application menu, so it does not get in the way of Dolphin. Remove it with `sudo pacman -R dolphincommander`.
 

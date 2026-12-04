@@ -81,6 +81,9 @@ jobs:
 
       - name: Make the GitHub release
         if: steps.decide.outputs.release == 'yes'
+        env:
+          # The notes point to the AUR only once the workflow can update it.
+          AUR_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
         run: |
           version="${{ steps.decide.outputs.version }}"
           last="${{ steps.decide.outputs.last }}"
@@ -101,7 +104,10 @@ jobs:
             echo "sudo pacman -U dolphincommander-$version-1-x86_64.pkg.tar.zst"
             echo '```'
             echo
-            echo "or install \`dolphincommander\` from the AUR. It installs under /opt and can be installed next to Dolphin."
+            if [ -n "$AUR_KEY" ]; then
+              echo "or install \`dolphincommander\` from the AUR."
+            fi
+            echo "It installs under /opt and can be installed next to Dolphin."
             echo "It is built against Manjaro's stable branch, and runs on Arch Linux too."
           } > notes.md
           gh release create "v$version" /tmp/pkg/*.pkg.tar.zst \
