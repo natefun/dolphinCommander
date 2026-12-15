@@ -194,6 +194,10 @@ int main(int argc, char **argv)
 
     parser.process(app);
     aboutData.processCommandLine(&parser);
+#ifdef BUILD_TESTING
+    // The main window asks nothing on a first start during the self-test.
+    app.setProperty("selfTest", parser.isSet(QStringLiteral("self-test")));
+#endif
 
     const bool splitView = parser.isSet(QStringLiteral("split")) || GeneralSettings::splitView();
     const bool openFiles = parser.isSet(QStringLiteral("select"));

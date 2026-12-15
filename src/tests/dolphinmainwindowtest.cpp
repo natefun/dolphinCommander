@@ -2928,6 +2928,9 @@ void DolphinMainWindowTest::testNavigatorButtonsKeepTheRowHeight()
     QVERIFY(QTest::qWaitForWindowExposed(m_mainWindow.data()));
 
     auto navigators = static_cast<DolphinNavigatorsWidgetAction *>(m_mainWindow->actionCollection()->action(QStringLiteral("url_navigators")));
+    if (!navigators) {
+        QSKIP("dolphinCommander has a path bar above each side, not url navigators in the toolbar.");
+    }
     QWidget *navigatorWidget = navigators->primaryUrlNavigator()->parentWidget();
     QFont font = navigatorWidget->font();
     font.setPointSizeF(font.pointSizeF() * 1.5);
