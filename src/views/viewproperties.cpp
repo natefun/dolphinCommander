@@ -11,6 +11,7 @@
 
 #include "dolphin_directoryviewpropertysettings.h"
 #include "dolphin_generalsettings.h"
+#include "dolphinconfigsync.h"
 #include "dolphindebug.h"
 #include "views/dolphinview.h"
 
@@ -270,7 +271,7 @@ bool ViewProperties::cleanDotDirectoryFile() const
         return QFile::remove(settingsFile);
     }
     if (cfg.isDirty()) {
-        return cfg.sync();
+        return Dolphin::syncConfig(cfg);
     }
     return true;
 }
@@ -906,12 +907,13 @@ void ViewProperties::save()
             // with a custom folder icon) are left untouched by sync().
             const QString settingsFile = m_filePath + QDir::separator() + ViewPropertiesFileName;
             KConfig fileConfig(settingsFile, KConfig::SimpleConfig);
-            for (const QString &group : m_node->config()->groupList()) {
+            const auto groups = m_node->config()->groupList();
+            for (const QString &group : groups) {
                 KConfigGroup srcGrp(m_node->config(), group);
                 KConfigGroup dstGrp(&fileConfig, group);
                 srcGrp.copyTo(&dstGrp);
             }
-            if (!fileConfig.sync()) {
+            if (!Dolphin::syncConfig(fileConfig)) {
                 qCWarning(DolphinDebug) << "could not save viewproperties to .directory for" << m_filePath;
             }
         } else {

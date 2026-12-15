@@ -31,7 +31,11 @@ class DOLPHIN_EXPORT DolphinColumnsView : public DolphinView
 {
     Q_OBJECT
 
-    friend class DolphinColumnsViewTest;
+    friend class DolphinColumnsViewTestBase;
+    friend class DolphinColumnsViewNavigationTest;
+    friend class DolphinColumnsViewSelectionTest;
+    friend class DolphinColumnsViewLayoutTest;
+    friend class DolphinColumnsViewContentTest;
     friend class DolphinViewContainerTest;
     friend class DolphinMainWindowTest;
 

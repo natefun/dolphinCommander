@@ -5,6 +5,7 @@
  */
 
 #include "panels/places/placespanel.h"
+#include "testenvironment.h"
 
 #include <KFilePlacesModel>
 #include <KLocalizedString>
@@ -15,7 +16,6 @@
 #include <QMenu>
 #include <QSignalSpy>
 #include <QStandardPaths>
-#include <QTemporaryDir>
 #include <QTest>
 #include <QTimer>
 
@@ -40,7 +40,8 @@ static void triggerContextMenuEmptyArea(KFilePlacesView &view)
 static QStringList visibleMenuActionTexts(QMenu *menu)
 {
     QStringList texts;
-    for (QAction *action : menu->actions()) {
+    const auto actions = menu->actions();
+    for (QAction *action : actions) {
         if (!action->isSeparator() && action->isVisible()) {
             texts << action->text();
         }
@@ -52,8 +53,13 @@ class PlacesPanelTest : public QObject
 {
     Q_OBJECT
 
+public:
+    static void initMain()
+    {
+        TestEnvironment::isolate();
+    }
+
 private Q_SLOTS:
-    void initTestCase();
     void cleanupTestCase();
 
     void testOpenInSplitViewVisibleForPlace();
@@ -68,16 +74,7 @@ private Q_SLOTS:
 private:
     // Find the first model index whose URL matches the given scheme.
     QModelIndex indexForScheme(KFilePlacesModel *model, const QString &scheme) const;
-
-    QTemporaryDir m_tmpHome;
 };
-
-void PlacesPanelTest::initTestCase()
-{
-    QVERIFY(m_tmpHome.isValid());
-    qputenv("HOME", m_tmpHome.path().toUtf8());
-    QStandardPaths::setTestModeEnabled(true);
-}
 
 void PlacesPanelTest::cleanupTestCase()
 {
@@ -165,7 +162,8 @@ void PlacesPanelTest::testOpenInSplitViewEmitsSignal()
         this,
         [](const QModelIndex &, QMenu *menu) {
             QTimer::singleShot(0, menu, [menu]() {
-                for (QAction *action : menu->actions()) {
+                const auto actions = menu->actions();
+                for (QAction *action : actions) {
                     if (action->isVisible() && action->text() == i18nc("@action:inmenu", "Open in Split View")) {
                         menu->setActiveAction(action);
                         QTest::keyClick(menu, Qt::Key_Return);
@@ -254,7 +252,8 @@ void PlacesPanelTest::testCustomContextMenuActionsInEmptyArea()
         this,
         [&allActions](const QModelIndex &, QMenu *menu) {
             QTimer::singleShot(0, menu, [menu, &allActions]() {
-                for (QAction *action : menu->actions()) {
+                const auto actions = menu->actions();
+                for (QAction *action : actions) {
                     if (!action->isSeparator()) {
                         allActions << action->text();
                     }
@@ -288,7 +287,8 @@ void PlacesPanelTest::testCustomContextMenuActionsHiddenForItems()
         this,
         [&allActions](const QModelIndex &, QMenu *menu) {
             QTimer::singleShot(0, menu, [menu, &allActions]() {
-                for (QAction *action : menu->actions()) {
+                const auto actions = menu->actions();
+                for (QAction *action : actions) {
                     if (!action->isSeparator()) {
                         allActions << action->text();
                     }
@@ -323,7 +323,8 @@ void PlacesPanelTest::testCustomContextMenuActionsRoundTrip()
         this,
         [&itemMenuActions](const QModelIndex &, QMenu *menu) {
             QTimer::singleShot(0, menu, [menu, &itemMenuActions]() {
-                for (QAction *action : menu->actions()) {
+                const auto actions = menu->actions();
+                for (QAction *action : actions) {
                     if (!action->isSeparator()) {
                         itemMenuActions << action->text();
                     }
@@ -344,7 +345,8 @@ void PlacesPanelTest::testCustomContextMenuActionsRoundTrip()
         this,
         [&emptyAreaActions](const QModelIndex &, QMenu *menu) {
             QTimer::singleShot(0, menu, [menu, &emptyAreaActions]() {
-                for (QAction *action : menu->actions()) {
+                const auto actions = menu->actions();
+                for (QAction *action : actions) {
                     if (!action->isSeparator()) {
                         emptyAreaActions << action->text();
                     }

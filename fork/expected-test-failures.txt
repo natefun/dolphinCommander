@@ -34,7 +34,7 @@ DolphinMainWindowTest::testCreateSubdirectory()
 DolphinMainWindowTest::testInlineRename()
 # Waits 5 seconds for the file watcher to report a removed file, which it sometimes misses under load
 # (also before the changes of 2026-12-01: 1 of 3 runs of the suite at that commit).
-DolphinColumnsViewTest::testTheContentWidthFollowsInsertedAndRemovedNames()
+DolphinColumnsViewLayoutTest::testTheContentWidthFollowsInsertedAndRemovedNames()
 
 # The fork opens folders in the details view, the test expects Dolphin's icons view.
 DolphinViewContainerTest::testEachViewModeKeepsItsOwnZoomLevel()

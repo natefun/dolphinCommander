@@ -20,8 +20,10 @@
 #include <KFileMetaData/UserMetaData>
 
 #include "config-dolphin.h"
+#include "dolphinconfigsync.h"
 #include "kitemviews/kfileitemmodel.h"
 #include "testdir.h"
+#include "testenvironment.h"
 
 void myMessageOutput(QtMsgType type, const QMessageLogContext &context, const QString &msg)
 {
@@ -49,9 +51,14 @@ class KFileItemModelTest : public QObject
 {
     Q_OBJECT
 
+public:
+    static void initMain()
+    {
+        TestEnvironment::isolate();
+    }
+
 private Q_SLOTS:
     void init();
-    void initTestCase();
     void cleanup();
 
     void testDefaultRoles();
@@ -123,11 +130,6 @@ private:
     TestDir *m_testDir;
 };
 
-void KFileItemModelTest::initTestCase()
-{
-    QStandardPaths::setTestModeEnabled(true);
-}
-
 void KFileItemModelTest::init()
 {
     // The item-model tests result in a huge number of debugging
@@ -165,7 +167,7 @@ void KFileItemModelTest::testIndexerUnavailableReason()
         KConfigGroup general = config.group(QStringLiteral("General"));
         general.writeEntry("only basic indexing", onlyBasicIndexing);
         general.writePathEntry("folders", QStringList{indexedFolder});
-        config.sync();
+        Dolphin::syncConfig(config);
     };
 
     writeConfig(true, false, m_testDir->path());
@@ -2497,7 +2499,8 @@ void KFileItemModelTest::testRatingRoleGroups()
 
     auto getGroupRatings = [this]() {
         QList<int> ratings;
-        for (const auto &group : m_model->groups()) {
+        const auto groups = m_model->groups();
+        for (const auto &group : groups) {
             ratings.append(group.second.toInt());
         }
         return ratings;
