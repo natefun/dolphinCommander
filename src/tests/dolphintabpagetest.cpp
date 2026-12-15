@@ -5,15 +5,16 @@
  */
 
 #include "dolphintabpage.h"
+#include "dolphinconfigsync.h"
 #include "dolphinviewcontainer.h"
 #include "testdir.h"
+#include "testenvironment.h"
 #include "views/dolphinview.h"
 
 #include <KConfig>
 #include <KConfigGroup>
 
 #include <QScopedPointer>
-#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -21,19 +22,19 @@ class DolphinTabPageTest : public QObject
 {
     Q_OBJECT
 
+public:
+    static void initMain()
+    {
+        TestEnvironment::isolate();
+    }
+
 private Q_SLOTS:
-    void initTestCase();
     void aStateCutShortIsNotRestored();
     void theStateOfALargeSelectionComesBackFromTheSessionFile();
 
 private:
     DolphinTabPage *aTabPageShowing(const QUrl &url);
 };
-
-void DolphinTabPageTest::initTestCase()
-{
-    QStandardPaths::setTestModeEnabled(true);
-}
 
 DolphinTabPage *DolphinTabPageTest::aTabPageShowing(const QUrl &url)
 {
@@ -93,7 +94,7 @@ void DolphinTabPageTest::theStateOfALargeSelectionComesBackFromTheSessionFile()
     {
         KConfig config(sessionFile, KConfig::SimpleConfig);
         config.group(QStringLiteral("Tab 0")).writeEntry("State", state);
-        QVERIFY(config.sync());
+        QVERIFY(Dolphin::syncConfig(config));
     }
     KConfig config(sessionFile, KConfig::SimpleConfig);
     QCOMPARE(config.group(QStringLiteral("Tab 0")).readEntry("State", QByteArray()), state);

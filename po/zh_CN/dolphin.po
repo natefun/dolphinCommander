@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: kdeorg\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2026-11-28 01:12+0000\n"
+"POT-Creation-Date: 2026-12-12 01:06+0000\n"
 "PO-Revision-Date: 2024-04-22 15:58\n"
 "Last-Translator: \n"
 "Language-Team: Chinese Simplified\n"
@@ -176,7 +176,7 @@ msgid "Empty Trash"
 msgstr "清空回收站"
 
 #: dolphincontextmenu.cpp:163 panels/places/placespanel.cpp:53
-#: tests/placespaneltest.cpp:212 tests/placespaneltest.cpp:240
+#: tests/placespaneltest.cpp:210 tests/placespaneltest.cpp:238
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Configure Trash…"
@@ -279,7 +279,7 @@ msgid ""
 msgstr "此窗口中有多个打开的标签页，您确定要退出吗？"
 
 #: dolphinmainwindow.cpp:664 dolphinmainwindow.cpp:714
-#: views/dolphinview.cpp:2533
+#: views/dolphinview.cpp:2536
 #, kde-format
 msgid "Do not ask again"
 msgstr "不再询问"
@@ -680,7 +680,7 @@ msgctxt "@info:whatsthis"
 msgid "This selects all files and folders in the current location."
 msgstr "选择当前位置的所有文件和文件夹。"
 
-#: dolphinmainwindow.cpp:2036 dolphinpart.cpp:178
+#: dolphinmainwindow.cpp:2036 dolphinpart.cpp:179
 #, kde-format
 msgctxt "@action:inmenu Edit"
 msgid "Invert Selection"
@@ -1012,8 +1012,8 @@ msgid "Open in New Window"
 msgstr "在新窗口中打开"
 
 #: dolphinmainwindow.cpp:2353 panels/places/placespanel.cpp:45
-#: tests/placespaneltest.cpp:125 tests/placespaneltest.cpp:147
-#: tests/placespaneltest.cpp:169
+#: tests/placespaneltest.cpp:122 tests/placespaneltest.cpp:144
+#: tests/placespaneltest.cpp:167
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Open in Split View"
@@ -1684,35 +1684,35 @@ msgctxt "@action:inmenu View"
 msgid "Defocus Places Panel"
 msgstr "焦点移出位置面板"
 
-#: dolphinnavigatorswidgetaction.cpp:230
+#: dolphinnavigatorswidgetaction.cpp:244
 #, kde-format
 msgid "Enter server URL (e.g. smb://[ip address])"
 msgstr "输入服务器 URL (例如： smb://[IP 地址])"
 
-#: dolphinnavigatorswidgetaction.cpp:257
+#: dolphinnavigatorswidgetaction.cpp:271
 #, kde-format
 msgctxt "@action:button"
 msgid "Empty Trash"
 msgstr "清空回收站"
 
-#: dolphinnavigatorswidgetaction.cpp:258
+#: dolphinnavigatorswidgetaction.cpp:272
 #, kde-format
 msgid "Empties Trash to create free space"
 msgstr "清空回收站以腾出存储空间"
 
-#: dolphinnavigatorswidgetaction.cpp:292
+#: dolphinnavigatorswidgetaction.cpp:300
 #, kde-format
 msgctxt "@action:button"
 msgid "Add Network Folder"
 msgstr "添加网络文件夹"
 
-#: dolphinnavigatorswidgetaction.cpp:323
+#: dolphinnavigatorswidgetaction.cpp:330
 #, kde-format
 msgctxt "@action:button"
 msgid "Open KDE Connect"
 msgstr "打开 KDE Connect"
 
-#: dolphinnavigatorswidgetaction.cpp:360
+#: dolphinnavigatorswidgetaction.cpp:366
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Location Bar"
@@ -1743,84 +1743,84 @@ msgstr ""
 "安装 <application>%1</application> 失败：%2 (%3)<nl/>请尝试手动安装 "
 "<application>%1</application>。"
 
-#: dolphinpart.cpp:159
+#: dolphinpart.cpp:160
 #, kde-format
 msgctxt "@action:inmenu Edit"
 msgid "&Edit File Type…"
 msgstr "编辑文件类型(&E)…"
 
-#: dolphinpart.cpp:163
+#: dolphinpart.cpp:164
 #, kde-format
 msgctxt "@action:inmenu Edit"
 msgid "Select Items Matching…"
 msgstr "选择匹配的项目…"
 
-#: dolphinpart.cpp:168
+#: dolphinpart.cpp:169
 #, kde-format
 msgctxt "@action:inmenu Edit"
 msgid "Unselect Items Matching…"
 msgstr "取消选择匹配的项目…"
 
-#: dolphinpart.cpp:174
+#: dolphinpart.cpp:175
 #, kde-format
 msgctxt "@action:inmenu Edit"
 msgid "Unselect All"
 msgstr "全部不选"
 
-#: dolphinpart.cpp:189
+#: dolphinpart.cpp:190
 #, kde-format
 msgctxt "@action:inmenu Go"
 msgid "App&lications"
 msgstr "应用程序(&L)"
 
-#: dolphinpart.cpp:190
+#: dolphinpart.cpp:191
 #, kde-format
 msgctxt "@action:inmenu Go"
 msgid "&Network Folders"
 msgstr "网络文件夹(&N)"
 
-#: dolphinpart.cpp:191
+#: dolphinpart.cpp:192
 #, kde-format
 msgctxt "@action:inmenu Go"
 msgid "Trash"
 msgstr "回收站"
 
-#: dolphinpart.cpp:194
+#: dolphinpart.cpp:195
 #, kde-format
 msgctxt "@action:inmenu Go"
 msgid "Autostart"
 msgstr "自动启动"
 
-#: dolphinpart.cpp:200
+#: dolphinpart.cpp:201
 #, kde-format
 msgctxt "@action:inmenu Tools"
 msgid "Find File…"
 msgstr "查找文件…"
 
-#: dolphinpart.cpp:206
+#: dolphinpart.cpp:207
 #, kde-format
 msgctxt "@action:inmenu Tools"
 msgid "Open &Terminal"
 msgstr "打开终端(&T)"
 
-#: dolphinpart.cpp:458
+#: dolphinpart.cpp:459
 #, kde-format
 msgctxt "@title:window"
 msgid "Select"
 msgstr "选择"
 
-#: dolphinpart.cpp:458
+#: dolphinpart.cpp:459
 #, kde-format
 msgid "Select all items matching this pattern:"
 msgstr "选择与此模式匹配的全部项目："
 
-#: dolphinpart.cpp:463
+#: dolphinpart.cpp:464
 #, kde-format
 msgctxt "@title:window"
 msgid "Unselect"
 msgstr "取消选择"
 
-#: dolphinpart.cpp:463
+#: dolphinpart.cpp:464
 #, kde-format
 msgid "Unselect all items matching this pattern:"
 msgstr "取消选择与此模式匹配的全部项目："
@@ -2418,20 +2418,20 @@ msgctxt "accessibility announcement"
 msgid "Selection mode disabled"
 msgstr "选择模式已禁用"
 
-#: kitemviews/kfileitemlisttostring.cpp:22
+#: kitemviews/kfileitemlisttostring.cpp:23
 #, kde-format
 msgctxt "Textual representation of a file. %1 is the name of the file/folder."
 msgid "\"%1\""
 msgstr "“%1”"
 
-#: kitemviews/kfileitemlisttostring.cpp:26
+#: kitemviews/kfileitemlisttostring.cpp:27
 #, kde-format
 msgctxt ""
 "Textual representation of two files. %1 and %2 are names of files/folders."
 msgid "\"%1\" and \"%2\""
 msgstr "“%1”和“%2”"
 
-#: kitemviews/kfileitemlisttostring.cpp:32
+#: kitemviews/kfileitemlisttostring.cpp:33
 #, kde-format
 msgctxt ""
 "Textual representation of three files. %1, %2 and %3 are names of files/"
@@ -2439,7 +2439,7 @@ msgctxt ""
 msgid "\"%1\", \"%2\" and \"%3\""
 msgstr "“%1”、“%2”和“%3”"
 
-#: kitemviews/kfileitemlisttostring.cpp:39
+#: kitemviews/kfileitemlisttostring.cpp:40
 #, kde-format
 msgctxt ""
 "Textual representation of four files. %1, %2, %3 and %4 are names of files/"
@@ -2447,7 +2447,7 @@ msgctxt ""
 msgid "\"%1\", \"%2\", \"%3\" and \"%4\""
 msgstr "“%1”、“%2”、“%3”和“%4”"
 
-#: kitemviews/kfileitemlisttostring.cpp:47
+#: kitemviews/kfileitemlisttostring.cpp:48
 #, kde-format
 msgctxt ""
 "Textual representation of five files. %1, %2, %3, %4 and %5 are names of "
@@ -2455,14 +2455,14 @@ msgctxt ""
 msgid "\"%1\", \"%2\", \"%3\", \"%4\" and \"%5\""
 msgstr "“%1”、“%2”、“%3”、“%4”和“%5”"
 
-#: kitemviews/kfileitemlisttostring.cpp:67
+#: kitemviews/kfileitemlisttostring.cpp:75
 #, kde-format
 msgctxt "Textual representation of selected files. %1 is the number of files."
 msgid "One Selected File"
 msgid_plural "%1 Selected Files"
 msgstr[0] "%1 个选中的文件"
 
-#: kitemviews/kfileitemlisttostring.cpp:70
+#: kitemviews/kfileitemlisttostring.cpp:78
 #, kde-format
 msgctxt ""
 "Textual representation of selected folders. %1 is the number of folders."
@@ -2470,7 +2470,7 @@ msgid "One Selected Folder"
 msgid_plural "%1 Selected Folders"
 msgstr[0] "%1 个选中的文件夹"
 
-#: kitemviews/kfileitemlisttostring.cpp:73
+#: kitemviews/kfileitemlisttostring.cpp:81
 #, kde-format
 msgctxt ""
 "Textual representation of selected fileitems. %1 is the number of files/"
@@ -2479,21 +2479,21 @@ msgid "One Selected Item"
 msgid_plural "%1 Selected Items"
 msgstr[0] "%1 个选中的项目"
 
-#: kitemviews/kfileitemlisttostring.cpp:84
+#: kitemviews/kfileitemlisttostring.cpp:92
 #, kde-format
 msgctxt "Textual representation of files. %1 is the number of files."
 msgid "One File"
 msgid_plural "%1 Files"
 msgstr[0] "%1 个文件"
 
-#: kitemviews/kfileitemlisttostring.cpp:86
+#: kitemviews/kfileitemlisttostring.cpp:94
 #, kde-format
 msgctxt "Textual representation of folders. %1 is the number of folders."
 msgid "One Folder"
 msgid_plural "%1 Folders"
 msgstr[0] "%1 个文件夹"
 
-#: kitemviews/kfileitemlisttostring.cpp:88
+#: kitemviews/kfileitemlisttostring.cpp:96
 #, kde-format
 msgctxt ""
 "Textual representation of fileitems. %1 is the number of files/folders."
@@ -3071,7 +3071,7 @@ msgid "%1 star"
 msgid_plural "%1 stars"
 msgstr[0] "%1 星"
 
-#: main.cpp:98
+#: main.cpp:102
 #, kde-kuit-format
 msgctxt "@info:shell %1 is a terminal command"
 msgid ""
@@ -3081,193 +3081,193 @@ msgstr ""
 "不建议使用 <command>sudo</command> 命令来运行 <application>Dolphin</"
 "application>。请转而使用 <icode>%1</icode> 运行。"
 
-#: main.cpp:133
+#: main.cpp:137
 #, kde-format
 msgid "Dolphin"
 msgstr "Dolphin"
 
-#: main.cpp:135
+#: main.cpp:139
 #, kde-format
 msgctxt "@title"
 msgid "File Manager"
 msgstr "文件管理器"
 
-#: main.cpp:137
+#: main.cpp:141
 #, kde-format
 msgctxt "@info:credit"
 msgid "© 2006–%1 The Dolphin Developers"
 msgstr "© 2006–%1 The Dolphin Developers"
 
-#: main.cpp:139
+#: main.cpp:143
 #, kde-format
 msgctxt "@info:credit"
 msgid "Felix Ernst"
 msgstr "Felix Ernst"
 
-#: main.cpp:140
+#: main.cpp:144
 #, kde-format
 msgctxt "@info:credit"
 msgid "Maintainer (since 2021) and developer"
 msgstr "维护者 (自 2021 起) 和开发者"
 
-#: main.cpp:142
+#: main.cpp:146
 #, kde-format
 msgctxt "@info:credit"
 msgid "Méven Car"
 msgstr "Méven Car"
 
-#: main.cpp:143
+#: main.cpp:147
 #, kde-format
 msgctxt "@info:credit"
 msgid "Maintainer (since 2021) and developer (since 2019)"
 msgstr "维护者 (自 2021 起) 和开发者 (自 2019 起) "
 
-#: main.cpp:145
+#: main.cpp:149
 #, kde-format
 msgctxt "@info:credit"
 msgid "Elvis Angelaccio"
 msgstr "Elvis Angelaccio"
 
-#: main.cpp:146
+#: main.cpp:150
 #, kde-format
 msgctxt "@info:credit"
 msgid "Maintainer (2018–2021) and developer"
 msgstr "维护者 (2018–2021) 和开发者"
 
-#: main.cpp:148
+#: main.cpp:152
 #, kde-format
 msgctxt "@info:credit"
 msgid "Emmanuel Pescosta"
 msgstr "Emmanuel Pescosta"
 
-#: main.cpp:149
+#: main.cpp:153
 #, kde-format
 msgctxt "@info:credit"
 msgid "Maintainer (2014–2018) and developer"
 msgstr "维护者 (2014–2018) 和开发者"
 
-#: main.cpp:151
+#: main.cpp:155
 #, kde-format
 msgctxt "@info:credit"
 msgid "Frank Reininghaus"
 msgstr "Frank Reininghaus"
 
-#: main.cpp:152
+#: main.cpp:156
 #, kde-format
 msgctxt "@info:credit"
 msgid "Maintainer (2012–2014) and developer"
 msgstr "维护者 (2012–2014) 和开发者"
 
-#: main.cpp:154
+#: main.cpp:158
 #, kde-format
 msgctxt "@info:credit"
 msgid "Peter Penz"
 msgstr "Peter Penz"
 
-#: main.cpp:155
+#: main.cpp:159
 #, kde-format
 msgctxt "@info:credit"
 msgid "Maintainer and developer (2006–2012)"
 msgstr "维护者和开发者 (2006–2012)"
 
-#: main.cpp:157
+#: main.cpp:161
 #, kde-format
 msgctxt "@info:credit"
 msgid "Sebastian Trüg"
 msgstr "Sebastian Trüg"
 
-#: main.cpp:157 main.cpp:158 main.cpp:159 main.cpp:160 main.cpp:161
-#: main.cpp:162 main.cpp:163
+#: main.cpp:161 main.cpp:162 main.cpp:163 main.cpp:164 main.cpp:165
+#: main.cpp:166 main.cpp:167
 #, kde-format
 msgctxt "@info:credit"
 msgid "Developer"
 msgstr "开发者"
 
-#: main.cpp:158
+#: main.cpp:162
 #, kde-format
 msgctxt "@info:credit"
 msgid "David Faure"
 msgstr "David Faure"
 
-#: main.cpp:159
+#: main.cpp:163
 #, kde-format
 msgctxt "@info:credit"
 msgid "Aaron J. Seigo"
 msgstr "Aaron J. Seigo"
 
-#: main.cpp:160
+#: main.cpp:164
 #, kde-format
 msgctxt "@info:credit"
 msgid "Rafael Fernández López"
 msgstr "Rafael Fernández López"
 
-#: main.cpp:161
+#: main.cpp:165
 #, kde-format
 msgctxt "@info:credit"
 msgid "Kevin Ottens"
 msgstr "Kevin Ottens"
 
-#: main.cpp:162
+#: main.cpp:166
 #, kde-format
 msgctxt "@info:credit"
 msgid "Holger Freyther"
 msgstr "Holger Freyther"
 
-#: main.cpp:163
+#: main.cpp:167
 #, kde-format
 msgctxt "@info:credit"
 msgid "Max Blazejak"
 msgstr "Max Blazejak"
 
-#: main.cpp:164
+#: main.cpp:168
 #, kde-format
 msgctxt "@info:credit"
 msgid "Michael Austin"
 msgstr "Michael Austin"
 
-#: main.cpp:164 main.cpp:165
+#: main.cpp:168 main.cpp:169
 #, kde-format
 msgctxt "@info:credit"
 msgid "Documentation"
 msgstr "文档"
 
-#: main.cpp:165
+#: main.cpp:169
 #, kde-format
 msgctxt "@info:credit"
 msgid "Yuma Kakei"
 msgstr "Yuma Kakei"
 
-#: main.cpp:176
+#: main.cpp:180
 #, kde-format
 msgctxt "@info:shell"
 msgid "The files and folders passed as arguments will be selected."
 msgstr "参数中传递的文件和文件夹会被选中。"
 
-#: main.cpp:178
+#: main.cpp:182
 #, kde-format
 msgctxt "@info:shell"
 msgid "Dolphin will get started with a split view."
 msgstr "Dolphin 将以拆分视图状态启动。"
 
-#: main.cpp:179
+#: main.cpp:183
 #, kde-format
 msgctxt "@info:shell"
 msgid "Dolphin will explicitly open in a new window."
 msgstr "Dolphin 将明确地在新窗口中打开。"
 
-#: main.cpp:181
+#: main.cpp:185
 #, kde-format
 msgctxt "@info:shell"
 msgid "Set up Dolphin for administrative tasks."
 msgstr "设置 Dolphin 以进行管理任务。"
 
-#: main.cpp:183
+#: main.cpp:187
 #, kde-format
 msgctxt "@info:shell"
 msgid "Start Dolphin Daemon (only required for DBus Interface)."
 msgstr "启动 Dolphin 守护进程 (只在使用 DBus 接口时需要)。"
 
-#: main.cpp:190
+#: main.cpp:194
 #, kde-format
 msgctxt "@info:shell"
 msgid "Document to open"
@@ -3399,13 +3399,13 @@ msgctxt "@action:inmenu"
 msgid "Condensed Date"
 msgstr "紧凑日期"
 
-#: panels/information/informationpanelcontent.cpp:103
+#: panels/information/informationpanelcontent.cpp:104
 #, kde-format
 msgctxt "@label::textbox"
 msgid "Select which data should be shown:"
 msgstr "选择要显示的数据："
 
-#: panels/information/informationpanelcontent.cpp:323
+#: panels/information/informationpanelcontent.cpp:324
 #, kde-format
 msgctxt "@label"
 msgid "%1 item selected"
@@ -4162,45 +4162,45 @@ msgctxt "@title:group"
 msgid "Context Menu Actions"
 msgstr "右键菜单操作"
 
-#: settings/contextmenu/contextmenusettingspage.cpp:60
+#: settings/contextmenu/contextmenusettingspage.cpp:61
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Search…"
 msgstr "搜索…"
 
-#: settings/contextmenu/contextmenusettingspage.cpp:68
+#: settings/contextmenu/contextmenusettingspage.cpp:69
 #, kde-format
 msgctxt "@action:button"
 msgid "Download Services…"
 msgstr "下载服务…"
 
-#: settings/contextmenu/contextmenusettingspage.cpp:79
+#: settings/contextmenu/contextmenusettingspage.cpp:80
 #, kde-format
 msgctxt "@action:button"
 msgid "Shortcuts…"
 msgstr "快捷键…"
 
-#: settings/contextmenu/contextmenusettingspage.cpp:234
+#: settings/contextmenu/contextmenusettingspage.cpp:235
 #, kde-format
 msgctxt "@option:check"
 msgid "Delete"
 msgstr "删除"
 
-#: settings/contextmenu/contextmenusettingspage.cpp:237
-#: settings/contextmenu/contextmenusettingspage.cpp:244
-#: settings/contextmenu/contextmenusettingspage.cpp:255
+#: settings/contextmenu/contextmenusettingspage.cpp:238
+#: settings/contextmenu/contextmenusettingspage.cpp:245
+#: settings/contextmenu/contextmenusettingspage.cpp:256
 #, kde-format
 msgctxt "@item:tooltip"
 msgid "Built-in dolphin"
 msgstr "Dolphin 内建"
 
-#: settings/contextmenu/contextmenusettingspage.cpp:241
+#: settings/contextmenu/contextmenusettingspage.cpp:242
 #, kde-format
 msgctxt "@option:check"
 msgid "'Copy To' and 'Move To' commands"
 msgstr "“复制到”和“移动到”命令"
 
-#: settings/contextmenu/contextmenusettingspage.cpp:287
+#: settings/contextmenu/contextmenusettingspage.cpp:288
 #, kde-format
 msgctxt "@item:inmenu"
 msgid "%1: %2"
@@ -4927,95 +4927,95 @@ msgstr "您有尚未保存的更改。您想要应用这些更改，还是放弃
 msgid "Warning"
 msgstr "警告"
 
-#: settings/interface/confirmationssettingspage.cpp:55
+#: settings/interface/confirmationssettingspage.cpp:56
 #, kde-format
 msgctxt "@title:group"
 msgid "Ask for confirmation in KDE applications when:"
 msgstr "在 KDE 程序中进行以下操作时请求确认："
 
-#: settings/interface/confirmationssettingspage.cpp:58
+#: settings/interface/confirmationssettingspage.cpp:59
 #, kde-format
 msgctxt "@option:check Ask for confirmation when"
 msgid "Moving files or folders to trash"
 msgstr "移动文件或者文件夹到回收站"
 
-#: settings/interface/confirmationssettingspage.cpp:59
+#: settings/interface/confirmationssettingspage.cpp:60
 #, kde-format
 msgctxt "@option:check Ask for confirmation when"
 msgid "Emptying trash"
 msgstr "清空回收站"
 
-#: settings/interface/confirmationssettingspage.cpp:60
+#: settings/interface/confirmationssettingspage.cpp:61
 #, kde-format
 msgctxt "@option:check Ask for confirmation when"
 msgid "Deleting files or folders"
 msgstr "彻底删除文件或者文件夹"
 
-#: settings/interface/confirmationssettingspage.cpp:61
+#: settings/interface/confirmationssettingspage.cpp:62
 #, kde-format
 msgctxt "@option:check Ask for confirmation when"
 msgid "Renaming a file will change its type"
 msgstr "重命名文件将改变其文件类型"
 
-#: settings/interface/confirmationssettingspage.cpp:62
+#: settings/interface/confirmationssettingspage.cpp:63
 #, kde-format
 msgctxt "@option:check Ask for confirmation when"
 msgid "Renaming a file or folder will hide it"
 msgstr "重命名文件或文件夹将隐藏它"
 
-#: settings/interface/confirmationssettingspage.cpp:64
+#: settings/interface/confirmationssettingspage.cpp:65
 #, kde-format
 msgctxt "@title:group"
 msgid "Ask for confirmation in Dolphin when:"
 msgstr "在 Dolphin 中进行以下操作时请求确认："
 
-#: settings/interface/confirmationssettingspage.cpp:67
+#: settings/interface/confirmationssettingspage.cpp:68
 #, kde-format
 msgctxt "@option:check Ask for confirmation in Dolphin when"
 msgid "Closing windows with multiple tabs"
 msgstr "关闭窗口时有多个标签页"
 
-#: settings/interface/confirmationssettingspage.cpp:71
+#: settings/interface/confirmationssettingspage.cpp:72
 #, kde-format
 msgctxt "@option:check Ask for confirmation when"
 msgid "Closing windows with a program running in the Terminal panel"
 msgstr "关闭窗口时终端面板正在运行程序"
 
-#: settings/interface/confirmationssettingspage.cpp:74
+#: settings/interface/confirmationssettingspage.cpp:75
 #, kde-format
 msgctxt "@option:check Ask for confirmation in Dolphin when"
 msgid "Opening many folders at once"
 msgstr "一次打开大量文件夹"
 
-#: settings/interface/confirmationssettingspage.cpp:75
+#: settings/interface/confirmationssettingspage.cpp:76
 #, kde-format
 msgctxt "@option:check Ask for confirmation in Dolphin when"
 msgid "Opening many terminals at once"
 msgstr "一次打开大量终端"
 
-#: settings/interface/confirmationssettingspage.cpp:76
+#: settings/interface/confirmationssettingspage.cpp:77
 #, kde-format
 msgctxt "@option:check Ask for confirmation in Dolphin when"
 msgid "Switching to act as an administrator"
 msgstr "正在切换到以管理员身份操作"
 
-#: settings/interface/confirmationssettingspage.cpp:78
+#: settings/interface/confirmationssettingspage.cpp:79
 #, kde-format
 msgctxt "@title:group"
 msgid "When opening an executable file:"
 msgstr "打开可执行文件时："
 
-#: settings/interface/confirmationssettingspage.cpp:82
+#: settings/interface/confirmationssettingspage.cpp:83
 #, kde-format
 msgid "Always ask"
 msgstr "总是询问"
 
-#: settings/interface/confirmationssettingspage.cpp:82
+#: settings/interface/confirmationssettingspage.cpp:83
 #, kde-format
 msgid "Open in application"
 msgstr "在应用程序中打开"
 
-#: settings/interface/confirmationssettingspage.cpp:82
+#: settings/interface/confirmationssettingspage.cpp:83
 #, kde-format
 msgid "Run script"
 msgstr "作为脚本运行"
@@ -5305,7 +5305,7 @@ msgid ""
 "pressing the right mouse button on a panel."
 msgstr "面板的设置也可以通过面板的右键菜单访问。在面板上点击鼠标右键即可打开。"
 
-#: settings/interface/previewssettingspage.cpp:46
+#: settings/interface/previewssettingspage.cpp:47
 #, kde-format
 msgctxt "@title:group"
 msgid "Show previews in the view for:"
@@ -5314,15 +5314,15 @@ msgstr "显示预览图的项目类型："
 #. i18n: This label forms a full sentence together with the spinbox content.
 #. Depending on the option chosen in the spinbox, it reads "Show previews for [files below n MiB]"
 #. or "Show previews for [files of any size]".
-#: settings/interface/previewssettingspage.cpp:64
-#: settings/interface/previewssettingspage.cpp:77
+#: settings/interface/previewssettingspage.cpp:65
+#: settings/interface/previewssettingspage.cpp:78
 #, kde-format
 msgctxt "@label:spinbox"
 msgid "Show previews for"
 msgstr "显示预览图的文件大小限制："
 
-#: settings/interface/previewssettingspage.cpp:68
-#: settings/interface/previewssettingspage.cpp:81
+#: settings/interface/previewssettingspage.cpp:69
+#: settings/interface/previewssettingspage.cpp:82
 #, kde-format
 msgctxt ""
 "used as a prefix in a spinbox showing e.g. 'Show previews for [files below 3 "
@@ -5330,32 +5330,32 @@ msgctxt ""
 msgid "files below "
 msgstr "小于"
 
-#: settings/interface/previewssettingspage.cpp:69
-#: settings/interface/previewssettingspage.cpp:82
+#: settings/interface/previewssettingspage.cpp:70
+#: settings/interface/previewssettingspage.cpp:83
 #, kde-format
 msgctxt "Mebibytes; used as a suffix in a spinbox showing e.g. '3 MiB'"
 msgid " MiB"
 msgstr " MiB"
 
-#: settings/interface/previewssettingspage.cpp:71
+#: settings/interface/previewssettingspage.cpp:72
 #, kde-format
 msgctxt "e.g. 'Show previews for [files of any size]'"
 msgid "files of any size"
 msgstr "任意大小"
 
-#: settings/interface/previewssettingspage.cpp:84
+#: settings/interface/previewssettingspage.cpp:85
 #, kde-format
 msgctxt "e.g. 'Show previews for [no file]'"
 msgid "no file"
 msgstr "不显示预览图"
 
-#: settings/interface/previewssettingspage.cpp:91
+#: settings/interface/previewssettingspage.cpp:92
 #, kde-format
 msgctxt "@option:check"
 msgid "Show previews for folders"
 msgstr "显示文件夹的预览图"
 
-#: settings/interface/previewssettingspage.cpp:100
+#: settings/interface/previewssettingspage.cpp:101
 #, kde-kuit-format
 msgctxt "@info"
 msgid ""
@@ -5368,13 +5368,13 @@ msgstr ""
 "para><para>如果 Dolphin 的工作缓慢，或者在使用按流量计费的网络连接时，可以禁"
 "用此选项。</para>"
 
-#: settings/interface/previewssettingspage.cpp:112
+#: settings/interface/previewssettingspage.cpp:113
 #, kde-format
 msgctxt "@title:group"
 msgid "Local storage:"
 msgstr "本地存储："
 
-#: settings/interface/previewssettingspage.cpp:117
+#: settings/interface/previewssettingspage.cpp:118
 #, kde-format
 msgctxt "@title:group"
 msgid "Remote storage:"
@@ -6261,12 +6261,12 @@ msgstr ""
 "总容量 %2，剩余 %1 (已使用 %3%)\n"
 "点击以管理磁盘空间的使用方式。"
 
-#: trash/dolphintrash.cpp:83
+#: trash/dolphintrash.cpp:85
 #, kde-format
 msgid "Trash Emptied"
 msgstr "回收站已清空"
 
-#: trash/dolphintrash.cpp:84
+#: trash/dolphintrash.cpp:86
 #, kde-format
 msgid "The Trash was emptied."
 msgstr "回收站已被清空。"
@@ -6295,133 +6295,133 @@ msgctxt "description of kuserfeedback data source provided by dolphin"
 msgid "A subset of Dolphin settings."
 msgstr "Dolphin 设置的子集。"
 
-#: views/dolphincolumnpane.cpp:72 views/dolphinview.cpp:3017
+#: views/dolphincolumnpane.cpp:72 views/dolphinview.cpp:3023
 #, kde-format
 msgid "Loading…"
 msgstr "正在加载…"
 
-#: views/dolphincolumnpane.cpp:260 views/dolphinview.cpp:3109
+#: views/dolphincolumnpane.cpp:285 views/dolphinview.cpp:3115
 #, kde-format
 msgid "Loading canceled"
 msgstr "加载已取消"
 
-#: views/dolphinremoteencoding.cpp:39
+#: views/dolphinremoteencoding.cpp:40
 #, kde-format
 msgid "Select Remote Charset"
 msgstr "选择远程字符集"
 
-#: views/dolphinremoteencoding.cpp:89
+#: views/dolphinremoteencoding.cpp:90
 #, kde-format
 msgid "Default"
 msgstr "默认"
 
-#: views/dolphinremoteencoding.cpp:98
+#: views/dolphinremoteencoding.cpp:99
 #, kde-format
 msgid "Reload"
 msgstr "重新加载"
 
-#: views/dolphinview.cpp:790
+#: views/dolphinview.cpp:791
 #, kde-format
 msgctxt "@info:status"
 msgid "1 folder selected"
 msgid_plural "%1 folders selected"
 msgstr[0] "已选中 %1 个文件夹"
 
-#: views/dolphinview.cpp:791
+#: views/dolphinview.cpp:792
 #, kde-format
 msgctxt "@info:status"
 msgid "1 file selected"
 msgid_plural "%1 files selected"
 msgstr[0] "已选中 %1 个文件"
 
-#: views/dolphinview.cpp:793
+#: views/dolphinview.cpp:794
 #, kde-format
 msgctxt "@info:status"
 msgid "1 folder"
 msgid_plural "%1 folders"
 msgstr[0] "%1 个文件夹"
 
-#: views/dolphinview.cpp:794
+#: views/dolphinview.cpp:795
 #, kde-format
 msgctxt "@info:status"
 msgid "1 file"
 msgid_plural "%1 files"
 msgstr[0] "%1 个文件"
 
-#: views/dolphinview.cpp:798
+#: views/dolphinview.cpp:799
 #, kde-format
 msgctxt "@info:status folders, files (size)"
 msgid "%1, %2 (%3)"
 msgstr "%1，%2 (%3)"
 
-#: views/dolphinview.cpp:800
+#: views/dolphinview.cpp:801
 #, kde-format
 msgctxt "@info:status files (size)"
 msgid "%1 (%2)"
 msgstr "%1 (%2)"
 
-#: views/dolphinview.cpp:804
+#: views/dolphinview.cpp:805
 #, kde-format
 msgctxt "@info:status"
 msgid "0 folders, 0 files"
 msgstr "0 个文件夹，0 个文件"
 
-#: views/dolphinview.cpp:1072 views/dolphinview.cpp:1081
+#: views/dolphinview.cpp:1075 views/dolphinview.cpp:1084
 #, kde-format
 msgctxt "<filename> copy"
 msgid "%1 copy"
 msgstr "%1 副本"
 
-#: views/dolphinview.cpp:1299
+#: views/dolphinview.cpp:1302
 #, kde-format
 msgid "Are you sure you want to open 1 item?"
 msgid_plural "Are you sure you want to open %1 items?"
 msgstr[0] "您确定要打开这 %1 项吗？"
 
-#: views/dolphinview.cpp:1304
+#: views/dolphinview.cpp:1307
 #, kde-format
 msgctxt "@action:button"
 msgid "Open %1 Item"
 msgid_plural "Open %1 Items"
 msgstr[0] "打开 %1 个项目"
 
-#: views/dolphinview.cpp:1445
+#: views/dolphinview.cpp:1448
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Side Padding"
 msgstr "侧边距"
 
-#: views/dolphinview.cpp:1449
+#: views/dolphinview.cpp:1452
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Automatic Column Widths"
 msgstr "自动列宽"
 
-#: views/dolphinview.cpp:1454
+#: views/dolphinview.cpp:1457
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Custom Column Widths"
 msgstr "自定义列宽"
 
-#: views/dolphinview.cpp:2270
+#: views/dolphinview.cpp:2273
 #, kde-format
 msgctxt "@info:status"
 msgid "Trash operation completed."
 msgstr "移动到回收站操作已完成。"
 
-#: views/dolphinview.cpp:2280
+#: views/dolphinview.cpp:2283
 #, kde-format
 msgctxt "@info:status"
 msgid "Delete operation completed."
 msgstr "删除操作已完成。"
 
-#: views/dolphinview.cpp:2481
+#: views/dolphinview.cpp:2484
 #, kde-format
 msgctxt "@action:button"
 msgid "Rename and Hide"
 msgstr "重命名并隐藏"
 
-#: views/dolphinview.cpp:2485
+#: views/dolphinview.cpp:2488
 #, kde-format
 msgid ""
 "Adding a dot to the beginning of this file's name will hide it from view.\n"
@@ -6430,7 +6430,7 @@ msgstr ""
 "在文件名的开头添加一个英文点号会将其隐藏。\n"
 "您仍然想要重命名它吗？"
 
-#: views/dolphinview.cpp:2487
+#: views/dolphinview.cpp:2490
 #, kde-format
 msgid ""
 "Adding a dot to the beginning of this folder's name will hide it from view.\n"
@@ -6439,23 +6439,23 @@ msgstr ""
 "在文件夹名的开头添加一个英文点号会将其隐藏。\n"
 "您仍然想要重命名它吗？"
 
-#: views/dolphinview.cpp:2489
+#: views/dolphinview.cpp:2492
 #, kde-format
 msgid "Hide this File?"
 msgstr "隐藏此文件？"
 
-#: views/dolphinview.cpp:2489
+#: views/dolphinview.cpp:2492
 #, kde-format
 msgid "Hide this Folder?"
 msgstr "隐藏此文件夹？"
 
-#: views/dolphinview.cpp:2510
+#: views/dolphinview.cpp:2513
 #, kde-format
 msgctxt "@action:button"
 msgid "Rename"
 msgstr "重命名"
 
-#: views/dolphinview.cpp:2520
+#: views/dolphinview.cpp:2523
 #, kde-format
 msgid ""
 "This will make the file type unknown.\n"
@@ -6467,7 +6467,7 @@ msgstr ""
 "文件内容不会改变，但应用程序可能不再能够识别它。\n"
 "您确定要重命名该文件吗？"
 
-#: views/dolphinview.cpp:2524
+#: views/dolphinview.cpp:2527
 #, kde-format
 msgid ""
 "This will change the file type from \"%1\" to \"%2\".\n"
@@ -6479,90 +6479,90 @@ msgstr ""
 "文件内容不会改变，但应用程序可能不再能够识别它。\n"
 "您确定要重命名该文件吗？"
 
-#: views/dolphinview.cpp:2530
+#: views/dolphinview.cpp:2533
 #, kde-format
 msgctxt "@title:window"
 msgid "Change File Type"
 msgstr "更改文件类型"
 
-#: views/dolphinview.cpp:2581
+#: views/dolphinview.cpp:2584
 #, kde-format
 msgctxt "@info:status"
 msgid "The location is empty."
 msgstr "位置为空。"
 
-#: views/dolphinview.cpp:2583
+#: views/dolphinview.cpp:2586
 #, kde-format
 msgctxt "@info:status"
 msgid "The location '%1' is invalid."
 msgstr "位置“%1”无效。"
 
-#: views/dolphinview.cpp:3054
+#: views/dolphinview.cpp:3060
 #, kde-format
 msgid "No items matching the filter"
 msgstr "没有匹配此过滤条件的项目"
 
-#: views/dolphinview.cpp:3056
+#: views/dolphinview.cpp:3062
 #, kde-format
 msgid "No items matching the search"
 msgstr "没有匹配此搜索条件的项目"
 
-#: views/dolphinview.cpp:3058
+#: views/dolphinview.cpp:3064
 #, kde-format
 msgid "Trash is empty"
 msgstr "回收站为空"
 
-#: views/dolphinview.cpp:3061
+#: views/dolphinview.cpp:3067
 #, kde-format
 msgid "No tags"
 msgstr "无标签"
 
-#: views/dolphinview.cpp:3064
+#: views/dolphinview.cpp:3070
 #, kde-format
 msgid "No files tagged with \"%1\""
 msgstr "没有标记为“%1”的文件"
 
-#: views/dolphinview.cpp:3067
+#: views/dolphinview.cpp:3073
 #, kde-format
 msgid "No recently used items"
 msgstr "没有最近使用过的项目"
 
-#: views/dolphinview.cpp:3069
+#: views/dolphinview.cpp:3075
 #, kde-format
 msgid "No shared folders found"
 msgstr "没有找到共享文件夹"
 
-#: views/dolphinview.cpp:3071
+#: views/dolphinview.cpp:3077
 #, kde-format
 msgid "No relevant network resources found"
 msgstr "没有找到相关的网络资源"
 
-#: views/dolphinview.cpp:3073
+#: views/dolphinview.cpp:3079
 #, kde-format
 msgid "No MTP-compatible devices found"
 msgstr "没有找到 MTP 兼容设备"
 
-#: views/dolphinview.cpp:3075
+#: views/dolphinview.cpp:3081
 #, kde-format
 msgid "No Apple devices found"
 msgstr "未发现苹果设备"
 
-#: views/dolphinview.cpp:3078
+#: views/dolphinview.cpp:3084
 #, kde-format
 msgid "No KDE Connect devices found"
 msgstr "没有找到 KDE Connect 设备"
 
-#: views/dolphinview.cpp:3080
+#: views/dolphinview.cpp:3086
 #, kde-format
 msgid "No storage found on this device"
 msgstr "没有在此设备上找到存储装置"
 
-#: views/dolphinview.cpp:3083
+#: views/dolphinview.cpp:3089
 #, kde-format
 msgid "No Bluetooth devices found"
 msgstr "没有找到蓝牙设备"
 
-#: views/dolphinview.cpp:3085
+#: views/dolphinview.cpp:3091
 #, kde-format
 msgid "Folder is empty"
 msgstr "文件夹为空"
@@ -7087,7 +7087,7 @@ msgctxt "@action:inmenu"
 msgid "Zoom"
 msgstr "缩放"
 
-#: views/zoomwidgetaction.cpp:69
+#: views/zoomwidgetaction.cpp:70
 #, kde-format
 msgctxt "@action:intoolbar"
 msgid "Zoom"

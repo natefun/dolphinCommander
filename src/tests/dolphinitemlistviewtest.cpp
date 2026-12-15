@@ -14,12 +14,12 @@
 #include "kitemviews/kitemlistcontroller.h"
 #include "kitemviews/kitemlistselectionmanager.h"
 #include "testdir.h"
+#include "testenvironment.h"
 #include "views/zoomlevelinfo.h"
 
 #include <QGuiApplication>
 #include <QScopeGuard>
 #include <QSignalSpy>
-#include <QStandardPaths>
 #include <QTest>
 
 #include <memory>
@@ -30,8 +30,13 @@ class DolphinItemListViewTest : public QObject
 {
     Q_OBJECT
 
+public:
+    static void initMain()
+    {
+        TestEnvironment::isolate();
+    }
+
 private Q_SLOTS:
-    void initTestCase();
     void init();
     void cleanup();
 
@@ -93,11 +98,6 @@ private:
     std::unique_ptr<TestDir> m_testDir;
     bool m_globalViewProps = true;
 };
-
-void DolphinItemListViewTest::initTestCase()
-{
-    QStandardPaths::setTestModeEnabled(true);
-}
 
 void DolphinItemListViewTest::init()
 {
@@ -445,7 +445,8 @@ void DolphinItemListViewTest::testTheViewStaysAtTheStartOrTheEndWhenResized_data
 
     for (const auto &[layoutName, layout] : layouts) {
         for (const bool atEnd : {false, true}) {
-            for (const auto &[resizeName, from, to] : resizes()) {
+            const auto resizeList = resizes();
+            for (const auto &[resizeName, from, to] : resizeList) {
                 QTest::addRow("%s, at the %s, %s", layoutName, atEnd ? "end" : "start", resizeName) << layout << atEnd << from << to;
             }
         }
@@ -503,7 +504,8 @@ void DolphinItemListViewTest::testASelectedItemOnScreenStaysOnScreenWhenResized_
 
     for (const auto &[layoutName, layout, layoutDirection] : layouts) {
         for (const auto &[positionName, position] : positions) {
-            for (const auto &[resizeName, from, to] : resizes()) {
+            const auto resizeList = resizes();
+            for (const auto &[resizeName, from, to] : resizeList) {
                 QTest::addRow("%s, %s, %s", layoutName, positionName, resizeName) << layout << layoutDirection << QByteArray(position) << from << to;
             }
         }

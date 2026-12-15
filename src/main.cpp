@@ -15,6 +15,9 @@
 #include "dolphindebug.h"
 #include "dolphinmainwindow.h"
 #include "global.h"
+#ifdef BUILD_TESTING
+#include "dolphinviewcontainer.h"
+#endif
 
 #include <KAboutData>
 #include <KConfigGui>
@@ -34,8 +37,8 @@
 #include <QCommandLineParser>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
+#include <QEvent>
 #include <QSessionManager>
-#include <QTimer>
 
 #if HAVE_X11
 #include <private/qtx11extras_p.h>
@@ -44,6 +47,7 @@
 #ifndef Q_OS_WIN
 #include <unistd.h>
 #endif
+#include <cstdlib>
 #include <iostream>
 
 #ifdef Q_OS_MACOS
@@ -190,6 +194,10 @@ int main(int argc, char **argv)
 
     parser.process(app);
     aboutData.processCommandLine(&parser);
+#ifdef BUILD_TESTING
+    // The main window asks nothing on a first start during the self-test.
+    app.setProperty("selfTest", parser.isSet(QStringLiteral("self-test")));
+#endif
 
     const bool splitView = parser.isSet(QStringLiteral("split")) || GeneralSettings::splitView();
     const bool openFiles = parser.isSet(QStringLiteral("select"));
@@ -262,6 +270,31 @@ int main(int argc, char **argv)
         mainWindow->openDirectories(urls, splitView);
     }
 
+#ifdef BUILD_TESTING
+    if (parser.isSet(QStringLiteral("self-test"))) {
+        const auto finishSelfTest = [mainWindow](int exitCode) {
+            delete mainWindow;
+            QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+            QCoreApplication::exit(exitCode);
+        };
+        const auto failSelfTest = [finishSelfTest] {
+            qCWarning(DolphinDebug) << "Self-test: loading the initial directory failed.";
+            finishSelfTest(EXIT_FAILURE);
+        };
+        const DolphinView *view = mainWindow->activeViewContainer()->view();
+        QObject::connect(
+            view,
+            &DolphinView::directoryLoadingCompleted,
+            mainWindow,
+            [finishSelfTest] {
+                finishSelfTest(EXIT_SUCCESS);
+            },
+            Qt::QueuedConnection);
+        QObject::connect(view, &DolphinView::directoryLoadingCanceled, mainWindow, failSelfTest, Qt::QueuedConnection);
+        QObject::connect(view, &DolphinView::errorMessage, mainWindow, failSelfTest, Qt::QueuedConnection);
+    }
+#endif
+
     mainWindow->show();
 
     // Allow starting Dolphin on a system that is not running DBus:
@@ -285,8 +318,7 @@ int main(int argc, char **argv)
     // 4. There is a session available to restore
     if (app.isSessionRestored() || (!parser.isSet(QStringLiteral("new-window")) && GeneralSettings::rememberOpenedTabs())) {
         // Get saved state data for the last-closed Dolphin instance
-        const QString serviceName = QStringLiteral("org.kde.dolphincommander-%1").arg(QCoreApplication::applicationPid());
-        const auto instancesCount = Dolphin::dolphinGuiInstances(serviceName).size();
+        const auto instancesCount = Dolphin::dolphinGuiInstanceCount();
         if (instancesCount == 1 || (app.isSessionRestored() && instancesCount > 0)) {
             const QString className = KXmlGuiWindow::classNameOfToplevel(1);
             if (className == QLatin1String("DolphinMainWindow")) {
@@ -323,12 +355,6 @@ int main(int argc, char **argv)
     if (adminWorkerInfoWanted) {
         Admin::guideUserTowardsUsingAdminWorker();
     }
-
-#ifdef BUILD_TESTING
-    if (parser.isSet(QStringLiteral("self-test"))) {
-        QTimer::singleShot(std::chrono::milliseconds(500), &app, &QCoreApplication::quit);
-    }
-#endif
 
     return app.exec(); // krazy:exclude=crash;
 }

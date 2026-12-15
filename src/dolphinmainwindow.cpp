@@ -22,6 +22,7 @@
 #include "dolphin_contentdisplaysettings.h"
 #include "dolphin_generalsettings.h"
 #include "dolphinbookmarkhandler.h"
+#include "dolphinconfigsync.h"
 #include "dolphincontextmenu.h"
 #include "dolphindockwidget.h"
 #include "dolphinmainwindowadaptor.h"
@@ -450,8 +451,12 @@ DolphinMainWindow::DolphinMainWindow()
 
     setupDockWidgets();
 
-    // The first time the program is started, a layout and a theme are asked for (not while tests run).
-    if (!QStandardPaths::isTestModeEnabled() && !KConfigGroup(KSharedConfig::openConfig(), QStringLiteral("Commander")).readEntry("FirstStartDone", false)) {
+    // The first time the program is started, a layout and a theme are asked for. Not while tests run:
+    // nobody answers there. Tests are programs of their own or the program's self-test, and Dolphin's
+    // tests no longer turn on the test mode of QStandardPaths, only a home of their own.
+    const bool isTheProgram = QCoreApplication::applicationName() == QLatin1String("dolphincommander") && !qApp->property("selfTest").toBool();
+    if (isTheProgram && !QStandardPaths::isTestModeEnabled()
+        && !KConfigGroup(KSharedConfig::openConfig(), QStringLiteral("Commander")).readEntry("FirstStartDone", false)) {
         QTimer::singleShot(0, this, &DolphinMainWindow::askFirstStartChoices);
     }
 
@@ -675,9 +680,11 @@ DolphinMainWindow::~DolphinMainWindow()
     // This fixes a crash on Wayland when closing the mainwindow while another dialog is open.
     disconnect(QGuiApplication::clipboard(), &QClipboard::dataChanged, this, &DolphinMainWindow::updatePasteAction);
 
-    // This fixes a crash in dolphinmainwindowtest where the connection below fires even though the KMainWindow destructor of this object is already running.
-    Q_ASSERT(m_placesDock);
-    disconnect(m_placesDock, &DolphinDockWidget::visibilityChanged, this, &DolphinMainWindow::slotPlacesPanelVisibilityChanged);
+    // The docks hide while the base class destructors run which would call slots of this object.
+    const auto docks = findChildren<DolphinDockWidget *>();
+    for (DolphinDockWidget *dock : docks) {
+        disconnect(dock, &DolphinDockWidget::visibilityChanged, this, nullptr);
+    }
 }
 
 QVector<DolphinViewContainer *> DolphinMainWindow::viewContainers() const
@@ -980,7 +987,7 @@ void DolphinMainWindow::addToPlaces()
         url = m_activeViewContainer->url();
         name = m_activeViewContainer->placesText();
     } else {
-        const auto dirToAdd = m_activeViewContainer->view()->selectedItems().first();
+        const auto dirToAdd = m_activeViewContainer->view()->selectedItems().constFirst();
         url = dirToAdd.url();
         name = dirToAdd.name();
     }
@@ -1310,7 +1317,7 @@ void DolphinMainWindow::slotSaveSession()
         // Copy the config in the main thread so sync() can safely run in the worker.
         QSharedPointer<KConfig> configCopy(config->copyTo(config->name()));
         auto future = QtConcurrent::run([configCopy]() {
-            configCopy->sync();
+            Dolphin::syncConfig(*configCopy);
         });
         m_sessionSaveWatcher->setFuture(future);
     }
@@ -1630,7 +1637,7 @@ void DolphinMainWindow::updatePasteAction()
     const std::pair<bool, QString> pasteInfo = m_activeViewContainer->view()->pasteInfo();
     pasteAction->setEnabled(pasteInfo.first);
     m_disabledActionNotifier->setDisabledReason(pasteAction,
-                                                m_activeViewContainer->rootItem().isWritable()
+                                                m_activeViewContainer->view()->isFolderWritable()
                                                     ? i18nc("@info", "Cannot paste: The clipboard is empty.")
                                                     : i18nc("@info", "Cannot paste: You do not have permission to write into this folder."));
     pasteAction->setText(pasteInfo.second);
@@ -2024,7 +2031,7 @@ void DolphinMainWindow::toggleShowMenuBar()
     menuBar()->setVisible(showMenuBarAction->isChecked());
     KConfigGroup group = KSharedConfig::openConfig()->group(QStringLiteral("MainWindow"));
     group.writeEntry("MenuBar", showMenuBarAction->isChecked() ? "Enabled" : "Disabled");
-    group.sync();
+    Dolphin::syncConfig(group);
 }
 
 QPointer<QAction> DolphinMainWindow::preferredSearchTool()
@@ -3275,17 +3282,19 @@ bool DolphinMainWindow::importViewDesign(const QString &path)
 void DolphinMainWindow::askFirstStartChoices()
 {
     KConfigGroup group(KSharedConfig::openConfig(), QStringLiteral("Commander"));
-    QDialog dialog(this);
-    dialog.setWindowTitle(i18nc("@title:window", "Welcome"));
-    auto *layout = new QFormLayout(&dialog);
-    layout->addRow(new QLabel(i18nc("@info", "Choose how the program starts. Everything can be changed later in the View and Tools menus."), &dialog));
-    auto *layoutChoice = new QComboBox(&dialog);
+    // On the heap: the window can be destroyed while the dialog waits, for example by a logout, and
+    // then deletes the dialog as its child.
+    QPointer<QDialog> dialog = new QDialog(this);
+    dialog->setWindowTitle(i18nc("@title:window", "Welcome"));
+    auto *layout = new QFormLayout(dialog);
+    layout->addRow(new QLabel(i18nc("@info", "Choose how the program starts. Everything can be changed later in the View and Tools menus."), dialog));
+    auto *layoutChoice = new QComboBox(dialog);
     layoutChoice->setObjectName(QStringLiteral("firstLayout"));
     layoutChoice->addItem(i18nc("@item:inlistbox", "Standard: two sides"), 0);
     layoutChoice->addItem(i18nc("@item:inlistbox", "Columns: Miller columns"), 1);
     layoutChoice->addItem(i18nc("@item:inlistbox", "Classic: one side with information"), 2);
     layout->addRow(i18nc("@label:listbox", "Layout:"), layoutChoice);
-    auto *themeChoice = new QComboBox(&dialog);
+    auto *themeChoice = new QComboBox(dialog);
     themeChoice->setObjectName(QStringLiteral("firstTheme"));
     // OneCommander's dark look comes first: it is what the program starts with.
     themeChoice->addItem(i18nc("@item:inlistbox", "Dark"), QStringLiteral("dark"));
@@ -3293,13 +3302,17 @@ void DolphinMainWindow::askFirstStartChoices()
     themeChoice->addItem(i18nc("@item:inlistbox", "Light"), QStringLiteral("light"));
     themeChoice->addItem(i18nc("@item:inlistbox", "Nord"), QStringLiteral("nord"));
     layout->addRow(i18nc("@label:listbox", "Colors:"), themeChoice);
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok, &dialog);
-    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok, dialog);
+    connect(buttons, &QDialogButtonBox::accepted, dialog.data(), &QDialog::accept);
     layout->addRow(buttons);
-    dialog.exec();
+    dialog->exec();
+    if (!dialog) {
+        return;
+    }
     setCommanderLayout(static_cast<CommanderLayout>(layoutChoice->currentData().toInt()));
     applyColorTheme(themeChoice->currentData().toString());
     group.writeEntry("FirstStartDone", true);
+    delete dialog;
 }
 
 void DolphinMainWindow::saveFileView()

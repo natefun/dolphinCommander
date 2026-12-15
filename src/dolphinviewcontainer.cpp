@@ -1772,7 +1772,7 @@ void DolphinViewContainer::slotErrorMessageFromView(const QString &message, cons
             }
         }
     }
-    Q_EMIT showErrorMessage(message);
+    showErrorMessage(message);
 }
 
 void DolphinViewContainer::showErrorMessage(const QString &message)

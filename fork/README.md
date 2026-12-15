@@ -85,7 +85,8 @@ when it comes again.
   together, like Dolphin's new pinned tabs next to the fork's dragging of tabs between the sides.
 - **A test of Dolphin that fails because of what the fork changed** goes in
   `expected-test-failures.txt`, with the reason. Do not change Dolphin's tests to pass on the fork
-  unless they do not build: every change to them is a conflict at the next merge.
+  unless they do not build or crash, which stops the rest of their suite: then the smallest change
+  that skips them (a `QSKIP` with the reason). Every change to them is a conflict at the next merge.
 
 ## Tests
 

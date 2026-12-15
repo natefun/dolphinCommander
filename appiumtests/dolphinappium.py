@@ -67,7 +67,9 @@ class DolphinTestCase(unittest.TestCase):
         options.set_capability("environ", {
             "LC_ALL": "en_US.UTF-8",
         })
-        cls.driver = webdriver.Remote(command_executor="http://127.0.0.1:4723", options=options)
+        # Tests that run in parallel each start the server on a port of their own
+        port = os.environ.get("FLASK_PORT", "4723")
+        cls.driver = webdriver.Remote(command_executor="http://127.0.0.1:{}".format(port), options=options)
 
     @classmethod
     def tearDownClass(cls):
@@ -103,11 +105,18 @@ class DolphinTestCase(unittest.TestCase):
 
     def assertEventually(self, actual, expected, message=None):
         """Waits until actual() returns expected, and fails with the last value otherwise."""
+        # Each call of actual() reads the accessible tree, which is slow, so the last value is kept
+        last = []
+
+        def matches(_):
+            last[:] = [actual()]
+            return last[0] == expected
+
         try:
-            WebDriverWait(self.driver, WAIT_TIMEOUT).until(lambda _: actual() == expected)
+            WebDriverWait(self.driver, WAIT_TIMEOUT).until(matches)
         except TimeoutException:
             pass
-        self.assertEqual(actual(), expected, message)
+        self.assertEqual(last[0], expected, message)
 
     # Reading the window
 
@@ -124,9 +133,6 @@ class DolphinTestCase(unittest.TestCase):
         if len(lists) != 1:
             return None
         return [item.get("name") for item in lists[0].findall("list_item")]
-
-    def windowTitle(self):
-        return self.driver.find_element(by=AppiumBy.XPATH, value="//frame").text
 
     # Acting
 

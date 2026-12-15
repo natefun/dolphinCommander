@@ -11,7 +11,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: dolphin\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2026-11-28 01:12+0000\n"
+"POT-Creation-Date: 2026-12-12 01:06+0000\n"
 "PO-Revision-Date: 2026-11-26 13:15-0500\n"
 "Last-Translator: A S Alam <aman@punlinux.org>\n"
 "Language-Team: pa\n"
@@ -155,7 +155,7 @@ msgid "Empty Trash"
 msgstr "ਰੱਦੀ ਨੂੰ ਖਾਲੀ ਕਰੋ"
 
 #: dolphincontextmenu.cpp:163 panels/places/placespanel.cpp:53
-#: tests/placespaneltest.cpp:212 tests/placespaneltest.cpp:240
+#: tests/placespaneltest.cpp:210 tests/placespaneltest.cpp:238
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Configure Trash…"
@@ -259,7 +259,7 @@ msgid ""
 msgstr "ਤੁਹਾਡੇ ਕੋਲ ਇਸ ਵਿੰਡੋ ਵਿੱਚ ਕਈ ਟੈਬਾਂ ਖੁੱਲ੍ਹੀਆਂ ਹਨ, ਕੀ ਤੁਸੀਂ ਬੰਦ ਕਰਨਾ ਚਾਹੁੰਦੇ ਹੋ?"
 
 #: dolphinmainwindow.cpp:664 dolphinmainwindow.cpp:714
-#: views/dolphinview.cpp:2533
+#: views/dolphinview.cpp:2536
 #, kde-format
 msgid "Do not ask again"
 msgstr "ਮੁੜ ਨਾ ਪੁੱਛੋ"
@@ -653,7 +653,7 @@ msgctxt "@info:whatsthis"
 msgid "This selects all files and folders in the current location."
 msgstr "ਇਹ ਮੌਜੂਦਾ ਟਿਕਾਣੇ ਵਿੱਚ ਸਾਰੀਆਂ ਫਾਇਲ ਤੇ ਫੋਲਡਰ ਚੁਣਦਾ ਹੈ।"
 
-#: dolphinmainwindow.cpp:2036 dolphinpart.cpp:178
+#: dolphinmainwindow.cpp:2036 dolphinpart.cpp:179
 #, kde-format
 msgctxt "@action:inmenu Edit"
 msgid "Invert Selection"
@@ -965,8 +965,8 @@ msgid "Open in New Window"
 msgstr "ਨਵੀਂ ਵਿੰਡੋ ਵਿੱਚ ਖੋਲ੍ਹੋ"
 
 #: dolphinmainwindow.cpp:2353 panels/places/placespanel.cpp:45
-#: tests/placespaneltest.cpp:125 tests/placespaneltest.cpp:147
-#: tests/placespaneltest.cpp:169
+#: tests/placespaneltest.cpp:122 tests/placespaneltest.cpp:144
+#: tests/placespaneltest.cpp:167
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Open in Split View"
@@ -1552,35 +1552,35 @@ msgctxt "@action:inmenu View"
 msgid "Defocus Places Panel"
 msgstr "ਥਾਵਾਂ ਪੈਨਲ ਲਈ ਫੋਕਸ ਹਟਾਓ"
 
-#: dolphinnavigatorswidgetaction.cpp:230
+#: dolphinnavigatorswidgetaction.cpp:244
 #, kde-format
 msgid "Enter server URL (e.g. smb://[ip address])"
 msgstr "ਸਰਵਰ ਦਾ URL ਦਿਓ (ਜਿਵੇਂ ਕਿ smb://[ip address])"
 
-#: dolphinnavigatorswidgetaction.cpp:257
+#: dolphinnavigatorswidgetaction.cpp:271
 #, kde-format
 msgctxt "@action:button"
 msgid "Empty Trash"
 msgstr "ਰੱਦੀ ਖਾਲੀ ਕਰੋ"
 
-#: dolphinnavigatorswidgetaction.cpp:258
+#: dolphinnavigatorswidgetaction.cpp:272
 #, kde-format
 msgid "Empties Trash to create free space"
 msgstr "ਥਾਂ ਖਾਲੀ ਕਰਨ ਲਈ ਰੱਦੀ ਨੂੰ ਖਾਲੀ ਕਰਦਾ ਹੈ"
 
-#: dolphinnavigatorswidgetaction.cpp:292
+#: dolphinnavigatorswidgetaction.cpp:300
 #, kde-format
 msgctxt "@action:button"
 msgid "Add Network Folder"
 msgstr "ਨੈੱਟਵਰਕ ਫੋਲਡਰ ਜੋੜੋ"
 
-#: dolphinnavigatorswidgetaction.cpp:323
+#: dolphinnavigatorswidgetaction.cpp:330
 #, kde-format
 msgctxt "@action:button"
 msgid "Open KDE Connect"
 msgstr "KDE ਕਨੈਕਟ ਨੂੰ ਖੋਲ੍ਹੋ"
 
-#: dolphinnavigatorswidgetaction.cpp:360
+#: dolphinnavigatorswidgetaction.cpp:366
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Location Bar"
@@ -1610,84 +1610,84 @@ msgid ""
 "installing <application>%1</application> manually instead."
 msgstr ""
 
-#: dolphinpart.cpp:159
+#: dolphinpart.cpp:160
 #, kde-format
 msgctxt "@action:inmenu Edit"
 msgid "&Edit File Type…"
 msgstr "…ਫਾਇਲ ਕਿਸਮ ਨੂੰ ਸੋਧ(&E)"
 
-#: dolphinpart.cpp:163
+#: dolphinpart.cpp:164
 #, kde-format
 msgctxt "@action:inmenu Edit"
 msgid "Select Items Matching…"
 msgstr "…ਰਲਦੀਆਂ ਆਈਟਮਾਂ ਨੂੰ ਚੁਣੋ"
 
-#: dolphinpart.cpp:168
+#: dolphinpart.cpp:169
 #, kde-format
 msgctxt "@action:inmenu Edit"
 msgid "Unselect Items Matching…"
 msgstr "…ਰਲਦੀਆਂ ਆਈਟਮਾਂ ਨੂੰ ਅਣ-ਚੁਣੋ"
 
-#: dolphinpart.cpp:174
+#: dolphinpart.cpp:175
 #, kde-format
 msgctxt "@action:inmenu Edit"
 msgid "Unselect All"
 msgstr "ਸਭ ਅਣ-ਚੁਣੇ"
 
-#: dolphinpart.cpp:189
+#: dolphinpart.cpp:190
 #, kde-format
 msgctxt "@action:inmenu Go"
 msgid "App&lications"
 msgstr "ਐਪਲੀਕੇਸ਼ਨਾਂ(&l)"
 
-#: dolphinpart.cpp:190
+#: dolphinpart.cpp:191
 #, kde-format
 msgctxt "@action:inmenu Go"
 msgid "&Network Folders"
 msgstr "ਨੈੱਟਵਰਕ ਫੋਲਡਰ(&N)"
 
-#: dolphinpart.cpp:191
+#: dolphinpart.cpp:192
 #, kde-format
 msgctxt "@action:inmenu Go"
 msgid "Trash"
 msgstr "ਰੱਦੀ"
 
-#: dolphinpart.cpp:194
+#: dolphinpart.cpp:195
 #, kde-format
 msgctxt "@action:inmenu Go"
 msgid "Autostart"
 msgstr "ਆਟੋ-ਸਟਾਰਟ"
 
-#: dolphinpart.cpp:200
+#: dolphinpart.cpp:201
 #, kde-format
 msgctxt "@action:inmenu Tools"
 msgid "Find File…"
 msgstr "…ਫਾਇਲ ਨੂੰ ਲੱਭੋ"
 
-#: dolphinpart.cpp:206
+#: dolphinpart.cpp:207
 #, kde-format
 msgctxt "@action:inmenu Tools"
 msgid "Open &Terminal"
 msgstr "ਟਰਮੀਨਲ ਖੋਲ੍ਹੋ(&T)"
 
-#: dolphinpart.cpp:458
+#: dolphinpart.cpp:459
 #, kde-format
 msgctxt "@title:window"
 msgid "Select"
 msgstr "ਚੁਣੋ"
 
-#: dolphinpart.cpp:458
+#: dolphinpart.cpp:459
 #, kde-format
 msgid "Select all items matching this pattern:"
 msgstr "ਇਹ ਪੈਟਰਨ ਨਾਲ ਮਿਲਦੀਆਂ ਸਭ ਆਈਟਮਾਂ ਚੁਣੋ:"
 
-#: dolphinpart.cpp:463
+#: dolphinpart.cpp:464
 #, kde-format
 msgctxt "@title:window"
 msgid "Unselect"
 msgstr "ਅਣ-ਚੁਣੋ"
 
-#: dolphinpart.cpp:463
+#: dolphinpart.cpp:464
 #, kde-format
 msgid "Unselect all items matching this pattern:"
 msgstr "ਇਹ ਪੈਟਰਨ ਨਾਲ ਮਿਲਦੀਆਂ ਸਭ ਆਈਟਮਾਂ ਅਣ-ਚੁਣੀਆਂ ਕਰੋ:"
@@ -2297,20 +2297,20 @@ msgctxt "accessibility announcement"
 msgid "Selection mode disabled"
 msgstr "ਚੋਣ ਦਾ ਢੰਗ ਅਸਮਰੱਥ ਹੈ"
 
-#: kitemviews/kfileitemlisttostring.cpp:22
+#: kitemviews/kfileitemlisttostring.cpp:23
 #, kde-format
 msgctxt "Textual representation of a file. %1 is the name of the file/folder."
 msgid "\"%1\""
 msgstr "\"%1\""
 
-#: kitemviews/kfileitemlisttostring.cpp:26
+#: kitemviews/kfileitemlisttostring.cpp:27
 #, kde-format
 msgctxt ""
 "Textual representation of two files. %1 and %2 are names of files/folders."
 msgid "\"%1\" and \"%2\""
 msgstr "\"%1\" ਅਤੇ \"%2\""
 
-#: kitemviews/kfileitemlisttostring.cpp:32
+#: kitemviews/kfileitemlisttostring.cpp:33
 #, kde-format
 msgctxt ""
 "Textual representation of three files. %1, %2 and %3 are names of files/"
@@ -2318,7 +2318,7 @@ msgctxt ""
 msgid "\"%1\", \"%2\" and \"%3\""
 msgstr "\"%1\", \"%2\" ਅਤੇ \"%3\""
 
-#: kitemviews/kfileitemlisttostring.cpp:39
+#: kitemviews/kfileitemlisttostring.cpp:40
 #, kde-format
 msgctxt ""
 "Textual representation of four files. %1, %2, %3 and %4 are names of files/"
@@ -2326,7 +2326,7 @@ msgctxt ""
 msgid "\"%1\", \"%2\", \"%3\" and \"%4\""
 msgstr "\"%1\", \"%2\", \"%3\" ਅਤੇ \"%4\""
 
-#: kitemviews/kfileitemlisttostring.cpp:47
+#: kitemviews/kfileitemlisttostring.cpp:48
 #, kde-format
 msgctxt ""
 "Textual representation of five files. %1, %2, %3, %4 and %5 are names of "
@@ -2334,7 +2334,7 @@ msgctxt ""
 msgid "\"%1\", \"%2\", \"%3\", \"%4\" and \"%5\""
 msgstr "\"%1\", \"%2\", \"%3\", \"%4\" ਅਤੇ \"%5\""
 
-#: kitemviews/kfileitemlisttostring.cpp:67
+#: kitemviews/kfileitemlisttostring.cpp:75
 #, kde-format
 msgctxt "Textual representation of selected files. %1 is the number of files."
 msgid "One Selected File"
@@ -2342,7 +2342,7 @@ msgid_plural "%1 Selected Files"
 msgstr[0] "ਇੱਕ ਚੁਣੀ ਫਾਇਲ"
 msgstr[1] "%1 ਚੁਣੀਆਂ ਫਾਇਲਾਂ"
 
-#: kitemviews/kfileitemlisttostring.cpp:70
+#: kitemviews/kfileitemlisttostring.cpp:78
 #, kde-format
 msgctxt ""
 "Textual representation of selected folders. %1 is the number of folders."
@@ -2351,7 +2351,7 @@ msgid_plural "%1 Selected Folders"
 msgstr[0] "ਇੱਕ ਚੁਣਿਆ ਫੋਲਡਰ"
 msgstr[1] "%1 ਚੁਣੇ ਫੋਲਡਰ"
 
-#: kitemviews/kfileitemlisttostring.cpp:73
+#: kitemviews/kfileitemlisttostring.cpp:81
 #, kde-format
 msgctxt ""
 "Textual representation of selected fileitems. %1 is the number of files/"
@@ -2361,7 +2361,7 @@ msgid_plural "%1 Selected Items"
 msgstr[0] "ਇੱਕ ਚੁਣੀ ਆਈਟਮ"
 msgstr[1] "%1 ਚੁਣੀਆਂ ਆਈਟਮਾਂ"
 
-#: kitemviews/kfileitemlisttostring.cpp:84
+#: kitemviews/kfileitemlisttostring.cpp:92
 #, kde-format
 msgctxt "Textual representation of files. %1 is the number of files."
 msgid "One File"
@@ -2369,7 +2369,7 @@ msgid_plural "%1 Files"
 msgstr[0] "ਇੱਕ ਫਾਇਲ"
 msgstr[1] "%1 ਫਾਇਲਾਂ"
 
-#: kitemviews/kfileitemlisttostring.cpp:86
+#: kitemviews/kfileitemlisttostring.cpp:94
 #, kde-format
 msgctxt "Textual representation of folders. %1 is the number of folders."
 msgid "One Folder"
@@ -2377,7 +2377,7 @@ msgid_plural "%1 Folders"
 msgstr[0] "ਇੱਕ ਫੋਲਡਰ"
 msgstr[1] "%1 ਫੋਲਡਰ"
 
-#: kitemviews/kfileitemlisttostring.cpp:88
+#: kitemviews/kfileitemlisttostring.cpp:96
 #, kde-format
 msgctxt ""
 "Textual representation of fileitems. %1 is the number of files/folders."
@@ -2957,7 +2957,7 @@ msgid_plural "%1 stars"
 msgstr[0] "%1 ਤਾਰਾ"
 msgstr[1] "%1 ਤਾਰੇ"
 
-#: main.cpp:98
+#: main.cpp:102
 #, kde-kuit-format
 msgctxt "@info:shell %1 is a terminal command"
 msgid ""
@@ -2965,193 +2965,193 @@ msgid ""
 "discouraged. Please run <icode>%1</icode> instead."
 msgstr ""
 
-#: main.cpp:133
+#: main.cpp:137
 #, kde-format
 msgid "Dolphin"
 msgstr "ਡਾਲਫਿਨ"
 
-#: main.cpp:135
+#: main.cpp:139
 #, kde-format
 msgctxt "@title"
 msgid "File Manager"
 msgstr "ਫਾਇਲ ਮੈਨੇਜਰ"
 
-#: main.cpp:137
+#: main.cpp:141
 #, kde-format
 msgctxt "@info:credit"
 msgid "© 2006–%1 The Dolphin Developers"
 msgstr "© ੨੦੦੬-%1 ਡਾਲਫਿਨ ਡਿਵੈਲਪਰ"
 
-#: main.cpp:139
+#: main.cpp:143
 #, kde-format
 msgctxt "@info:credit"
 msgid "Felix Ernst"
 msgstr ""
 
-#: main.cpp:140
+#: main.cpp:144
 #, kde-format
 msgctxt "@info:credit"
 msgid "Maintainer (since 2021) and developer"
 msgstr "ਪਰਬੰਧਕ ( ੨੦੨੧ ਤੋਂ) ਅਤੇ ਡਿਵੈਲਪਰ"
 
-#: main.cpp:142
+#: main.cpp:146
 #, kde-format
 msgctxt "@info:credit"
 msgid "Méven Car"
 msgstr "ਮੇਵਨ ਕਾਰ"
 
-#: main.cpp:143
+#: main.cpp:147
 #, kde-format
 msgctxt "@info:credit"
 msgid "Maintainer (since 2021) and developer (since 2019)"
 msgstr "ਪਰਬੰਧਕ ( ੨੦੨੧ ਤੋਂ) ਅਤੇ ਡਿਵੈਲਪਰ (੨੦੧੯ ਤੋਂ)"
 
-#: main.cpp:145
+#: main.cpp:149
 #, kde-format
 msgctxt "@info:credit"
 msgid "Elvis Angelaccio"
 msgstr ""
 
-#: main.cpp:146
+#: main.cpp:150
 #, kde-format
 msgctxt "@info:credit"
 msgid "Maintainer (2018–2021) and developer"
 msgstr "ਪਰਬੰਧਕ ( ੨੦੧੪-੨੦੧੮) ਅਤੇ ਡਿਵੈਲਪਰ"
 
-#: main.cpp:148
+#: main.cpp:152
 #, kde-format
 msgctxt "@info:credit"
 msgid "Emmanuel Pescosta"
 msgstr ""
 
-#: main.cpp:149
+#: main.cpp:153
 #, kde-format
 msgctxt "@info:credit"
 msgid "Maintainer (2014–2018) and developer"
 msgstr "ਪਰਬੰਧਕ ( ੨੦੧੪-੨੦੧੮) ਅਤੇ ਡਿਵੈਲਪਰ"
 
-#: main.cpp:151
+#: main.cpp:155
 #, kde-format
 msgctxt "@info:credit"
 msgid "Frank Reininghaus"
 msgstr "ਫਰੈਕ ਰੀਨਿਨਿੰਘਰਸ"
 
-#: main.cpp:152
+#: main.cpp:156
 #, kde-format
 msgctxt "@info:credit"
 msgid "Maintainer (2012–2014) and developer"
 msgstr "ਪਰਬੰਧਕ ( ੨੦੧੨-੨੦੧੪) ਅਤੇ ਡਿਵੈਲਪਰ"
 
-#: main.cpp:154
+#: main.cpp:158
 #, kde-format
 msgctxt "@info:credit"
 msgid "Peter Penz"
 msgstr "ਪੀਟਰ ਪੀਜ਼"
 
-#: main.cpp:155
+#: main.cpp:159
 #, kde-format
 msgctxt "@info:credit"
 msgid "Maintainer and developer (2006–2012)"
 msgstr "ਪਰਬੰਧਕ ਅਤੇ ਡਿਵੈਲਪਰ (੨੦੦੬-੨੦੧੨)"
 
-#: main.cpp:157
+#: main.cpp:161
 #, kde-format
 msgctxt "@info:credit"
 msgid "Sebastian Trüg"
 msgstr "ਸੇਬਾਸਟਿਨ ਤਰੁਗ"
 
-#: main.cpp:157 main.cpp:158 main.cpp:159 main.cpp:160 main.cpp:161
-#: main.cpp:162 main.cpp:163
+#: main.cpp:161 main.cpp:162 main.cpp:163 main.cpp:164 main.cpp:165
+#: main.cpp:166 main.cpp:167
 #, kde-format
 msgctxt "@info:credit"
 msgid "Developer"
 msgstr "ਡਿਵੈਲਪਰ"
 
-#: main.cpp:158
+#: main.cpp:162
 #, kde-format
 msgctxt "@info:credit"
 msgid "David Faure"
 msgstr "ਡੇਵਿਡ ਫਾਉਰੀ"
 
-#: main.cpp:159
+#: main.cpp:163
 #, kde-format
 msgctxt "@info:credit"
 msgid "Aaron J. Seigo"
 msgstr "ਆਰੋਨ ਜੇ. ਸੀਆਗੋ"
 
-#: main.cpp:160
+#: main.cpp:164
 #, kde-format
 msgctxt "@info:credit"
 msgid "Rafael Fernández López"
 msgstr "ਰਾਫਾਇਲ ਫਰਨਾਂਡੀਜ਼ ਲੋਪੀਜ਼"
 
-#: main.cpp:161
+#: main.cpp:165
 #, kde-format
 msgctxt "@info:credit"
 msgid "Kevin Ottens"
 msgstr "ਕਾਵਿਨ ਉੱਟਿਨਜ਼"
 
-#: main.cpp:162
+#: main.cpp:166
 #, kde-format
 msgctxt "@info:credit"
 msgid "Holger Freyther"
 msgstr "ਹੋਲਗੀਰ ਫਰੀਯਥੀਰ"
 
-#: main.cpp:163
+#: main.cpp:167
 #, kde-format
 msgctxt "@info:credit"
 msgid "Max Blazejak"
 msgstr "ਮੈਕਸ ਬਾਲਜ਼ੀਜੈਕ"
 
-#: main.cpp:164
+#: main.cpp:168
 #, kde-format
 msgctxt "@info:credit"
 msgid "Michael Austin"
 msgstr "ਮਾਈਕਲ ਅਸਟੀਨ"
 
-#: main.cpp:164 main.cpp:165
+#: main.cpp:168 main.cpp:169
 #, kde-format
 msgctxt "@info:credit"
 msgid "Documentation"
 msgstr "ਡੌਕੂਮੈਂਟੇਸ਼ਨ"
 
-#: main.cpp:165
+#: main.cpp:169
 #, kde-format
 msgctxt "@info:credit"
 msgid "Yuma Kakei"
 msgstr ""
 
-#: main.cpp:176
+#: main.cpp:180
 #, kde-format
 msgctxt "@info:shell"
 msgid "The files and folders passed as arguments will be selected."
 msgstr "ਆਰਗੂਮੈਂਟ ਵਜੋਂ ਦੇਣ ਲਈ ਫਾਇਲਾਂ ਤੇ ਫੋਲਡਰਾਂ ਦੀ ਚੋਣ ਕੀਤੀ ਜਾਵੇਗੀ।"
 
-#: main.cpp:178
+#: main.cpp:182
 #, kde-format
 msgctxt "@info:shell"
 msgid "Dolphin will get started with a split view."
 msgstr "ਡਾਲਫਿਨ ਵੰਡੀ ਹੋਈ ਝਲਕ ਨਾਲ ਸ਼ੁਰੂ ਹੋਵੇਗਾ।"
 
-#: main.cpp:179
+#: main.cpp:183
 #, kde-format
 msgctxt "@info:shell"
 msgid "Dolphin will explicitly open in a new window."
 msgstr "ਡਾਲਫਿਨ ਖਾਸ ਤੌਰ ਉੱਤੇ ਨਵੀਂ ਵਿੰਡੋ ਵਿੱਚ ਖੁੱਲ੍ਹੇਗਾ।"
 
-#: main.cpp:181
+#: main.cpp:185
 #, kde-format
 msgctxt "@info:shell"
 msgid "Set up Dolphin for administrative tasks."
 msgstr ""
 
-#: main.cpp:183
+#: main.cpp:187
 #, kde-format
 msgctxt "@info:shell"
 msgid "Start Dolphin Daemon (only required for DBus Interface)."
 msgstr "ਡਾਲਫਿਨ ਡੈਮਨ ਸ਼ੁਰੂ ਕਰੋ (ਸਿਰਫ਼ DBus ਇੰਟਰਫੇਸ ਲਈ ਹੀ ਚਾਹੀਦੀ ਹੈ)।"
 
-#: main.cpp:190
+#: main.cpp:194
 #, kde-format
 msgctxt "@info:shell"
 msgid "Document to open"
@@ -3283,13 +3283,13 @@ msgctxt "@action:inmenu"
 msgid "Condensed Date"
 msgstr "ਸੰਖੇਪਿਤ ਤਾਰੀਖ"
 
-#: panels/information/informationpanelcontent.cpp:103
+#: panels/information/informationpanelcontent.cpp:104
 #, kde-format
 msgctxt "@label::textbox"
 msgid "Select which data should be shown:"
 msgstr "ਚੁਣੋ ਕਿ ਕਿਹੜਾ ਡਾਟਾ ਵੇਖਾਉਣਾ ਹੈ:"
 
-#: panels/information/informationpanelcontent.cpp:323
+#: panels/information/informationpanelcontent.cpp:324
 #, kde-format
 msgctxt "@label"
 msgid "%1 item selected"
@@ -4016,45 +4016,45 @@ msgctxt "@title:group"
 msgid "Context Menu Actions"
 msgstr "ਪਰਸੰਗ ਮੇਨੂ ਕਾਰਵਾਈਆਂ"
 
-#: settings/contextmenu/contextmenusettingspage.cpp:60
+#: settings/contextmenu/contextmenusettingspage.cpp:61
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Search…"
 msgstr "…ਖੋਜੋ"
 
-#: settings/contextmenu/contextmenusettingspage.cpp:68
+#: settings/contextmenu/contextmenusettingspage.cpp:69
 #, kde-format
 msgctxt "@action:button"
 msgid "Download Services…"
 msgstr "…ਸਰਵਿਸਾਂ ਨੂੰ ਡਾਊਨਲੋਡ ਕਰੋ"
 
-#: settings/contextmenu/contextmenusettingspage.cpp:79
+#: settings/contextmenu/contextmenusettingspage.cpp:80
 #, kde-format
 msgctxt "@action:button"
 msgid "Shortcuts…"
 msgstr "…ਸ਼ਾਰਟਕੱਟ"
 
-#: settings/contextmenu/contextmenusettingspage.cpp:234
+#: settings/contextmenu/contextmenusettingspage.cpp:235
 #, kde-format
 msgctxt "@option:check"
 msgid "Delete"
 msgstr "ਹਟਾਓ"
 
-#: settings/contextmenu/contextmenusettingspage.cpp:237
-#: settings/contextmenu/contextmenusettingspage.cpp:244
-#: settings/contextmenu/contextmenusettingspage.cpp:255
+#: settings/contextmenu/contextmenusettingspage.cpp:238
+#: settings/contextmenu/contextmenusettingspage.cpp:245
+#: settings/contextmenu/contextmenusettingspage.cpp:256
 #, kde-format
 msgctxt "@item:tooltip"
 msgid "Built-in dolphin"
 msgstr "ਬਿਲਟ-ਇਨ ਡਾਲਫਿਨ"
 
-#: settings/contextmenu/contextmenusettingspage.cpp:241
+#: settings/contextmenu/contextmenusettingspage.cpp:242
 #, kde-format
 msgctxt "@option:check"
 msgid "'Copy To' and 'Move To' commands"
 msgstr "'ਇੱਥੇ ਕਾਪੀ ਕਰੋ' ਅਤੇ 'ਇੱਥੇ ਭੇਜੋ' ਕਮਾਂਡਾਂ ਵੇਖੋ"
 
-#: settings/contextmenu/contextmenusettingspage.cpp:287
+#: settings/contextmenu/contextmenusettingspage.cpp:288
 #, kde-format
 msgctxt "@item:inmenu"
 msgid "%1: %2"
@@ -4782,95 +4782,95 @@ msgstr "ਤੁਹਾਡੇ ਕੋਲ ਨਾ-ਸੰਭਾਲੀਆਂ ਤਬਦ�
 msgid "Warning"
 msgstr "ਸਾਵਧਾਨ"
 
-#: settings/interface/confirmationssettingspage.cpp:55
+#: settings/interface/confirmationssettingspage.cpp:56
 #, kde-format
 msgctxt "@title:group"
 msgid "Ask for confirmation in KDE applications when:"
 msgstr "KDE ਐਪਲੀਕੇਸ਼ਨ ਵਿੱਚ ਪੁਸ਼ਟੀ ਲਈ ਪੁੱਛੋ, ਜਦੋਂ:"
 
-#: settings/interface/confirmationssettingspage.cpp:58
+#: settings/interface/confirmationssettingspage.cpp:59
 #, kde-format
 msgctxt "@option:check Ask for confirmation when"
 msgid "Moving files or folders to trash"
 msgstr "ਫਾਇਲਾਂ ਜਾਂ ਫੋਲਡਰਾਂ ਨੂੰ ਰੱਦੀ 'ਚ ਭੇਜਣਾ"
 
-#: settings/interface/confirmationssettingspage.cpp:59
+#: settings/interface/confirmationssettingspage.cpp:60
 #, kde-format
 msgctxt "@option:check Ask for confirmation when"
 msgid "Emptying trash"
 msgstr "ਰੱਦੀ ਖਾਲੀ ਕੀਤੀ ਜਾ ਰਹੀ ਹੈ"
 
-#: settings/interface/confirmationssettingspage.cpp:60
+#: settings/interface/confirmationssettingspage.cpp:61
 #, kde-format
 msgctxt "@option:check Ask for confirmation when"
 msgid "Deleting files or folders"
 msgstr "ਫਾਇਲਾਂ ਜਾਂ ਫੋਲਡਰ ਹਟਾਉਣੇ"
 
-#: settings/interface/confirmationssettingspage.cpp:61
+#: settings/interface/confirmationssettingspage.cpp:62
 #, kde-format
 msgctxt "@option:check Ask for confirmation when"
 msgid "Renaming a file will change its type"
 msgstr "ਜਦੋਂ ਕਿਸੇ ਫ਼ਾਇਲ ਦੇ ਨਾਂ ਬਦਲਣ ਦੌਰਾਨ ਇਸ ਦੀ ਕਿਸਮ ਬਦਲੇ"
 
-#: settings/interface/confirmationssettingspage.cpp:62
+#: settings/interface/confirmationssettingspage.cpp:63
 #, kde-format
 msgctxt "@option:check Ask for confirmation when"
 msgid "Renaming a file or folder will hide it"
 msgstr "ਜਦੋਂ ਫਾਇਲਾਂ ਜਾਂ ਫੋਲਡਰ ਦਾ ਨਾਂ ਬਦਲਣ ਦੌਰਾਨ ਇਹ ਲੁਕਾਇਆ ਜਾਵੇ"
 
-#: settings/interface/confirmationssettingspage.cpp:64
+#: settings/interface/confirmationssettingspage.cpp:65
 #, kde-format
 msgctxt "@title:group"
 msgid "Ask for confirmation in Dolphin when:"
 msgstr "ਡਾਲਫਿਨ ਵਿੱਚ ਪੁਸ਼ਟੀ ਲਈ ਪੁੱਛੋ ਜਦੋਂ ਕਿ:"
 
-#: settings/interface/confirmationssettingspage.cpp:67
+#: settings/interface/confirmationssettingspage.cpp:68
 #, kde-format
 msgctxt "@option:check Ask for confirmation in Dolphin when"
 msgid "Closing windows with multiple tabs"
 msgstr "ਕਈ ਟੈਬਾਂ ਵਾਲੀ ਵਿੰਡੋ ਬੰਦ ਕੀਤੀ ਜਾ ਰਹੀ ਹੈ"
 
-#: settings/interface/confirmationssettingspage.cpp:71
+#: settings/interface/confirmationssettingspage.cpp:72
 #, kde-format
 msgctxt "@option:check Ask for confirmation when"
 msgid "Closing windows with a program running in the Terminal panel"
 msgstr ""
 
-#: settings/interface/confirmationssettingspage.cpp:74
+#: settings/interface/confirmationssettingspage.cpp:75
 #, kde-format
 msgctxt "@option:check Ask for confirmation in Dolphin when"
 msgid "Opening many folders at once"
 msgstr "ਬਹੁਤ ਸਾਰੇ ਫੋਲਡਰ ਇਕੱਠੇ ਖੋਲ੍ਹੇ ਜਾ ਰਹੇ ਹਨ"
 
-#: settings/interface/confirmationssettingspage.cpp:75
+#: settings/interface/confirmationssettingspage.cpp:76
 #, kde-format
 msgctxt "@option:check Ask for confirmation in Dolphin when"
 msgid "Opening many terminals at once"
 msgstr "ਬਹੁਤ ਸਾਰੇ ਟਰਮੀਨਲ ਇਕੱਠੇ ਖੋਲ੍ਹੇ ਜਾ ਰਹੇ ਹਨ"
 
-#: settings/interface/confirmationssettingspage.cpp:76
+#: settings/interface/confirmationssettingspage.cpp:77
 #, kde-format
 msgctxt "@option:check Ask for confirmation in Dolphin when"
 msgid "Switching to act as an administrator"
 msgstr "ਪਰਸ਼ਾਸ਼ਕ ਵਜੋਂ ਕੰਮ ਕਰਨ ਲਈ ਬਦਲਿਆ ਜਾ ਰਿਹਾ ਹੈ"
 
-#: settings/interface/confirmationssettingspage.cpp:78
+#: settings/interface/confirmationssettingspage.cpp:79
 #, kde-format
 msgctxt "@title:group"
 msgid "When opening an executable file:"
 msgstr "ਜਦੋਂ ਚੱਲਣਯੋਗ ਫਾਇਲ ਨੂੰ ਖੋਲ੍ਹਣਾ ਹੁੰਦਾ ਹੈ:"
 
-#: settings/interface/confirmationssettingspage.cpp:82
+#: settings/interface/confirmationssettingspage.cpp:83
 #, kde-format
 msgid "Always ask"
 msgstr "ਹਮੇਸ਼ਾ ਪੁੱਛੋ"
 
-#: settings/interface/confirmationssettingspage.cpp:82
+#: settings/interface/confirmationssettingspage.cpp:83
 #, kde-format
 msgid "Open in application"
 msgstr "ਐਪਲੀਕੇਸ਼ਨ ਵਿੱਚ ਖੋਲ੍ਹੋ"
 
-#: settings/interface/confirmationssettingspage.cpp:82
+#: settings/interface/confirmationssettingspage.cpp:83
 #, kde-format
 msgid "Run script"
 msgstr "ਸਕ੍ਰਿਪਟ ਚਲਾਓ"
@@ -5159,7 +5159,7 @@ msgid ""
 "pressing the right mouse button on a panel."
 msgstr ""
 
-#: settings/interface/previewssettingspage.cpp:46
+#: settings/interface/previewssettingspage.cpp:47
 #, kde-format
 msgctxt "@title:group"
 msgid "Show previews in the view for:"
@@ -5168,15 +5168,15 @@ msgstr "ਇਸ ਲਈ ਝਲਕਾਂ ਵੇਖਾਓ:"
 #. i18n: This label forms a full sentence together with the spinbox content.
 #. Depending on the option chosen in the spinbox, it reads "Show previews for [files below n MiB]"
 #. or "Show previews for [files of any size]".
-#: settings/interface/previewssettingspage.cpp:64
-#: settings/interface/previewssettingspage.cpp:77
+#: settings/interface/previewssettingspage.cpp:65
+#: settings/interface/previewssettingspage.cpp:78
 #, kde-format
 msgctxt "@label:spinbox"
 msgid "Show previews for"
 msgstr "ਇਸ ਲਈ ਝਲਕ ਵੇਖੋ"
 
-#: settings/interface/previewssettingspage.cpp:68
-#: settings/interface/previewssettingspage.cpp:81
+#: settings/interface/previewssettingspage.cpp:69
+#: settings/interface/previewssettingspage.cpp:82
 #, kde-format
 msgctxt ""
 "used as a prefix in a spinbox showing e.g. 'Show previews for [files below 3 "
@@ -5184,32 +5184,32 @@ msgctxt ""
 msgid "files below "
 msgstr "ਫ਼ਾਇਲਾਂ ਹੇਠਾਂ"
 
-#: settings/interface/previewssettingspage.cpp:69
-#: settings/interface/previewssettingspage.cpp:82
+#: settings/interface/previewssettingspage.cpp:70
+#: settings/interface/previewssettingspage.cpp:83
 #, kde-format
 msgctxt "Mebibytes; used as a suffix in a spinbox showing e.g. '3 MiB'"
 msgid " MiB"
 msgstr " MiB"
 
-#: settings/interface/previewssettingspage.cpp:71
+#: settings/interface/previewssettingspage.cpp:72
 #, kde-format
 msgctxt "e.g. 'Show previews for [files of any size]'"
 msgid "files of any size"
 msgstr "ਕਿਸੇ ਵੀ ਆਕਾਰ ਦੀਆਂ ਫ਼ਾਇਲਾਂ"
 
-#: settings/interface/previewssettingspage.cpp:84
+#: settings/interface/previewssettingspage.cpp:85
 #, kde-format
 msgctxt "e.g. 'Show previews for [no file]'"
 msgid "no file"
 msgstr "ਕੋਈ ਫ਼ਾਇਲ ਨਹੀਂ"
 
-#: settings/interface/previewssettingspage.cpp:91
+#: settings/interface/previewssettingspage.cpp:92
 #, kde-format
 msgctxt "@option:check"
 msgid "Show previews for folders"
 msgstr "ਫੋਲਡਰਾਂ ਲਈ ਝਲਕ ਵੇਖੋ"
 
-#: settings/interface/previewssettingspage.cpp:100
+#: settings/interface/previewssettingspage.cpp:101
 #, kde-kuit-format
 msgctxt "@info"
 msgid ""
@@ -5219,13 +5219,13 @@ msgid ""
 "metered connections.</para>"
 msgstr ""
 
-#: settings/interface/previewssettingspage.cpp:112
+#: settings/interface/previewssettingspage.cpp:113
 #, kde-format
 msgctxt "@title:group"
 msgid "Local storage:"
 msgstr "ਲੋਕਲ ਸਟੋਰੇਜ਼:"
 
-#: settings/interface/previewssettingspage.cpp:117
+#: settings/interface/previewssettingspage.cpp:118
 #, kde-format
 msgctxt "@title:group"
 msgid "Remote storage:"
@@ -6106,12 +6106,12 @@ msgstr ""
 "%2 ਵਿੱਚੋਂ %1 ਖਾਲੀ (%3% ਵਰਤੀ)\n"
 "ਡਿਸਕ ਥਾਂ ਵਰਤੋਂ ਦਾ ਇੰਤਜ਼ਾਮ ਕਰਨ ਲਈ ਦਬਾਉ।"
 
-#: trash/dolphintrash.cpp:83
+#: trash/dolphintrash.cpp:85
 #, kde-format
 msgid "Trash Emptied"
 msgstr "ਰੱਦੀ ਖਾਲੀ ਕੀਤੀ"
 
-#: trash/dolphintrash.cpp:84
+#: trash/dolphintrash.cpp:86
 #, kde-format
 msgid "The Trash was emptied."
 msgstr "ਰੱਦੀ ਨੂੰ ਖਾਲੀ ਕੀਤਾ ਗਿਆ ਸੀ।"
@@ -6140,32 +6140,32 @@ msgctxt "description of kuserfeedback data source provided by dolphin"
 msgid "A subset of Dolphin settings."
 msgstr "ਡਾਲਫਿਨ ਸੈਟਿੰਗਾਂ ਦਾ ਅਧੀਨ-ਸੈੱਟ ਹੈ।"
 
-#: views/dolphincolumnpane.cpp:72 views/dolphinview.cpp:3017
+#: views/dolphincolumnpane.cpp:72 views/dolphinview.cpp:3023
 #, kde-format
 msgid "Loading…"
 msgstr "…ਲੋਡ ਕੀਤਾ ਜਾ ਰਿਹਾ ਹੈ"
 
-#: views/dolphincolumnpane.cpp:260 views/dolphinview.cpp:3109
+#: views/dolphincolumnpane.cpp:285 views/dolphinview.cpp:3115
 #, kde-format
 msgid "Loading canceled"
 msgstr "ਲੋਡ ਕਰਨਾ ਰੱਦ ਕੀਤਾ"
 
-#: views/dolphinremoteencoding.cpp:39
+#: views/dolphinremoteencoding.cpp:40
 #, kde-format
 msgid "Select Remote Charset"
 msgstr "ਰਿਮੋਟ ਅੱਖਰ-ਸੈੱਟ ਚੁਣੋ"
 
-#: views/dolphinremoteencoding.cpp:89
+#: views/dolphinremoteencoding.cpp:90
 #, kde-format
 msgid "Default"
 msgstr "ਡਿਫਾਲਟ-"
 
-#: views/dolphinremoteencoding.cpp:98
+#: views/dolphinremoteencoding.cpp:99
 #, kde-format
 msgid "Reload"
 msgstr "ਮੁੜ-ਲੋਡ"
 
-#: views/dolphinview.cpp:790
+#: views/dolphinview.cpp:791
 #, kde-format
 msgctxt "@info:status"
 msgid "1 folder selected"
@@ -6173,7 +6173,7 @@ msgid_plural "%1 folders selected"
 msgstr[0] "1 ਫੋਲਡਰ ਚੁਣਿਆ"
 msgstr[1] "%1 ਫੋਲਡਰ ਚੁਣੇ"
 
-#: views/dolphinview.cpp:791
+#: views/dolphinview.cpp:792
 #, kde-format
 msgctxt "@info:status"
 msgid "1 file selected"
@@ -6181,7 +6181,7 @@ msgid_plural "%1 files selected"
 msgstr[0] "1 ਫਾਇਲ ਚੁਣੀ"
 msgstr[1] "%1 ਫਾਇਲਾਂ ਚੁਣੀਆਂ"
 
-#: views/dolphinview.cpp:793
+#: views/dolphinview.cpp:794
 #, kde-format
 msgctxt "@info:status"
 msgid "1 folder"
@@ -6189,7 +6189,7 @@ msgid_plural "%1 folders"
 msgstr[0] "1 ਫੋਲਡਰ"
 msgstr[1] "%1 ਫੋਲਡਰ"
 
-#: views/dolphinview.cpp:794
+#: views/dolphinview.cpp:795
 #, kde-format
 msgctxt "@info:status"
 msgid "1 file"
@@ -6197,38 +6197,38 @@ msgid_plural "%1 files"
 msgstr[0] "1 ਫਾਇਲ"
 msgstr[1] "%1 ਫਾਇਲਾਂ"
 
-#: views/dolphinview.cpp:798
+#: views/dolphinview.cpp:799
 #, kde-format
 msgctxt "@info:status folders, files (size)"
 msgid "%1, %2 (%3)"
 msgstr "%1, %2 (%3)"
 
-#: views/dolphinview.cpp:800
+#: views/dolphinview.cpp:801
 #, kde-format
 msgctxt "@info:status files (size)"
 msgid "%1 (%2)"
 msgstr "%1 (%2)"
 
-#: views/dolphinview.cpp:804
+#: views/dolphinview.cpp:805
 #, kde-format
 msgctxt "@info:status"
 msgid "0 folders, 0 files"
 msgstr "0 ਫੋਲਡਰ, 0 ਫਾਇਲਾਂ"
 
-#: views/dolphinview.cpp:1072 views/dolphinview.cpp:1081
+#: views/dolphinview.cpp:1075 views/dolphinview.cpp:1084
 #, kde-format
 msgctxt "<filename> copy"
 msgid "%1 copy"
 msgstr "%1 ਕਾਪੀ ਕਰੋ"
 
-#: views/dolphinview.cpp:1299
+#: views/dolphinview.cpp:1302
 #, kde-format
 msgid "Are you sure you want to open 1 item?"
 msgid_plural "Are you sure you want to open %1 items?"
 msgstr[0] "ਕੀ ਤੁਸੀਂ 1 ਆਈਟਮ ਖੋਲ੍ਹਣੀ ਚਾਹੁੰਦੇ ਹੋ?"
 msgstr[1] "ਕੀ ਤੁਸੀਂ %1 ਆਈਟਮਾਂ ਖੋਲ੍ਹਣੀਆਂ ਚਾਹੁੰਦੇ ਹੋ?"
 
-#: views/dolphinview.cpp:1304
+#: views/dolphinview.cpp:1307
 #, kde-format
 msgctxt "@action:button"
 msgid "Open %1 Item"
@@ -6236,43 +6236,43 @@ msgid_plural "Open %1 Items"
 msgstr[0] "%1 ਆਈਟਮ ਨੂੰ ਖੋਲ੍ਹੋ"
 msgstr[1] "%1 ਆਈਟਮਾਂ ਨੂੰ ਖੋਲ੍ਹੋ"
 
-#: views/dolphinview.cpp:1445
+#: views/dolphinview.cpp:1448
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Side Padding"
 msgstr "ਬਾਹੀ ਥਾਂ"
 
-#: views/dolphinview.cpp:1449
+#: views/dolphinview.cpp:1452
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Automatic Column Widths"
 msgstr "ਆਪਣੇ-ਆਪ ਕਾਲਮ ਚੌੜਾਈ"
 
-#: views/dolphinview.cpp:1454
+#: views/dolphinview.cpp:1457
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Custom Column Widths"
 msgstr "ਪਸੰਦੀਦਾ ਕਾਲਮ ਚੌੜਾਈ"
 
-#: views/dolphinview.cpp:2270
+#: views/dolphinview.cpp:2273
 #, kde-format
 msgctxt "@info:status"
 msgid "Trash operation completed."
 msgstr "ਰੱਦੀ 'ਚ ਭੇਜਣ ਦਾ ਓਪਰੇਸ਼ਨ ਪੂਰਾ ਹੋਇਆ।"
 
-#: views/dolphinview.cpp:2280
+#: views/dolphinview.cpp:2283
 #, kde-format
 msgctxt "@info:status"
 msgid "Delete operation completed."
 msgstr "ਹਟਾਉਣ ਓਪਰੇਸ਼ਨ ਪੂਰਾ ਹੋਇਆ।"
 
-#: views/dolphinview.cpp:2481
+#: views/dolphinview.cpp:2484
 #, kde-format
 msgctxt "@action:button"
 msgid "Rename and Hide"
 msgstr "ਨਾਂ ਬਦਲੋ ਅਤੇ ਲੁਕਾਓ"
 
-#: views/dolphinview.cpp:2485
+#: views/dolphinview.cpp:2488
 #, kde-format
 msgid ""
 "Adding a dot to the beginning of this file's name will hide it from view.\n"
@@ -6281,7 +6281,7 @@ msgstr ""
 "ਇਸ ਫਾਇਲ ਦੇ ਨਾਂ ਦੇ ਅੱਗੇ ਬਿੰਦੀ (.) ਜੋੜਨ ਨਾਲ ਇਸ ਨੂੰ ਝਲਕ ਵਿੱਚੋਂ ਲੁਕਾਇਆ ਜਾਵੇਗਾ।\n"
 "ਕੀ ਤੁਸੀਂ ਹਾਲੇ ਵੀ ਇਸ ਦਾ ਨਾਂ ਬਦਲਣਾ ਚਾਹੁੰਦੇ ਹੋ?"
 
-#: views/dolphinview.cpp:2487
+#: views/dolphinview.cpp:2490
 #, kde-format
 msgid ""
 "Adding a dot to the beginning of this folder's name will hide it from view.\n"
@@ -6290,23 +6290,23 @@ msgstr ""
 "ਇਸ ਫੋਲਡਰ ਦੇ ਨਾਂ ਦੇ ਅੱਗੇ ਬਿੰਦੀ (.) ਜੋੜਨ ਨਾਲ ਇਸ ਨੂੰ ਝਲਕ ਵਿੱਚੋਂ ਲੁਕਾਇਆ ਜਾਵੇਗਾ।\n"
 "ਕੀ ਤੁਸੀਂ ਹਾਲੇ ਵੀ ਇਸ ਦਾ ਨਾਂ ਬਦਲਣਾ ਚਾਹੁੰਦੇ ਹੋ?"
 
-#: views/dolphinview.cpp:2489
+#: views/dolphinview.cpp:2492
 #, kde-format
 msgid "Hide this File?"
 msgstr "ਇਹ ਫਾਇਲ ਲੁਕਾਉਣੀ ਹੈ?"
 
-#: views/dolphinview.cpp:2489
+#: views/dolphinview.cpp:2492
 #, kde-format
 msgid "Hide this Folder?"
 msgstr "ਇਹ ਫੋਲਡਰ ਲੁਕਾਉਣਾ ਹੈ?"
 
-#: views/dolphinview.cpp:2510
+#: views/dolphinview.cpp:2513
 #, kde-format
 msgctxt "@action:button"
 msgid "Rename"
 msgstr "ਨਾਂ ਬਦਲੋ"
 
-#: views/dolphinview.cpp:2520
+#: views/dolphinview.cpp:2523
 #, kde-format
 msgid ""
 "This will make the file type unknown.\n"
@@ -6315,7 +6315,7 @@ msgid ""
 "Do you still want to rename it?"
 msgstr ""
 
-#: views/dolphinview.cpp:2524
+#: views/dolphinview.cpp:2527
 #, kde-format
 msgid ""
 "This will change the file type from \"%1\" to \"%2\".\n"
@@ -6324,90 +6324,90 @@ msgid ""
 "Do you still want to rename it?"
 msgstr ""
 
-#: views/dolphinview.cpp:2530
+#: views/dolphinview.cpp:2533
 #, kde-format
 msgctxt "@title:window"
 msgid "Change File Type"
 msgstr "ਫਾਇਲ ਦੀ ਕਿਸਮ ਨੂੰ ਬਦਲੋ"
 
-#: views/dolphinview.cpp:2581
+#: views/dolphinview.cpp:2584
 #, kde-format
 msgctxt "@info:status"
 msgid "The location is empty."
 msgstr "ਟਿਕਾਣਾ ਖਾਲੀ ਹੈ।"
 
-#: views/dolphinview.cpp:2583
+#: views/dolphinview.cpp:2586
 #, kde-format
 msgctxt "@info:status"
 msgid "The location '%1' is invalid."
 msgstr "ਟਿਕਾਣਾ '%1' ਗਲਤ ਹੈ।"
 
-#: views/dolphinview.cpp:3054
+#: views/dolphinview.cpp:3060
 #, kde-format
 msgid "No items matching the filter"
 msgstr "ਫਿਲਟਰ ਨਾਲ ਮਿਲਦੀ ਕੋਈ ਚੀਜ਼ ਨਹੀਂ ਹੈ"
 
-#: views/dolphinview.cpp:3056
+#: views/dolphinview.cpp:3062
 #, kde-format
 msgid "No items matching the search"
 msgstr "ਖੋਜ ਨਾਲ ਕੋਈ ਚੀਜ਼ ਨਹੀਂ ਮਿਲਦੀ ਹੈ"
 
-#: views/dolphinview.cpp:3058
+#: views/dolphinview.cpp:3064
 #, kde-format
 msgid "Trash is empty"
 msgstr "ਰੱਦੀ ਖਾਲੀ ਹੈ"
 
-#: views/dolphinview.cpp:3061
+#: views/dolphinview.cpp:3067
 #, kde-format
 msgid "No tags"
 msgstr "ਕੋਈ ਟੈਗ ਨਹੀਂ ਹੈ"
 
-#: views/dolphinview.cpp:3064
+#: views/dolphinview.cpp:3070
 #, kde-format
 msgid "No files tagged with \"%1\""
 msgstr "\"%1\" ਟੈਗ ਵਾਲੀ ਕੋਈ ਫਾਇਲ ਨਹੀਂ ਹੈ"
 
-#: views/dolphinview.cpp:3067
+#: views/dolphinview.cpp:3073
 #, kde-format
 msgid "No recently used items"
 msgstr "ਕੋਈ ਤਾਜ਼ਾ ਵਰਤੀਆਂ ਚੀਜ਼ਾਂ ਨਹੀਂ ਲੱਭੀਆਂ"
 
-#: views/dolphinview.cpp:3069
+#: views/dolphinview.cpp:3075
 #, kde-format
 msgid "No shared folders found"
 msgstr "ਕੋਈ ਸਾਂਝਾ ਕੀਤਾ ਫੋਲਡਰ ਨਹੀਂ ਲੱਭਿਆ ਹੈ"
 
-#: views/dolphinview.cpp:3071
+#: views/dolphinview.cpp:3077
 #, kde-format
 msgid "No relevant network resources found"
 msgstr "ਕੋਈ ਢੁੱਕਵਾਂ ਨੈੱਟਵਰਕ ਸਰੋਤ ਨਹੀਂ ਲੱਭਿਆ"
 
-#: views/dolphinview.cpp:3073
+#: views/dolphinview.cpp:3079
 #, kde-format
 msgid "No MTP-compatible devices found"
 msgstr "ਕੋਈ MTP-ਅਨੁਕੂਲ ਡਿਵਾਈਸ ਲੱਭੇ ਹਨ"
 
-#: views/dolphinview.cpp:3075
+#: views/dolphinview.cpp:3081
 #, kde-format
 msgid "No Apple devices found"
 msgstr "ਕੋਈ ਐਪਲ ਡਿਵਾਈਸ ਨਹੀਂ ਲੱਭਿਆ"
 
-#: views/dolphinview.cpp:3078
+#: views/dolphinview.cpp:3084
 #, kde-format
 msgid "No KDE Connect devices found"
 msgstr "ਕੋਈ KDE ਡਿਵਾਈਸ ਨਹੀਂ ਲੱਭਿਆ"
 
-#: views/dolphinview.cpp:3080
+#: views/dolphinview.cpp:3086
 #, kde-format
 msgid "No storage found on this device"
 msgstr "ਇਸ ਡਿਵਾਈਸ ਉੱਤੇ ਕੋਈ ਸਟੋਰੇਜ਼ ਨਹੀਂ ਲੱਭੀ ਹੈ"
 
-#: views/dolphinview.cpp:3083
+#: views/dolphinview.cpp:3089
 #, kde-format
 msgid "No Bluetooth devices found"
 msgstr "ਕੋਈ ਬਲੂਟੁੱਥ ਡਿਵਾਈਸ ਨਹੀਂ ਲੱਭਿਆ"
 
-#: views/dolphinview.cpp:3085
+#: views/dolphinview.cpp:3091
 #, kde-format
 msgid "Folder is empty"
 msgstr "ਫੋਲਡਰ ਖਾਲੀ ਹੈ"
@@ -6904,7 +6904,7 @@ msgctxt "@action:inmenu"
 msgid "Zoom"
 msgstr "ਜ਼ੂਮ"
 
-#: views/zoomwidgetaction.cpp:69
+#: views/zoomwidgetaction.cpp:70
 #, kde-format
 msgctxt "@action:intoolbar"
 msgid "Zoom"

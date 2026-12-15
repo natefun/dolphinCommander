@@ -9,7 +9,8 @@
 
 namespace
 {
-KConfigGroup group()
+// Not group(): <grp.h>, which the precompiled headers bring in, declares struct group.
+KConfigGroup commanderGroup()
 {
     return KConfigGroup(KSharedConfig::openConfig(), QStringLiteral("Commander"));
 }
@@ -17,32 +18,32 @@ KConfigGroup group()
 
 QVariant CommanderSettings::value(const QString &key, const QVariant &defaultValue)
 {
-    return group().readEntry(key, defaultValue);
+    return commanderGroup().readEntry(key, defaultValue);
 }
 
 bool CommanderSettings::has(const QString &key)
 {
-    return group().hasKey(key);
+    return commanderGroup().hasKey(key);
 }
 
 bool CommanderSettings::boolValue(const QString &key, bool defaultValue)
 {
-    return group().readEntry(key, defaultValue);
+    return commanderGroup().readEntry(key, defaultValue);
 }
 
 int CommanderSettings::intValue(const QString &key, int defaultValue)
 {
-    return group().readEntry(key, defaultValue);
+    return commanderGroup().readEntry(key, defaultValue);
 }
 
 QString CommanderSettings::stringValue(const QString &key, const QString &defaultValue)
 {
-    return group().readEntry(key, defaultValue);
+    return commanderGroup().readEntry(key, defaultValue);
 }
 
 void CommanderSettings::setValue(const QString &key, const QVariant &newValue)
 {
-    KConfigGroup commander = group();
+    KConfigGroup commander = commanderGroup();
     if (commander.hasKey(key) && commander.readEntry(key, QVariant(newValue.metaType())) == newValue) {
         return;
     }
@@ -53,7 +54,7 @@ void CommanderSettings::setValue(const QString &key, const QVariant &newValue)
 
 void CommanderSettings::remove(const QString &key)
 {
-    KConfigGroup commander = group();
+    KConfigGroup commander = commanderGroup();
     if (commander.hasKey(key)) {
         commander.deleteEntry(key);
         commander.sync();

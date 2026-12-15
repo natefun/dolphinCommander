@@ -264,7 +264,7 @@ void DolphinContextMenu::addDirectoryItemContextMenu()
 
 void DolphinContextMenu::addOpenParentFolderActions()
 {
-    addAction(QIcon::fromTheme(QStringLiteral("document-open-folder")), i18nc("@action:inmenu", "Open Path"), [this]() {
+    addAction(QIcon::fromTheme(QStringLiteral("document-open-folder")), i18nc("@action:inmenu", "Open Path"), this, [this]() {
         const QUrl url = m_fileInfo.targetUrl();
         const QUrl parentUrl = KIO::upUrl(url);
         m_mainWindow->changeUrl(parentUrl);
@@ -272,7 +272,7 @@ void DolphinContextMenu::addOpenParentFolderActions()
         m_mainWindow->activeViewContainer()->view()->markUrlAsCurrent(url);
     });
 
-    addAction(QIcon::fromTheme(QStringLiteral("tab-new")), i18nc("@action:inmenu", "Open Path in New Tab"), [this]() {
+    addAction(QIcon::fromTheme(QStringLiteral("tab-new")), i18nc("@action:inmenu", "Open Path in New Tab"), this, [this]() {
         const QUrl url = m_fileInfo.targetUrl();
         const QUrl parentUrl = KIO::upUrl(url);
         DolphinTabPage *tabPage = m_mainWindow->openNewTab(parentUrl);
@@ -280,7 +280,7 @@ void DolphinContextMenu::addOpenParentFolderActions()
         tabPage->activeViewContainer()->view()->markUrlAsCurrent(url);
     });
 
-    addAction(QIcon::fromTheme(QStringLiteral("window-new")), i18nc("@action:inmenu", "Open Path in New Window"), [this]() {
+    addAction(QIcon::fromTheme(QStringLiteral("window-new")), i18nc("@action:inmenu", "Open Path in New Window"), this, [this]() {
         Dolphin::openNewWindow({m_fileInfo.targetUrl()}, m_mainWindow, Dolphin::OpenNewWindowFlag::Select);
     });
 }
@@ -719,7 +719,7 @@ void DolphinContextMenu::addOpenWithActions()
             Q_ASSERT(openWithSubMenu->menu());
             Q_ASSERT(!openWithSubMenu->menu()->isEmpty());
 
-            auto *secondaryApp = openWithSubMenu->menu()->actions().first();
+            auto *secondaryApp = openWithSubMenu->menu()->actions().constFirst();
             // Add it like a keyboard shortcut, Qt uses \t as a separator.
             if (!secondaryApp->text().contains(QLatin1Char('\t'))) {
                 secondaryApp->setText(secondaryApp->text() + QLatin1Char('\t')
@@ -730,7 +730,7 @@ void DolphinContextMenu::addOpenWithActions()
             // Note: Apart from apps, the submenu contains an empty action (separator) and "Other application" action (in this order).
             // Thus, add the hint only when there are four actions - two apps + two of the above.
             if (openWithSubMenu->menu()->actions().size() >= 4) {
-                auto *thirdApp = *(openWithSubMenu->menu()->actions().begin() + 1);
+                auto *thirdApp = openWithSubMenu->menu()->actions().at(1);
                 Q_ASSERT(!thirdApp->isSeparator());
                 if (!thirdApp->text().contains(QLatin1Char('\t'))) {
                     thirdApp->setText(thirdApp->text() + QLatin1Char('\t')

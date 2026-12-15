@@ -6,7 +6,9 @@
 
 #include "views/viewproperties.h"
 #include "dolphin_generalsettings.h"
+#include "dolphinconfigsync.h"
 #include "testdir.h"
+#include "testenvironment.h"
 
 #include <KFileMetaData/UserMetaData>
 
@@ -21,6 +23,12 @@
 class ViewPropertiesTest : public QObject
 {
     Q_OBJECT
+
+public:
+    static void initMain()
+    {
+        TestEnvironment::isolate();
+    }
 
 private Q_SLOTS:
     void initTestCase();
@@ -69,8 +77,6 @@ private:
 
 void ViewPropertiesTest::initTestCase()
 {
-    QStandardPaths::setTestModeEnabled(true);
-
     QVERIFY(m_home.isValid());
     qputenv("HOME", QFile::encodeName(m_home.path()));
 
@@ -916,7 +922,7 @@ void ViewPropertiesTest::testLocalFallbackMigration()
     {
         KConfig oldConfig(oldPath + QStringLiteral("/.directory"), KConfig::SimpleConfig);
         oldConfig.group(QStringLiteral("Dolphin")).writeEntry("ViewMode", int(DolphinView::DetailsView));
-        oldConfig.sync();
+        Dolphin::syncConfig(oldConfig);
     }
     QVERIFY(!QFileInfo::exists(newPath));
 
