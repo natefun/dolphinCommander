@@ -1896,3 +1896,5 @@ void DolphinColumnsView::slotActiveSelectionChanged(const KItemSet &current)
     }
     pane->controller()->selectionManager()->blockSignals(false);
 }
+
+#include "moc_dolphincolumnsview.cpp"

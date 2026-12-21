@@ -2571,6 +2571,8 @@ void DolphinMainWindow::updateHamburgerMenu()
     configureMenu->addAction(ac->action(KStandardAction::name(KStandardAction::KeyBindings)));
     configureMenu->addAction(ac->action(KStandardAction::name(KStandardAction::Preferences)));
     hamburgerMenu->hideActionsOf(configureMenu);
+
+    hamburgerMenu->hideActionsOf(ac->action(QStringLiteral("view_settings"))->menu());
 }
 
 void DolphinMainWindow::slotPlaceActivated(const QUrl &url)
@@ -6869,6 +6871,8 @@ void DolphinMainWindow::updateSplitActions()
             m_splitViewAction->setMenu(new QMenu(this));
             m_splitViewAction->addAction(moveToTabsAction);
             m_splitViewAction->addAction(popoutSplitAction);
+            auto hamburgerMenu = static_cast<KHamburgerMenu *>(actionCollection()->action(KStandardAction::name(KStandardAction::HamburgerMenu)));
+            hamburgerMenu->hideActionsOf(m_splitViewAction->menu());
         }
     } else {
         m_splitViewAction->setIconText(i18nc("@action:intoolbar Split view", "Split"));
